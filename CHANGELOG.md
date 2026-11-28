@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- A mutant in a lambda passed to a `Flow` `map`, `filter` or `combine` (or another inline function that kotlinc copies into a new class) is reported at its line in your file, not at a line of the library's `Emitters.kt` that the reports showed as line 1. The library's `collect`/`emit` code copied around the lambda gets no mutants any more. Lines are read from the class's SMAP; a mutant there whose line maps to no file of yours is reported without file and line. Mutant ids in these `$$inlined$` classes change (their library sites are gone, so ordinals shift): run `./gradlew mutktUpdateBaseline` if your survivor baseline lists any ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
+
 ## [0.6.0-rc.1] - 2026-11-28
 
 ### Changed
