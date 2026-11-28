@@ -41,7 +41,8 @@ public class RunMutationAnalysis(
 ) {
     /**
      * Runs the analysis; [onDeadlineCap] is called once before any mutant when timeoutMs cuts the derived deadline,
-     * [onWarning] when the instrumented classes fail the tests the original ones pass, so coverage is not used,
+     * [onWarning] when `targetClasses` globs match no class, or when the instrumented classes fail the tests the
+     * original ones pass, so coverage is not used,
      * [progress] on the calling thread once per finished mutant, in completion order.
      */
     public fun run(
@@ -53,6 +54,7 @@ public class RunMutationAnalysis(
         // Read first so a corrupt history fails before the baseline.
         val stored = history?.history?.read()
         val classes = classSource.classes()
+        checkTargets(filters.includes, classes.map { it.name }, onWarning)
         val targets = classes.filter { filters.acceptsClass(it.name) }
         val (mutants, omitted) =
             filters.limit(

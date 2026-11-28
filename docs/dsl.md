@@ -2,14 +2,14 @@
 
 ```kotlin
 plugins { id("io.github.rodrigotimoteo.mutkt") }
-mutkt { targetClasses.add("com.example.*") }
+mutkt { targetClasses.add("com.example.**") }
 ```
 
 Requires the Java, Kotlin JVM or Android plugin. A test fails when this table drifts from the extension.
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
-| `targetClasses` | List<String> | empty (all) | Class globs to mutate |
+| `targetClasses` | List<String> | empty (all) | Class globs to mutate (see [Class globs](#class-globs)); a glob that matches no class of the module is named in a warning |
 | `excludedClasses` | List<String> | `<generated>` (Android: also the generated-class globs below) | Class globs never mutated; `<generated>` skips classes compiled from generated sources (below) |
 | `excludedMethods` | List<String> | empty | `method` or `pkg.Class#method` entries to skip |
 | `operators` | Set<String> | empty (default operators) | Operator ids to enable, from [operators.md](operators.md); empty runs the eight default-on operators, a non-empty set runs exactly those ids (list every id to run all); an unknown id fails the run and lists the valid ones |
@@ -29,6 +29,12 @@ Requires the Java, Kotlin JVM or Android plugin. A test fails when this table dr
 | Property | Type | Default | Meaning |
 |---|---|---|---|
 | `console` | Boolean | true | Print the summary to the build log |
+
+### Class globs
+
+`targetClasses` and `excludedClasses` match fully qualified class names. `*` matches within one package segment, `**` also crosses dots, and `?` is one character other than a dot. So `com.example.*` matches `com.example.Foo` but not `com.example.data.Repo`, and `com.example.**` matches both. Nested classes are named with `$` (`com.example.Foo$Bar`), which `*` matches.
+
+The check runs per module and only warns, so a convention plugin can set the same `targetClasses` on every module. When `targetClasses` is set and none of its globs matches a class of the module, the build log warns `targetClasses matched no class:` and names each glob with `matched 0 classes`, the packages nearest to it and the `*`/`**` difference; the run then has `Mutants: 0`. When only some globs match nothing, the warning names those globs. A glob that matches only classes `excludedClasses` removes (including the classes `<generated>` skips) raises no warning and still gives `Mutants: 0`.
 
 ### Generated sources
 
