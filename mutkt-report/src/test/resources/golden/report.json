@@ -5,6 +5,11 @@
     "low": 60
   },
   "config": {
+    "killed": 1,
+    "timedOut": 1,
+    "survived": 3,
+    "noCoverage": 1,
+    "error": 1,
     "omittedByCap": 2
   },
   "files": {
@@ -49,7 +54,8 @@
               "column": 41
             }
           },
-          "status": "Timeout"
+          "status": "Timeout",
+          "statusReason": "Timed out after 12.0 s (4x covering tests + 4 s)"
         },
         {
           "id": "arithmetic:demo.Calc#add(II)I:2",

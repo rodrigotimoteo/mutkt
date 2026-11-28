@@ -93,6 +93,20 @@ class RunMutationAnalysisCoverageTest {
     }
 
     @Test
+    fun `a TIMEOUT names the deadline it ran under and where that came from`() {
+        val executor = FakeExecutor(baselineElapsed = 3.seconds, coverage = coverage) { Outcome.Timeout }
+        val report = run(executor)
+        assertEquals(
+            listOf(
+                "Timed out after 14.0 s (4x covering tests + 4 s)",
+                "Timed out after 10.0 s (4x covering tests + 4 s)",
+                "Timed out after 16.0 s (4x the whole suite + 4 s)",
+            ),
+            report.results.map { it.detail },
+        )
+    }
+
+    @Test
     fun `a mutant no test reaches is NO_COVERAGE without being materialized or run`() {
         val reachesAdd = coverage.copy(tests = coverage.tests.take(1))
         val events = ConcurrentLinkedQueue<MutantResult>()
