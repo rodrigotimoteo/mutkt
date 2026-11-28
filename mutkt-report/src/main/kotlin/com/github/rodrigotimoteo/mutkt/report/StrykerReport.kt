@@ -18,9 +18,9 @@ internal fun strykerReport(
     buildMap {
         put("schemaVersion", SCHEMA_VERSION)
         put("thresholds", mapOf("high" to HIGH_THRESHOLD, "low" to LOW_THRESHOLD))
-        // The schema leaves config free-form; this keeps the cap omission, a capped deadline and the results reused
-        // from history visible outside the console summary.
-        config(report).takeIf { it.isNotEmpty() }?.let { put("config", it) }
+        // The schema leaves config free-form; this keeps the status counts, the cap omission, a capped deadline and the
+        // results reused from history visible outside the console summary.
+        put("config", config(report))
         put(
             "files",
             report.results
@@ -39,8 +39,20 @@ private fun testFiles(report: MutationReport): Map<String, Any> =
         .toSortedSet()
         .associateWith { mapOf("tests" to listOf(mapOf("id" to it, "name" to it))) }
 
+// Each status is counted apart because the score counts KILLED and TIMEOUT alike.
+private val COUNTED =
+    linkedMapOf(
+        "killed" to MutantStatus.KILLED,
+        "timedOut" to MutantStatus.TIMEOUT,
+        "survived" to MutantStatus.SURVIVED,
+        "noCoverage" to MutantStatus.NO_COVERAGE,
+        "error" to MutantStatus.ERROR,
+    )
+
 private fun config(report: MutationReport): Map<String, Any> =
     buildMap {
+        val byStatus = report.results.groupingBy { it.status }.eachCount()
+        COUNTED.forEach { (key, status) -> put(key, byStatus[status] ?: 0) }
         if (report.omitted > 0) put("omittedByCap", report.omitted)
         if (report.reused > 0) put("reused", report.reused)
         report.deadlineCap?.let { cap ->
