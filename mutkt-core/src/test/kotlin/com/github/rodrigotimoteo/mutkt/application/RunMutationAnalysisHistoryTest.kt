@@ -109,9 +109,18 @@ class RunMutationAnalysisHistoryTest {
 
         assertEquals(emptySet<Mutant>(), second.ran)
         assertEquals(1, second.executor.baselines.size)
-        assertEquals(first.report.results.map { it.copy(reused = true) }, second.report.results)
+        val reused = first.report.results.map { it.copy(reused = true, detail = it.detail?.let(::reusedReason)) }
+        assertEquals(reused, second.report.results)
         assertEquals(3, second.report.reused)
         assertEquals(0, first.report.reused)
+    }
+
+    @Test
+    fun `a reused timeout says it was reused and gives the deadline it gets in this run`() {
+        run()
+        val reused = run().report.results.single { it.mutant == bar }
+        val reason = "Reused: timed out after 12.0 s (4x covering tests + 4 s)"
+        assertEquals(MutantStatus.TIMEOUT to reason, reused.status to reused.detail)
     }
 
     @Test
@@ -294,3 +303,5 @@ class RunMutationAnalysisHistoryTest {
         assertTrue(second.executor.received.isEmpty())
     }
 }
+
+private fun reusedReason(reason: String) = "Reused: " + reason.replaceFirstChar(Char::lowercaseChar)

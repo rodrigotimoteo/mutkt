@@ -9,22 +9,36 @@ import com.github.rodrigotimoteo.mutkt.domain.MutantId
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** The tests to run against one mutant, in order, within [deadline]: null runs the whole suite, empty none. */
+/**
+ * The tests to run against one mutant, in order, within [deadline]: null runs the whole suite, empty none. [capped]
+ * when timeoutMs cut the deadline those tests' baseline time asked for.
+ */
 internal data class Selection(
     val tests: List<TestId>?,
     val deadline: Duration,
-)
+    val capped: Boolean,
+) {
+    // A TIMEOUT tells a real hang from a tight deadline only when it names the deadline and where it came from.
+    fun timeoutReason(): String {
+        val basis = if (tests == null) "the whole suite" else "covering tests"
+        val constant = MUTANT_DEADLINE_CONSTANT.inWholeSeconds
+        val source = if (capped) "capped at timeoutMs" else "${MUTANT_DEADLINE_FACTOR}x $basis + $constant s"
+        val tenths = (deadline.inWholeMilliseconds + MILLIS_PER_TENTH / 2) / MILLIS_PER_TENTH
+        return "Timed out after ${tenths / TENTHS}.${tenths % TENTHS} s ($source)"
+    }
+}
 
 /**
  * Picks each mutant's tests from the probes the baseline reached on the instrumented classes, the [probed] ones;
- * without [coverage] every mutant runs the whole suite within [suiteDeadline].
+ * without [coverage] every mutant runs the whole suite within [suiteNeeded], the deadline the whole baseline asks for,
+ * at most [timeout].
  */
 internal class CoverageMap(
     private val probes: Map<MutantId, Probe>,
     private val coverage: Coverage?,
     private val probed: Set<String>,
     private val timeout: Duration,
-    private val suiteDeadline: Duration,
+    private val suiteNeeded: Duration,
 ) {
     // In baseline order: an order-dependent suite then sees its classes as in a full run, and killedBy is stable.
     private val reaching = HashMap<Probe, MutableList<TestCoverage>>()
@@ -55,7 +69,7 @@ internal class CoverageMap(
         val tests = narrowest(reaching[probe].orEmpty())
         val narrowed = tests.filterNot { it.test.isClass }.mapTo(LinkedHashSet()) { it.test.className }
         val elapsed = narrowed.fold(tests.time()) { sum, name -> sum + setUp.getValue(name) }
-        return Selection(tests.map { it.test }, minOf(timeout, neededDeadline(elapsed + warmUp)))
+        return bounded(tests.map { it.test }, neededDeadline(elapsed + warmUp))
     }
 
     // A class that reached the probe outside its methods (a @BeforeAll) runs whole: any of its methods may depend on
@@ -66,7 +80,12 @@ internal class CoverageMap(
     }
 
     // The whole suite, or none when the mutant's class was never entered.
-    private fun whole(mutant: Mutant) = Selection(emptyList<TestId>().takeIf { unreached(mutant) }, suiteDeadline)
+    private fun whole(mutant: Mutant) = bounded(emptyList<TestId>().takeIf { unreached(mutant) }, suiteNeeded)
+
+    private fun bounded(
+        tests: List<TestId>?,
+        needed: Duration,
+    ) = Selection(tests, minOf(timeout, needed), needed > timeout)
 
     // Every method of a probed class marks it entered, so the baseline ran none of the code of a class nothing entered:
     // a mutant there needs no test even when its site has no telling probe.
@@ -87,6 +106,10 @@ private fun List<TestCoverage>.time(): Duration = fold(Duration.ZERO) { sum, tes
 internal fun neededDeadline(elapsed: Duration): Duration = elapsed * MUTANT_DEADLINE_FACTOR + MUTANT_DEADLINE_CONSTANT
 
 private const val CLASS_INIT = "<clinit>"
+
+private const val MILLIS_PER_TENTH = 100
+
+private const val TENTHS = 10
 
 // The baseline runs alone, mutants run `parallelism` at a time: on the dogfood asm suite (8 threads, 11 cores) a
 // mutant run took up to 2.9 times the baseline, so a lower factor turns slow kills into timeouts.

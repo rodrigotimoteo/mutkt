@@ -36,11 +36,28 @@ class StrykerReportWriterTest {
     }
 
     @Test
+    fun `a timeout's reason, the deadline it ran under, is its statusReason`() {
+        val mutants = ObjectMapper().readTree(render(fixtureReport(dir))).get("files").flatMap { it.get("mutants") }
+        assertEquals(
+            listOf("Timed out after 12.0 s (4x covering tests + 4 s)"),
+            mutants.filter { it.get("status").asText() == "Timeout" }.map { it.get("statusReason").asText() },
+        )
+    }
+
+    @Test
     fun `an empty report validates and has no files`() {
         val json = render(MutationReport(emptyList()))
 
         assertEquals(emptyList<String>(), SchemaValidator(schemaText()).validate(json))
         assertEquals(0, ObjectMapper().readTree(json).get("files").size())
+    }
+
+    @Test
+    fun `the config counts each status, so kills and timeouts are seen apart`() {
+        val config = ObjectMapper().readTree(render(MutationReport(emptyList()))).get("config")
+        val keys = listOf("killed", "timedOut", "survived", "noCoverage", "error")
+        assertEquals(keys, config.fieldNames().asSequence().toList())
+        assertTrue(keys.all { config.get(it).asInt() == 0 }, config.toString())
     }
 
     @Test
@@ -51,6 +68,11 @@ class StrykerReportWriterTest {
         assertEquals(emptyList<String>(), SchemaValidator(schemaText()).validate(json))
         assertEquals(
             mapOf(
+                "killed" to 1,
+                "timedOut" to 1,
+                "survived" to 3,
+                "noCoverage" to 1,
+                "error" to 1,
                 "omittedByCap" to 2,
                 "deadlineCappedAtMs" to 60_000,
                 "baselineMs" to 20_000,
@@ -68,7 +90,15 @@ class StrykerReportWriterTest {
 
         assertEquals(emptyList<String>(), SchemaValidator(schemaText()).validate(json))
         assertEquals(
-            mapOf("omittedByCap" to 2, "reused" to 2),
+            mapOf(
+                "killed" to 1,
+                "timedOut" to 1,
+                "survived" to 3,
+                "noCoverage" to 1,
+                "error" to 1,
+                "omittedByCap" to 2,
+                "reused" to 2,
+            ),
             ObjectMapper().readValue(json, Map::class.java)["config"],
         )
     }

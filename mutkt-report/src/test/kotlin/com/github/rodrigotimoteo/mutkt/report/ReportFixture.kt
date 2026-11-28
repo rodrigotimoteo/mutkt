@@ -31,7 +31,8 @@ internal fun fixtureReport(root: Path): MutationReport {
                 .copy(coveredBy = listOf("demo.CalcTest"), killKind = KillKind.ASSERTION),
             result(MutantStatus.SURVIVED, "negate-conditionals", "max", 7, "Negated conditional")
                 .copy(coveredBy = listOf("demo.MaxTest", "demo.CalcTest")),
-            result(MutantStatus.TIMEOUT, "arithmetic", "add", 4, "Replaced + with *", ordinal = 1),
+            result(MutantStatus.TIMEOUT, "arithmetic", "add", 4, "Replaced + with *", ordinal = 1)
+                .copy(detail = "Timed out after 12.0 s (4x covering tests + 4 s)"),
             result(MutantStatus.NO_COVERAGE, "return-values", "max", 7, "Replaced return value", ordinal = 1)
                 .copy(coveredBy = emptyList()),
             result(
