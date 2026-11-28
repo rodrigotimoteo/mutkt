@@ -1,5 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
+import com.github.rodrigotimoteo.mutkt.application.ClassFilters
+import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -22,12 +24,28 @@ class TestClassShapesTest {
             shapes.helpers,
         )
 
+    @Test
+    fun `counts the test classes a filter leaves out, never helpers`() {
+        val runs = shapes.supertypes.keys - shapes.helpers - shapes.nested
+        assertEquals(0, shapes.excludedBy(ClassFilters()))
+        assertEquals(runs.size - 1, shapes.excludedBy(ClassFilters(includes = listOf(Glob("demo.OtherTest")))))
+        assertEquals(1, shapes.excludedBy(ClassFilters(excludes = listOf(Glob("demo.Other*"), Glob("demo.Fixtures")))))
+        // The @Nested inner class follows OuterTest, so only OuterTest counts.
+        assertEquals(1, shapes.excludedBy(ClassFilters(excludes = listOf(Glob("demo.OuterTest*")))))
+    }
+
+    @Test
+    fun `inner classes are nested, static nested classes are not`() {
+        assertEquals(setOf("demo.OuterTest\$Inner"), shapes.nested)
+    }
+
     private companion object {
         val SOURCE =
             """
             package demo
 
             import org.junit.jupiter.api.BeforeEach
+            import org.junit.jupiter.api.Nested
             import org.junit.jupiter.api.Test
             import org.junit.jupiter.params.ParameterizedTest
             import org.junit.jupiter.params.provider.ValueSource
@@ -61,6 +79,17 @@ class TestClassShapesTest {
             open class CalcTest2 {
                 @org.junit.Test
                 fun legacy() = Unit
+            }
+
+            class OuterTest {
+                @Test
+                fun outer() = Unit
+
+                @Nested
+                inner class Inner {
+                    @Test
+                    fun inner() = Unit
+                }
             }
             """.trimIndent()
     }

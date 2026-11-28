@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `includeTests` and `excludeTests`: test class globs (the syntax of `targetClasses`) that pick which test classes run against the mutants and in the baseline, so a test class that fails on this host (a screenshot test that needs its container) no longer blocks the run: `mutkt { excludeTests.add("**.*ScreenshotTest") }`. The summary names how many test classes they left out. The `test` task's `filter` is not read ([docs/dsl.md](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#test-classes)).
 ### Fixed
 
 - A mutant in a lambda passed to a `Flow` `map`, `filter` or `combine` (or another inline function that kotlinc copies into a new class) is reported at its line in your file, not at a line of the library's `Emitters.kt` that the reports showed as line 1. The library's `collect`/`emit` code copied around the lambda gets no mutants any more. Lines are read from the class's SMAP; a mutant there whose line maps to no file of yours is reported without file and line. Mutant ids in these `$$inlined$` classes change (their library sites are gone, so ordinals shift): run `./gradlew mutktUpdateBaseline` if your survivor baseline lists any ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).

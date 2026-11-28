@@ -1,17 +1,23 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
+import com.github.rodrigotimoteo.mutkt.application.ClassFilters
+import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import org.objectweb.asm.ClassReader
+import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.ClassNode
 
 /**
- * What the result history needs from the compiled test classes: each one's direct superclass and interfaces
- * ([supertypes], binary names), and the [helpers], classes that neither declare a JUnit test method nor inherit one
- * from a test-source supertype. No coverage can name a helper, so a change to one must drop the whole history.
+ * The compiled test [classes] with what the result history needs from them: each one's direct superclass and
+ * interfaces ([supertypes], binary names), and the [helpers], classes that neither declare a JUnit test method nor
+ * inherit one from a test-source supertype. No coverage can name a helper, so a change to one must drop the whole
+ * history. [nested] are the classes that only run through their enclosing class (inner, local and anonymous).
  */
 internal data class TestClassShapes(
+    val classes: List<ClassFile>,
     val supertypes: Map<String, Set<String>>,
     val helpers: Set<String>,
+    val nested: Set<String>,
 )
 
 internal fun testClassShapes(classes: List<ClassFile>): TestClassShapes {
@@ -29,8 +35,22 @@ internal fun testClassShapes(classes: List<ClassFile>): TestClassShapes {
     // A class hierarchy has no cycles, so the walk ends at classes outside the test sources.
     fun runsTests(name: String): Boolean =
         name in declaring || supertypes[name].orEmpty().any { it in nodes && runsTests(it) }
-    return TestClassShapes(supertypes, nodes.keys.filterNot(::runsTests).toSet())
+    // A class's own InnerClasses entry without ACC_STATIC: the child never selects it on its own.
+    val nested =
+        nodes
+            .filterValues { node ->
+                node.innerClasses.orEmpty().any { it.name == node.name && it.access and Opcodes.ACC_STATIC == 0 }
+            }.keys
+    return TestClassShapes(classes, supertypes, nodes.keys.filterNot(::runsTests).toSet(), nested)
 }
+
+/** How many test classes [filter] leaves out, not counting helpers and [nested] classes. */
+internal fun TestClassShapes.excludedBy(filter: ClassFilters): Int =
+    supertypes.keys.count { it !in helpers && it !in nested && !filter.acceptsClass(it) }
+
+/** How many of the test classes in [shapes] the task's includeTests and excludeTests leave out. */
+internal fun MutKtTask.excludedTestClasses(shapes: TestClassShapes): Int =
+    shapes.excludedBy(ClassFilters(includeTests.get().map(::Glob), excludeTests.get().map(::Glob)))
 
 private const val SKIP = ClassReader.SKIP_CODE or ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES
 

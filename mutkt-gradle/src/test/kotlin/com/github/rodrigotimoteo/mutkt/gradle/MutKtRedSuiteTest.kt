@@ -63,6 +63,24 @@ class MutKtRedSuiteTest {
         assertTrue(summary.lines().any { it.trim() == "SURVIVED     1" }, summary)
     }
 
+    @OnGradleVersions
+    fun `a failing test class left out by excludeTests passes the baseline and is counted`(version: String) {
+        val project = TestKitProject(dir, version)
+        val screenshot = mapOf("demo/ScreenshotTest.java" to SCREENSHOT_TEST)
+        project.setUp(
+            "mutkt { excludeTests.add('**.Screenshot*') }",
+            sources,
+            mapOf("demo/CalcTest.java" to GREEN_TEST) + screenshot,
+        )
+
+        val result = project.build()
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":mutkt")?.outcome, result.output)
+        val summary = project.report.readText()
+        assertTrue("Test classes excluded by includeTests/excludeTests: 1" in summary, summary)
+        assertTrue(summary.lines().any { it.trim() == "KILLED       3" }, summary)
+    }
+
     private companion object {
         val CALC =
             """
@@ -84,6 +102,19 @@ class MutKtRedSuiteTest {
                 @Test void adds() { Assertions.assertEquals(5, new Calc().add(2, 3)); }
                 @Test void positive() { Assertions.assertTrue(new Calc().isPositive(5)); }
                 @Tag("flaky") @Test void unrelated() { Assertions.fail("environment problem"); }
+            }
+            """.trimIndent()
+
+        val GREEN_TEST = RED_TEST.lines().filterNot { "flaky" in it }.joinToString("\n")
+
+        // Fails on any host, as screenshot tests do outside their container.
+        val SCREENSHOT_TEST =
+            """
+            package demo;
+            import org.junit.jupiter.api.Assertions;
+            import org.junit.jupiter.api.Test;
+            public class ScreenshotTest {
+                @Test void renders() { Assertions.fail("needs the container"); }
             }
             """.trimIndent()
     }

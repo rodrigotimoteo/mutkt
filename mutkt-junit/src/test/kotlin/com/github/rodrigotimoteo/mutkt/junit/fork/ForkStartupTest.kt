@@ -43,6 +43,21 @@ class ForkStartupTest {
     }
 
     @Test
+    fun `reads test class globs in order`() {
+        val startup =
+            parse(
+                "projectClassDir=/p",
+                "testClassDir=/t",
+                "engine=e",
+                "includeTest=a.**",
+                "includeTest=b.*Test",
+                "excludeTest=**Screenshot*",
+            )
+        assertEquals(listOf("a.**", "b.*Test"), startup.includeTests)
+        assertEquals(listOf("**Screenshot*"), startup.excludeTests)
+    }
+
+    @Test
     fun `reads code sources by class name`() {
         val startup =
             parse("projectClassDir=/p", "testClassDir=/t", "engine=e", "codeSource=a.B=/c=d", "codeSource=E=/f")

@@ -2,6 +2,8 @@
 
 package com.github.rodrigotimoteo.mutkt.junit.fork
 
+import com.github.rodrigotimoteo.mutkt.application.ClassFilters
+import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.port.Instrumented
 import com.github.rodrigotimoteo.mutkt.junit.JUnitTestExecutor
 import java.io.BufferedInputStream
@@ -78,6 +80,7 @@ private fun serve(
         startup.includeTags,
         startup.excludeTags,
         startup.codeSources,
+        ClassFilters(startup.includeTests.map(::Glob), startup.excludeTests.map(::Glob)),
     ).use { runForkLoop(input, output, it) }
 }
 

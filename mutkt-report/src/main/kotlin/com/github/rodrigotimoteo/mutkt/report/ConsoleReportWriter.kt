@@ -17,10 +17,14 @@ private const val MAX_SURVIVORS_PER_METHOD = 5
 private const val MAX_TESTS = 3
 private const val PERCENT = 100
 
-/** Writes a plain-text summary, per-class table and the survivors grouped by method, with hints, to [out]. */
+/**
+ * Writes a plain-text summary, per-class table and the survivors grouped by method, with hints, to [out];
+ * [excludedTestClasses] counts the test classes the test class globs left out.
+ */
 public class ConsoleReportWriter(
     private val out: Appendable,
     private val sources: SourceLookup,
+    private val excludedTestClasses: Int = 0,
 ) : ReportWriter {
     override fun write(report: MutationReport) {
         out.appendLine("Mutation report")
@@ -34,6 +38,9 @@ public class ConsoleReportWriter(
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
         out.appendLine("Score: ${percent(report.score)}$suffix")
         report.deadlineCap?.let { out.appendLine(deadlineWarning(it)) }
+        if (excludedTestClasses > 0) {
+            out.appendLine("Test classes excluded by includeTests/excludeTests: $excludedTestClasses")
+        }
         classTable(report)
         survivors(report)
         errors(report)

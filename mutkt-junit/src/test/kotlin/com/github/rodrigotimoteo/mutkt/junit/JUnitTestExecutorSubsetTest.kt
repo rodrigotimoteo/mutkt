@@ -1,5 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
+import com.github.rodrigotimoteo.mutkt.application.ClassFilters
+import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import org.junit.jupiter.api.AfterEach
@@ -39,6 +41,23 @@ class JUnitTestExecutorSubsetTest {
         assertEquals(Outcome.Survived, run(listOf(method("MTest", "passes"))))
         assertKilledBy("MTest.fails", run(listOf(method("MTest", "passes"), method("MTest", "fails"))))
         assertKilledBy("MTest.fails", run(listOf(TestId("MTest"), method("MTest", "passes"))))
+    }
+
+    @Test
+    fun `a mutant never runs a test class the filter leaves out, so the kill it would make is lost`() {
+        val source =
+            "$IMPORTS$CALC\nclass ATest { @Test fun a() {} }\n" +
+                "class BTest { @Test fun b() { assertEquals(5, Calc().add(2, 3)) } }"
+        val (project, classes) = splitClasses(source)
+
+        fun run(filter: ClassFilters) =
+            JUnitTestExecutor(project, classes, runtimeJars(), testFilter = filter).use {
+                it.run(mutantOf(), mutantBytes(), deadline)
+            }
+
+        assertKilledBy("BTest.b", run(ClassFilters()))
+        assertEquals(Outcome.Survived, run(ClassFilters(excludes = listOf(Glob("B*")))))
+        assertEquals(Outcome.Survived, run(ClassFilters(includes = listOf(Glob("ATest")))))
     }
 
     @Test

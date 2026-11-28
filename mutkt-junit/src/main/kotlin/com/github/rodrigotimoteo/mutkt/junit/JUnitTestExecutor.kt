@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
+import com.github.rodrigotimoteo.mutkt.application.ClassFilters
 import com.github.rodrigotimoteo.mutkt.application.port.Baseline
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.Coverage
@@ -30,8 +31,9 @@ internal const val JUPITER_ENGINE = "junit-jupiter"
 
 /**
  * Runs the project's tests of the selected [engines] (JUnit tag expressions in [includeTags] and [excludeTags]
- * narrow them; no include tags means all) in a fresh class loader per run that defines the project's classes (from
- * memory, the mutant included) and the [classpath], so dependencies resolve project classes but nothing outlives a run.
+ * narrow them; no include tags means all) of the test classes [testFilter] accepts, in a fresh class loader per run
+ * that defines the project's classes (from memory, the mutant included) and the [classpath], so dependencies resolve
+ * project classes but nothing outlives a run.
  * [codeSources] maps binary class names to the location their code source reports (where Gradle built them).
  *
  * Each run executes on its own daemon thread and the deadline starts once the tests are discovered.
@@ -51,6 +53,7 @@ public class JUnitTestExecutor(
     includeTags: List<String> = emptyList(),
     excludeTags: List<String> = emptyList(),
     codeSources: Map<String, Path> = emptyMap(),
+    testFilter: ClassFilters = ClassFilters(),
 ) : TestExecutor,
     AutoCloseable {
     init {
@@ -58,8 +61,10 @@ public class JUnitTestExecutor(
     }
 
     private val classes = (projectClasses + testClasses).associate { it.name to it.bytes }
-    private val testNames = testClasses.map { it.name }.sorted()
-    private val testNameSet = testNames.toSet()
+
+    // Classes the filter leaves out still load (as helpers of other tests); they are just never run.
+    private val testNameSet = testClasses.map { it.name }.toSet()
+    private val testNames = testNameSet.filter(testFilter::acceptsClass).sorted()
     private val filters =
         listOf(includeEngines(engines)) +
             listOfNotNull(
