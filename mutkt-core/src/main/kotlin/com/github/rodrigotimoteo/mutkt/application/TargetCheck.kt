@@ -1,0 +1,36 @@
+package com.github.rodrigotimoteo.mutkt.application
+
+private const val MAX_NEAREST = 3
+
+private const val SOME_UNMATCHED = "Some targetClasses entries match no class"
+
+private const val STAR_HINT =
+    "`*` does not cross a dot and `**` does: `pkg.*` matches pkg.A but not pkg.sub.B, `pkg.**` matches both."
+
+// An include that selects nothing is almost always a `*` meant as `**`; a silent run with no mutants would hide it.
+// Only a warning: a convention plugin may set the same globs on modules whose classes live elsewhere. No classes at
+// all says nothing about the patterns, so it is left alone.
+internal fun checkTargets(
+    includes: List<Glob>,
+    classNames: List<String>,
+    onWarning: (String) -> Unit,
+) {
+    if (classNames.isEmpty()) return
+    val unmatched = includes.filter { glob -> classNames.none(glob::matches) }
+    if (unmatched.isEmpty()) return
+    val packages = classNames.mapNotNull { name -> name.substringBeforeLast('.', "").ifEmpty { null } }.toSortedSet()
+    val lines = unmatched.joinToString("\n") { "  ${it.pattern} matched 0 classes${nearest(it, packages)}" }
+    val header = if (unmatched.size == includes.size) "targetClasses matched no class" else SOME_UNMATCHED
+    onWarning("$header:\n$lines\n$STAR_HINT")
+}
+
+// The packages sharing the longest prefix with the pattern's text before its first wildcard; none if nothing is shared.
+private fun nearest(
+    glob: Glob,
+    packages: Collection<String>,
+): String {
+    val prefix = glob.pattern.takeWhile { it != '*' && it != '?' }
+    val best = packages.groupBy { "$it.".commonPrefixWith(prefix).length }.maxByOrNull { it.key }
+    val nearest = best?.takeIf { it.key > 0 }?.value ?: return ""
+    return "; nearest packages: " + nearest.take(MAX_NEAREST).joinToString()
+}
