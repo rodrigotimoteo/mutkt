@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- A mutant in a lambda passed to a `Flow` `map`, `filter` or `combine` (or another inline function that kotlinc copies into a new class) is reported at its line in your file, not at a line of the library's `Emitters.kt` that the reports showed as line 1. The library's `collect`/`emit` code copied around the lambda gets no mutants any more. Lines are read from the class's SMAP; a mutant there whose line maps to no file of yours is reported without file and line. Mutant ids in these `$$inlined$` classes change (their library sites are gone, so ordinals shift): run `./gradlew mutktUpdateBaseline` if your survivor baseline lists any ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
 ### Added
 
 - A TIMEOUT's `statusReason` in the JSON and HTML reports gives the deadline it ran under and where it came from, `Timed out after 12.4 s (4x covering tests + 4 s)` or `Timed out after 60.0 s (capped at timeoutMs)`, so a real hang can be told from a tight deadline. When any mutant timed out, the console score line counts kills and timeouts apart: `Score: 87.5% (13 killed, 1 timed out)`, and the JSON report's `config` holds the `killed`, `timedOut`, `survived`, `noCoverage` and `error` counts ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-does-timeout-count-as-detected)).
