@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- A red baseline no longer stops at its first failing test class: it runs them all, and the error lists every failing class with its first failure, one per line (at most 20, then `... and N more`), also when the baseline then times out, so a suite that fails for one reason, such as its environment, shows the whole picture in one run ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md)).
+
+### Added
+
+- `./gradlew mutkt --info` logs the first test JVM's launch (Java executable, working directory, names of added environment variables, JVM arguments with system properties by name only, and classpath entries in lookup order) and where the main and test classes were copied from, to compare with the `test` task. The FAQ says which test task settings the test JVMs copy and which they do not (`forkEvery`, `maxParallelForks`, `environment`) ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-do-tests-pass-with-the-test-task-but-fail-in-mutkt)).
+
 ## [0.6.0-rc.1] - 2026-11-28
 
 ### Changed

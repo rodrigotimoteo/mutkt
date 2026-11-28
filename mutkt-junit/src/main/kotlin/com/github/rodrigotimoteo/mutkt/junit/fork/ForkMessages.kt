@@ -6,7 +6,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import java.nio.file.Path
 
-internal const val PROTOCOL_VERSION: Int = 10
+internal const val PROTOCOL_VERSION: Int = 11
 
 internal sealed interface ForkRequest {
     /**
@@ -69,13 +69,15 @@ internal sealed interface ForkReply {
 
     /**
      * A run's outcome and how long its tests ran, in milliseconds since Started; [retire]: do not reuse the child.
-     * A baseline on probed classes carries their [coverage].
+     * A baseline on probed classes carries their [coverage]; a baseline carries the first failure of each failing test
+     * class in [failures].
      */
     data class Result(
         val outcome: Outcome,
         val elapsedMillis: Long,
         val retire: Boolean = false,
         val coverage: Coverage? = null,
+        val failures: List<Outcome.Killed> = emptyList(),
     ) : ForkReply
 }
 

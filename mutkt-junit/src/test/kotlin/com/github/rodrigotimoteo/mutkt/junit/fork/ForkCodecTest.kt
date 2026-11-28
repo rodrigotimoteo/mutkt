@@ -214,6 +214,17 @@ class ForkCodecTest {
     }
 
     @Test
+    fun `a baseline result with the failure of every class round-trips`() {
+        val failures =
+            listOf(
+                Outcome.Killed("a.ATest.a", KillKind.ASSERTION, "java.lang.AssertionError: a", TestId("a.ATest")),
+                Outcome.Killed("a.BTest", KillKind.EXCEPTION),
+            )
+        val reply = ForkReply.Result(failures.first(), 5L, failures = failures)
+        assertEquals(reply, roundTrip(reply))
+    }
+
+    @Test
     fun `a result that retires its child round-trips`() {
         val reply = ForkReply.Result(Outcome.Survived, 7L, retire = true)
         assertEquals(reply, roundTrip(reply))

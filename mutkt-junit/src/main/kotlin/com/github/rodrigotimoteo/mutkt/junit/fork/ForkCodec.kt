@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.junit.fork
 
+import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -78,6 +79,7 @@ internal fun writeReply(
             writeLong(reply.elapsedMillis)
             writeBoolean(reply.retire)
             writeOptional(reply.coverage) { writeCoverage(it) }
+            writeList(reply.failures) { writeOutcome(it) }
         }
     }
 }
@@ -87,7 +89,17 @@ internal fun readReply(input: DataInputStream): ForkReply? =
     readFrame(input) {
         when (val tag = readUnsignedByte()) {
             REPLY_READY -> ForkReply.Ready(readInt())
-            REPLY_RESULT -> ForkReply.Result(readOutcome(), readLong(), readBoolean(), readOptional { readCoverage() })
+            REPLY_RESULT ->
+                ForkReply.Result(
+                    readOutcome(),
+                    readLong(),
+                    readBoolean(),
+                    readOptional { readCoverage() },
+                    readList {
+                        readOutcome() as? Outcome.Killed
+                            ?: throw ForkProtocolException("A failure must be a kill")
+                    },
+                )
             REPLY_STARTED -> ForkReply.Started
             else -> throw ForkProtocolException("Unknown reply tag $tag")
         }

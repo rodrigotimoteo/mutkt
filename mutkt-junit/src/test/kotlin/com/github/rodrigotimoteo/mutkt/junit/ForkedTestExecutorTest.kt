@@ -317,6 +317,13 @@ class ForkedTestExecutorTest {
     }
 
     @Test
+    fun `a red baseline lists the first failure of every failing test class`() {
+        val test =
+            "class ATest { @Test fun a() { fail<Unit>(\"a\") } } class BTest { @Test fun b() { fail<Unit>(\"b\") } }"
+        assertEquals(listOf("ATest.a", "BTest.b"), executor(testSource = test).baseline(LONG).failures.map { it.by })
+    }
+
+    @Test
     fun `the baseline reports how long the child ran the tests`() {
         val pool = executor(testSource = "class CalcTest { @Test fun slow() { Thread.sleep(500) } }")
         val elapsed = pool.baseline(LONG).elapsed

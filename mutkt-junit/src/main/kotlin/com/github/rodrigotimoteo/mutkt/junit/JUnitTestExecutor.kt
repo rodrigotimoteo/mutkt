@@ -18,6 +18,7 @@ import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder.request
 import org.junit.platform.launcher.core.LauncherFactory
 import java.lang.reflect.Modifier
 import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
@@ -36,6 +37,7 @@ internal const val JUPITER_ENGINE = "junit-jupiter"
  *
  * Each run executes on its own daemon thread and the deadline starts once the tests are discovered.
  * A baseline on instrumented classes reads their probes after each test class (see [CoverageListener]).
+ * A mutant run stops at its first failing test class; a baseline runs them all and keeps the first failure of each.
  * A test class shadows the project class of the same name: the tests load it, so that class is never probed or mutated.
  * Loading, linking and discovery are unbounded here: only a forked child limits them (ForkSettings.prepareMillis).
  * On timeout the thread is interrupted and abandoned: an uninterruptible loop keeps burning a core and its
@@ -106,7 +108,8 @@ public class JUnitTestExecutor(
     ): Baseline {
         val probed = instrumented?.classes?.filterNot { it.name in testNameSet }
         val loaded = classes + probed.orEmpty().associate { it.name to it.bytes }
-        return launch(Request("the baseline", loaded, probed = probed?.map { it.name }), deadline, onExecuting)
+        val request = Request("the baseline", loaded, probed = probed?.map { it.name }, everyClass = true)
+        return launch(request, deadline, onExecuting)
     }
 
     private fun launch(
@@ -139,13 +142,14 @@ public class JUnitTestExecutor(
                 // Loading, linking and discovery happen before the latch, so they are not charged to the deadline.
                 started.await()
                 val start = System.nanoTime()
-                val (outcome, coverage) =
+                val executed =
                     try {
                         task.get(deadline.inWholeNanoseconds, TimeUnit.NANOSECONDS)
                     } catch (_: TimeoutException) {
-                        Outcome.Timeout to null
+                        // Failures before the timeout still tell why the suite is red.
+                        Executed(Outcome.Timeout, failures = request.failures.toList())
                     }
-                Baseline(outcome, (System.nanoTime() - start).nanoseconds, coverage)
+                executed.baseline((System.nanoTime() - start).nanoseconds)
             } catch (e: ExecutionException) {
                 throw e.cause ?: e
             } finally {
@@ -164,7 +168,7 @@ public class JUnitTestExecutor(
         request: Request,
         loader: MutantClassLoader,
         executing: () -> Unit,
-    ): Pair<Outcome, Coverage?> {
+    ): Executed {
         // A mutant or test class that cannot link is a broken input, not a kill.
         // declaredMethods links the mutant, which is what surfaces VerifyError before any test touches it.
         val selected = request.tests?.let(::methodsByClass) ?: testNames.associateWith { emptyList() }
@@ -175,10 +179,11 @@ public class JUnitTestExecutor(
                     loader.loadClass(name).takeIf(::isRunnableRoot)?.let { Selected(it, methods) }
                 }
             } catch (e: LinkageError) {
-                return Outcome.LoadError(e.toString()) to null
+                return Executed(Outcome.LoadError(e.toString()))
             }
         val coverage = request.probed?.let { CoverageListener(ProbeReader(it)) }
-        return runTests(types, executing, coverage) to coverage?.coverage()
+        val outcome = runTests(types, executing, coverage, request)
+        return Executed(outcome, coverage?.coverage(), request.failures.toList())
     }
 
     // @Nested classes run through their enclosing class; selecting them too would run them twice.
@@ -191,6 +196,7 @@ public class JUnitTestExecutor(
         types: List<Selected>,
         executing: () -> Unit,
         coverage: CoverageListener?,
+        request: Request,
     ): Outcome {
         // A new launcher per run: nothing is cached between runs, and engines must be found via this loader.
         val launcher = LauncherFactory.create(LauncherConfig.builder().enableTestEngineAutoRegistration(true).build())
@@ -198,6 +204,7 @@ public class JUnitTestExecutor(
         val plans = types.map { launcher.discover(request(it)) }
         executing()
         var testsStarted = 0
+        val failures = request.failures
         // An abandoned (interrupted) worker must not run the remaining classes against a closed loader.
         for ((selected, plan) in types.zip(plans).asSequence().takeWhile { !Thread.currentThread().isInterrupted }) {
             val listener = OutcomeListener()
@@ -206,26 +213,33 @@ public class JUnitTestExecutor(
             if (coverage == null) launcher.execute(plan, listener) else launcher.execute(plan, listener, coverage)
             testsStarted += listener.started
             listener.killedBy?.let {
-                return Outcome.Killed(
-                    it,
-                    listener.kind,
-                    listener.cause,
-                    TestId(selected.type.name),
-                )
+                failures += Outcome.Killed(it, listener.kind, listener.cause, TestId(selected.type.name))
+                if (!request.everyClass) return failures.single()
             }
         }
-        return if (testsStarted == 0) Outcome.NoTests else Outcome.Survived
+        return failures.firstOrNull() ?: if (testsStarted == 0) Outcome.NoTests else Outcome.Survived
     }
 
     // [linked] is the mutated class, linked before the tests run; null when nothing is replaced. [tests] are the tests
-    // to run, in order (all when null); the probes of [probed] are read, and only when it is not null.
+    // to run, in order (all when null); the probes of [probed] are read, and only when it is not null. [everyClass]
+    // goes on past a failing test class; [failures] collects the first failure of each, read on timeout too.
     private data class Request(
         val label: String,
         val loaded: Map<String, ByteArray>,
         val linked: String? = null,
         val tests: List<TestId>? = null,
         val probed: List<String>? = null,
+        val everyClass: Boolean = false,
+        val failures: MutableList<Outcome.Killed> = CopyOnWriteArrayList(),
     )
+
+    private data class Executed(
+        val outcome: Outcome,
+        val coverage: Coverage? = null,
+        val failures: List<Outcome.Killed> = emptyList(),
+    ) {
+        fun baseline(elapsed: Duration) = Baseline(outcome, elapsed, coverage, failures)
+    }
 
     // A test class to run: all of it when [methods] (engine unique ids) is empty.
     private class Selected(

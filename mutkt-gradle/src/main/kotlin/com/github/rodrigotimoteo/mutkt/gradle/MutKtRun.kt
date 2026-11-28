@@ -10,7 +10,6 @@ import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutionStopped
 import com.github.rodrigotimoteo.mutkt.asm.AsmCoverageInstrumenter
 import com.github.rodrigotimoteo.mutkt.asm.AsmMutantGenerator
-import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
 import com.github.rodrigotimoteo.mutkt.junit.ForkSettings
@@ -36,6 +35,15 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
     val production = stage(classesDirs.files, File(temporaryDir, "classes"))
     val tests = stage(testClassesDirs.files, File(temporaryDir, "test-classes"))
     val projectClasses = projectClasses(production)
+    // Where the test JVMs' classes come from, to compare with the test task's classpath.
+    logger.info(
+        "MutKt test JVMs load the main classes of {} from {} and the test classes of {} from {}; they use the other " +
+            "test runtime classpath entries in place",
+        classesDirs.files,
+        projectClasses.dir,
+        testClassesDirs.files,
+        tests.dir,
+    )
     val classDirs = classesDirs.files + testClassesDirs.files + projectSupportClassesDirs.files
     // Class directories reach the child through the staged copies, so only jars and resource directories remain.
     val dependencies = testRuntimeClasspath.files.filterNot { it in classDirs }.map(File::toPath)
@@ -53,7 +61,8 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
             val generator = generator(loader)
             val instrumenter = AsmCoverageInstrumenter(PROBE_REGISTRY) { name -> loader.classBytes(name) }
             val source = DirectoryClassSource(production.dir)
-            ForkedTestExecutor(forkSettings(projectClasses, tests, dependencies, config.parallelism)).use { executor ->
+            val settings = forkSettings(projectClasses, tests, dependencies, config.parallelism)
+            ForkedTestExecutor(settings) { logger.info(it) }.use { executor ->
                 try {
                     RunMutationAnalysis(source, generator, instrumenter, executor, writer, config, history)
                         // Logged as soon as the baseline ends so a long run shows the hint before its mutants.
@@ -63,16 +72,11 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
                 }
             }
         }
-    val survivors = {
-        survivorsOf(report) { name ->
-            production.dir
-                .resolve("${name.replace('.', '/')}.class")
-                .takeIf(Files::exists)
-                ?.let(Files::readAllBytes)
-        }
-    }
-    return texts.result(report, survivors)
+    return texts.result(report) { survivorsOf(report, production::classBytes) }
 }
+
+private fun Staged.classBytes(name: String): ByteArray? =
+    dir.resolve("${name.replace('.', '/')}.class").takeIf(Files::exists)?.let(Files::readAllBytes)
 
 // What the report writers fill during a run.
 private class ReportTexts {
@@ -114,24 +118,6 @@ private fun MutKtTask.reportWriter(texts: ReportTexts): ReportWriter {
         override fun write(report: MutationReport) = writers.forEach { it.write(report) }
     }
 }
-
-// A file outside the root has no repository path: GitHub could not place it. Real paths, so a symlinked workspace
-// (macOS /tmp, a runner's work directory) still contains its sources.
-internal fun repositoryPaths(
-    lookup: FileSourceLookup,
-    root: Path,
-): (Mutant) -> String? {
-    val base = root.real()
-    return { mutant ->
-        lookup
-            .sourcePath(mutant.className, mutant.sourceFile)
-            ?.real()
-            ?.takeIf { it.startsWith(base) }
-            ?.let { base.relativize(it).joinToString("/") }
-    }
-}
-
-private fun Path.real(): Path = runCatching { toRealPath() }.getOrElse { toAbsolutePath().normalize() }
 
 private fun MutKtTask.generator(loader: ClassLoader) =
     try {

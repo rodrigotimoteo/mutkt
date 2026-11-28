@@ -79,6 +79,16 @@ MutKt then adds `junit-vintage-engine`, of the JUnit version it ships with, to i
 
 Yes, at the cost of one child JVM per mutant. A child JVM normally runs mutant after mutant, but Robolectric caches its sandbox, with the copy of each project class it instrumented, in JVM-wide statics it never resets, so a reused JVM would test the class it loaded first and give wrong counts. When the test runtime classpath has Robolectric (`org/robolectric/internal/SandboxManager.class`), every run gets a fresh child JVM, which pays the JVM and sandbox start-up each time.
 
+## Why do tests pass with the test task but fail in MutKt?
+
+MutKt runs the tests in its own child JVMs, not through the `test` task. Each child copies the task's JVM arguments (coverage agents excepted), system properties, working directory and Java launcher, and uses its classpath in the task's order, with the main and test class directories read from MutKt's copies. It does not copy:
+
+- `forkEvery`: a child runs every selected test class of a run in the same JVM, and the baseline runs the whole selected suite in one JVM. Test classes that pass only because the task restarts its JVM every N classes (state one class leaves behind for the next) can fail there.
+- `maxParallelForks`: `threads` sets how many children run at once, one per worker thread, each serving one mutant at a time. A child is reused for the next mutant, except with Robolectric, which gets a fresh one per run.
+- `environment`: children inherit the Gradle daemon's environment; variables set only on the task are not forwarded.
+
+When the baseline fails, it still runs every test class and the error lists each failing class with its first failure (also when it then times out), so a problem with the environment shows up as a list of classes, not one name. To compare the two JVMs, run `./gradlew mutkt --info`: the task logs `MutKt test JVM: <java>` with the working directory, the names of added environment variables, each JVM argument and each classpath entry, plus the directories it copied the classes from. System properties show their name only (`-Dkey=…`), since values may hold secrets; other JVM arguments appear in full. `./gradlew test --info` logs the test task's own command line.
+
 ## Do Koin, Spring and other global test contexts work?
 
 Yes. Each run loads the dependency jars again in its own class loader, so a library's JVM-wide statics start empty in every run: a Koin `GlobalContext` started by `startKoin` with no `stopKoin`, or Spring's test context cache, never hands a later mutant the classes of an earlier one. Plain JVM statics outside that loader (system properties, security providers) do carry over within a child JVM; Robolectric is the known case and gets a fresh JVM per run (above).
