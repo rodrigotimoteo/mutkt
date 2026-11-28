@@ -7,6 +7,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 ### Added
 
 - A TIMEOUT's `statusReason` in the JSON and HTML reports gives the deadline it ran under and where it came from, `Timed out after 12.4 s (4x covering tests + 4 s)` or `Timed out after 60.0 s (capped at timeoutMs)`, so a real hang can be told from a tight deadline. When any mutant timed out, the console score line counts kills and timeouts apart: `Score: 87.5% (13 killed, 1 timed out)`, and the JSON report's `config` holds the `killed`, `timedOut`, `survived`, `noCoverage` and `error` counts ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-does-timeout-count-as-detected)).
+- A `targetClasses` glob that matches no class of the module is now named in a build warning, instead of the run quietly ending with `Mutants: 0`. The warning gives `matched 0 classes`, the nearest packages and the difference between `*`, which stays within one package, and `**`, which also matches subpackages (`com.example.*` does not match `com.example.data.Repo`, `com.example.**` does). It only warns, so a convention plugin can set the same globs on every module ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#class-globs)).
+### Changed
+
+- Fewer mutants in the members kotlinc generates for a value class: `equals-impl`, `equals-impl0`, `hashCode-impl`, `toString-impl`, `box-impl` and `unbox-impl` are no longer mutated, as the `equals`, `hashCode` and `toString` wrappers already were not. Tests rarely kill these mutants, so they showed up as survivors. `constructor-impl` (the `init` blocks) and a `toString` you write on a value class are still mutated ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
 
 ## [0.6.0-rc.1] - 2026-11-28
 

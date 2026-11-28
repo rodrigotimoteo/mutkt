@@ -12,11 +12,14 @@ import org.objectweb.asm.tree.MethodNode
 
 private const val NO_BODY_OR_GENERATED = ACC_SYNTHETIC or ACC_BRIDGE or ACC_ABSTRACT or ACC_NATIVE
 
-// A value class in the signature mangles componentN and copy to "<name>-<hash>" (URL-safe base64).
+// A value class in the signature mangles componentN and copy to "<name>-<hash>" (URL-safe base64). A value class
+// keeps its members in statics named "<name>-impl" ("equals-impl0" compares two unboxed values); constructor-impl
+// is left out because it holds the init blocks.
 private val DATA_MEMBER =
     Regex(
         """equals\(Ljava/lang/Object;\)Z|hashCode\(\)I|toString\(\)Ljava/lang/String;""" +
-            """|component\d+(-[\w-]+)?\(\).*|copy(-[\w-]+)?\(.*""",
+            """|component\d+(-[\w-]+)?\(\).*|copy(-[\w-]+)?\(.*""" +
+            """|(toString|hashCode|equals|box|unbox)-impl\(.*|equals-impl0\(.*""",
     )
 
 /**
@@ -31,10 +34,11 @@ internal fun isMutable(method: MethodNode): Boolean =
         !isInlineFunctionOriginal(method)
 
 /**
- * The [isMutable] methods of this class, minus the members kotlinc generates for a data class, data object or
- * enum class, and none of a SAM adapter. kotlinc (K2, and K1 with the JVM IR backend) writes no line number into
- * data members; a member the user declares has its own. Without debug info every method lacks lines, so no data
- * member is recognised. Enum members need no lines: kotlinc rejects a user declaration with their signatures.
+ * The [isMutable] methods of this class, minus the members kotlinc generates for a data class, data object, value
+ * class or enum class, and none of a SAM adapter. kotlinc (K2, and K1 with the JVM IR backend) writes no line
+ * number into data members; a member the user declares has its own. Without debug info every method lacks lines,
+ * so no data member is recognised. Enum members need no lines: kotlinc rejects a user declaration with their
+ * signatures.
  */
 internal fun ClassNode.mutableMethods(): List<MethodNode> {
     if (isSamAdapter()) return emptyList()
