@@ -83,6 +83,8 @@ private fun <T : MutKtTask> Project.configureMutkt(
     task.engines.set(extension.engines)
     task.includeTags.set(extension.includeTags)
     task.excludeTags.set(extension.excludeTags)
+    task.includeTests.set(extension.includeTests)
+    task.excludeTests.set(extension.excludeTests)
     task.failBelowScore.set(extension.failBelowScore)
     task.consoleReport.set(extension.reports.console)
     task.readTestSettings(test)

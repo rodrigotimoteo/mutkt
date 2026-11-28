@@ -3,7 +3,8 @@ package com.github.rodrigotimoteo.mutkt.application
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 
 /**
- * Selects what gets mutated. Empty [includes] means every class; [excludes] always win.
+ * Selects what gets mutated, or by [includes] and [excludes] alone which test classes run. Empty [includes] means every
+ * class; [excludes] always win.
  * [excludedMethods] holds exact method names or `fully.qualified.Class#method` entries.
  */
 public data class ClassFilters(

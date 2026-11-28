@@ -28,6 +28,8 @@ class HistoryReuseTest {
             "/p",
             emptyMap(),
             emptyMap(),
+            emptySet(),
+            emptySet(),
         )
     private val a = MutantId(OperatorId("negate"), "a.A", "run", "()I", 0)
     private val b = MutantId(OperatorId("negate"), "a.B", "run", "()I", 0)

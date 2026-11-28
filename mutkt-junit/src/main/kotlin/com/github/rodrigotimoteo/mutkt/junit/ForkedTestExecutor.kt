@@ -13,6 +13,7 @@ import com.github.rodrigotimoteo.mutkt.junit.fork.ForkRequest
 import com.github.rodrigotimoteo.mutkt.junit.fork.OUT_OF_MEMORY
 import com.github.rodrigotimoteo.mutkt.junit.fork.PreparationStalled
 import com.github.rodrigotimoteo.mutkt.junit.fork.ProbedClasses
+import com.github.rodrigotimoteo.mutkt.junit.fork.startupLines
 import com.github.rodrigotimoteo.mutkt.junit.fork.writeClassFiles
 import java.io.File
 import java.nio.file.Files
@@ -267,13 +268,7 @@ public class ForkedTestExecutor(
 
     // A file, not arguments: the classpath can exceed the OS command-line limit.
     private fun writeStartupFile(): Path {
-        val lines =
-            listOf("projectClassDir=${settings.projectClassDir}", "testClassDir=${settings.testClassDir}") +
-                projectClasspath.map { "classpath=$it" } +
-                settings.engines.map { "engine=$it" } +
-                settings.includeTags.map { "includeTag=$it" } +
-                settings.excludeTags.map { "excludeTag=$it" } +
-                settings.codeSources.map { (name, location) -> "codeSource=$name=$location" }
+        val lines = startupLines(settings, projectClasspath)
         return Files.write(Files.createTempDirectory("mutkt-fork").resolve("startup.properties"), lines)
     }
 }

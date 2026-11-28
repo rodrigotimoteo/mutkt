@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.junit.fork
 
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
+import com.github.rodrigotimoteo.mutkt.junit.ForkSettings
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -13,6 +14,8 @@ internal data class ForkStartup(
     val includeTags: List<String> = emptyList(),
     val excludeTags: List<String> = emptyList(),
     val codeSources: Map<String, Path> = emptyMap(),
+    val includeTests: List<String> = emptyList(),
+    val excludeTests: List<String> = emptyList(),
 ) {
     companion object {
         fun parse(file: Path): ForkStartup {
@@ -39,16 +42,42 @@ internal data class ForkStartup(
                 entries["codeSource"].orEmpty().associate { entry ->
                     entry.substringBefore('=') to Path.of(entry.substringAfter('='))
                 },
+                entries["includeTest"].orEmpty(),
+                entries["excludeTest"].orEmpty(),
             )
         }
 
         private val KEYS =
-            setOf("projectClassDir", "testClassDir", "classpath", "engine", "includeTag", "excludeTag", "codeSource")
+            setOf(
+                "projectClassDir",
+                "testClassDir",
+                "classpath",
+                "engine",
+                "includeTag",
+                "excludeTag",
+                "codeSource",
+                "includeTest",
+                "excludeTest",
+            )
 
         private fun Map<String, List<String>>.single(key: String): String =
             requireNotNull(this[key]?.singleOrNull()) { "Startup file needs exactly one $key" }
     }
 }
+
+/** The startup file's lines for [settings] and the project's [classpath], in the format [ForkStartup.parse] reads. */
+internal fun startupLines(
+    settings: ForkSettings,
+    classpath: List<Path>,
+): List<String> =
+    listOf("projectClassDir=${settings.projectClassDir}", "testClassDir=${settings.testClassDir}") +
+        classpath.map { "classpath=$it" } +
+        settings.engines.map { "engine=$it" } +
+        settings.includeTags.map { "includeTag=$it" } +
+        settings.excludeTags.map { "excludeTag=$it" } +
+        settings.codeSources.map { (name, location) -> "codeSource=$name=$location" } +
+        settings.includeTests.map { "includeTest=$it" } +
+        settings.excludeTests.map { "excludeTest=$it" }
 
 /** Writes [classes] as class files under [root], the layout [readClassFiles] reads; returns [root]. */
 internal fun writeClassFiles(

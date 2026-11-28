@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `includeTests` and `excludeTests`: test class globs (the syntax of `targetClasses`) that pick which test classes run against the mutants and in the baseline, so a test class that fails on this host (a screenshot test that needs its container) no longer blocks the run: `mutkt { excludeTests.add("**.*ScreenshotTest") }`. The summary names how many test classes they left out. The `test` task's `filter` is not read ([docs/dsl.md](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#test-classes)).
+
 ## [0.6.0-rc.1] - 2026-11-28
 
 ### Changed

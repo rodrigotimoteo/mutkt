@@ -40,9 +40,10 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
     // Class directories reach the child through the staged copies, so only jars and resource directories remain.
     val dependencies = testRuntimeClasspath.files.filterNot { it in classDirs }.map(File::toPath)
     val config = analysisConfig(DirectoryClassSource(production.dir))
-    val history = historyReuse(production, projectClasses, tests, dependencies, config)
+    val testShapes = testClassShapes(DirectoryClassSource(tests.dir).classes())
+    val history = historyReuse(production, projectClasses, testShapes, dependencies, config)
     val texts = ReportTexts()
-    val writer = reportWriter(texts)
+    val writer = reportWriter(texts, testShapes)
     // The generator resolves supertypes of the analysed classes, including the ones the filters left out. The compile
     // classpath comes last, so runtime versions win and compileOnly types still resolve for frame computation.
     val compileOnly = compileClasspath.files.map(File::toPath)
@@ -98,14 +99,17 @@ private class ReportTexts {
     )
 }
 
-private fun MutKtTask.reportWriter(texts: ReportTexts): ReportWriter {
+private fun MutKtTask.reportWriter(
+    texts: ReportTexts,
+    tests: TestClassShapes,
+): ReportWriter {
     val lookup = FileSourceLookup(sourceDirs.files.map(File::toPath))
     val paths = repositoryPaths(lookup, Path.of(repositoryRoot.get()))
     // Read from the plugin jar's manifest; classes run from a directory (the plugin's own tests) have no version.
     val version = MutKtTask::class.java.`package`?.implementationVersion
     val writers =
         listOf(
-            ConsoleReportWriter(texts.summary, lookup),
+            ConsoleReportWriter(texts.summary, lookup, excludedTestClasses(tests)),
             StrykerReportWriter(texts.json, texts.html, lookup),
             SarifReportWriter(texts.sarif, version, paths),
             GithubAnnotationWriter(texts.annotations, paths),
@@ -186,6 +190,8 @@ internal fun MutKtTask.forkSettings(
     engines = engines.get().toList(),
     includeTags = includeTags.get().toList(),
     excludeTags = excludeTags.get().toList(),
+    includeTests = includeTests.get(),
+    excludeTests = excludeTests.get(),
     // Tools that map a code source back to sources (strikt's filepeek) only know Gradle's output directories.
     // A test class named like a main class wins, as it does in the child's loader.
     codeSources = production.origins + tests.origins,

@@ -10,6 +10,8 @@ class ForkSettingsTest {
         engines: List<String> = listOf("junit-jupiter"),
         includeTags: List<String> = emptyList(),
         excludeTags: List<String> = emptyList(),
+        includeTests: List<String> = emptyList(),
+        excludeTests: List<String> = emptyList(),
     ) = ForkSettings(
         Path.of("java"),
         emptyList(),
@@ -22,6 +24,8 @@ class ForkSettingsTest {
         engines = engines,
         includeTags = includeTags,
         excludeTags = excludeTags,
+        includeTests = includeTests,
+        excludeTests = excludeTests,
     )
 
     private fun message(block: () -> Unit) = assertThrows<IllegalArgumentException> { block() }.message.orEmpty()
@@ -30,6 +34,13 @@ class ForkSettingsTest {
     fun `tag expressions with line breaks name their setting`() {
         assertTrue("includeTags" in message { settings(includeTags = listOf("a\nb")) })
         assertTrue("excludeTags" in message { settings(excludeTags = listOf("a\rb")) })
+    }
+
+    @Test
+    fun `test class globs with line breaks or blank name their setting`() {
+        assertTrue("includeTests" in message { settings(includeTests = listOf("a\nb")) })
+        assertTrue("excludeTests" in message { settings(excludeTests = listOf("a\rb")) })
+        assertTrue("blank" in message { settings(excludeTests = listOf(" ")) })
     }
 
     @Test

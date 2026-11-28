@@ -55,6 +55,8 @@ class RunMutationAnalysisHistoryTest {
             "/p",
             emptyMap(),
             emptyMap(),
+            emptySet(),
+            emptySet(),
         )
     private val history = MemoryHistory()
     private var unprobed = emptySet<String>()

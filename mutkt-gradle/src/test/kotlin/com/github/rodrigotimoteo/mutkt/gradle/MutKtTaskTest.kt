@@ -100,6 +100,8 @@ class MutKtTaskTest {
                 "engines",
                 "includeTags",
                 "excludeTags",
+                "includeTests",
+                "excludeTests",
                 "failBelowScore",
                 "failOnNewSurvivors",
                 "threads",
@@ -283,6 +285,8 @@ class MutKtTaskTest {
         project.mutkt().engines.set(setOf("junit-jupiter", "junit-vintage"))
         project.mutkt().includeTags.add("fast")
         project.mutkt().excludeTags.add("slow")
+        project.mutkt().includeTests.add("demo.**")
+        project.mutkt().excludeTests.add("**Screenshot*")
         val task = project.task()
 
         assertEquals(setOf("arithmetic"), task.operators.get())
@@ -297,6 +301,8 @@ class MutKtTaskTest {
         assertEquals(listOf("junit-jupiter", "junit-vintage"), settings.engines)
         assertEquals(listOf("fast"), settings.includeTags)
         assertEquals(listOf("slow"), settings.excludeTags)
+        assertEquals(listOf("demo.**"), settings.includeTests)
+        assertEquals(listOf("**Screenshot*"), settings.excludeTests)
         assertEquals(Path.of("main"), settings.projectClassDir)
         assertEquals(main.origins + test.origins, settings.codeSources)
     }

@@ -88,6 +88,16 @@ class ConsoleReportWriterTest {
     }
 
     @Test
+    fun `names the test classes left out by includeTests and excludeTests`() {
+        val text =
+            StringBuilder()
+                .also { ConsoleReportWriter(it, FakeSourceLookup(emptyMap()), 2).write(MutationReport(emptyList())) }
+                .toString()
+        assertTrue("Score: n/a\nTest classes excluded by includeTests/excludeTests: 2\n" in text, text)
+        assertTrue("excluded" !in render(MutationReport(listOf(result(KILLED)))))
+    }
+
+    @Test
     fun `a capped deadline adds a warning naming the timeoutMs to set`() {
         val cap = DeadlineCap(10.seconds, 12_345.milliseconds, 53_380.milliseconds)
         val text = render(MutationReport(listOf(result(KILLED)), deadlineCap = cap))

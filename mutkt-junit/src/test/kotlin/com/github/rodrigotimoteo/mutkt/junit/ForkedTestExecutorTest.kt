@@ -317,6 +317,16 @@ class ForkedTestExecutorTest {
     }
 
     @Test
+    fun `test class globs reach the child`() {
+        val test = "class CalcTest { @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } }\n$SCREENSHOT_TEST"
+        assertKilledBy("ScreenshotTest.renders", executor(testSource = test).baseline(LONG).outcome)
+        val excluded = executor(testSource = test) { it.copy(excludeTests = listOf("Screenshot*")) }
+        assertEquals(Outcome.Survived, excluded.baseline(LONG).outcome)
+        val included = executor(testSource = test) { it.copy(includeTests = listOf("Calc*")) }
+        assertEquals(Outcome.Survived, included.baseline(LONG).outcome)
+    }
+
+    @Test
     fun `the baseline reports how long the child ran the tests`() {
         val pool = executor(testSource = "class CalcTest { @Test fun slow() { Thread.sleep(500) } }")
         val elapsed = pool.baseline(LONG).elapsed

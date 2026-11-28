@@ -104,6 +104,14 @@ public abstract class MutKtTask : DefaultTask() {
     @get:Input
     public abstract val excludeTags: SetProperty<String>
 
+    /** See [MutKtExtension.includeTests]. */
+    @get:Input
+    public abstract val includeTests: ListProperty<String>
+
+    /** See [MutKtExtension.excludeTests]. */
+    @get:Input
+    public abstract val excludeTests: ListProperty<String>
+
     /** See [MutKtExtension.failBelowScore]. */
     @get:Input
     @get:Optional
