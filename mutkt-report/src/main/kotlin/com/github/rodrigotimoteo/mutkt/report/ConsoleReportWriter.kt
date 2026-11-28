@@ -17,10 +17,14 @@ private const val MAX_SURVIVORS_PER_METHOD = 5
 private const val MAX_TESTS = 3
 private const val PERCENT = 100
 
-/** Writes a plain-text summary, per-class table and the survivors grouped by method, with hints, to [out]. */
+/**
+ * Writes a plain-text summary, per-class table and the survivors grouped by method, with hints, to [out];
+ * [excludedTestClasses] counts the test classes the test class globs left out.
+ */
 public class ConsoleReportWriter(
     private val out: Appendable,
     private val sources: SourceLookup,
+    private val excludedTestClasses: Int = 0,
 ) : ReportWriter {
     override fun write(report: MutationReport) {
         out.appendLine("Mutation report")
@@ -30,8 +34,13 @@ public class ConsoleReportWriter(
             out.appendLine("  ${status.name.padEnd(STATUS_WIDTH)}$count")
         }
         killSplit(report)?.let { out.appendLine(it) }
-        out.appendLine("Score: ${percent(report.score)}${omission(report)}")
+        val notes = listOfNotNull(timeouts(report), omission(report))
+        val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
+        out.appendLine("Score: ${percent(report.score)}$suffix")
         report.deadlineCap?.let { out.appendLine(deadlineWarning(it)) }
+        if (excludedTestClasses > 0) {
+            out.appendLine("Test classes excluded by includeTests/excludeTests: $excludedTestClasses")
+        }
         classTable(report)
         survivors(report)
         errors(report)
@@ -151,5 +160,12 @@ private fun killSplit(report: MutationReport): String? {
     }
 }
 
-private fun omission(report: MutationReport): String =
-    if (report.omitted == 0) "" else " (${report.results.size} evaluated, ${report.omitted} omitted by the cap)"
+// The score counts a TIMEOUT as detected, so the kills behind it are named apart when there are any.
+private fun timeouts(report: MutationReport): String? {
+    val timeouts = report.results.count { it.status == MutantStatus.TIMEOUT }
+    val killed = report.results.count { it.status == MutantStatus.KILLED }
+    return if (timeouts == 0) null else "$killed killed, $timeouts timed out"
+}
+
+private fun omission(report: MutationReport): String? =
+    if (report.omitted == 0) null else "${report.results.size} evaluated, ${report.omitted} omitted by the cap"

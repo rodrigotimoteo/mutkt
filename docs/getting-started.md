@@ -30,6 +30,8 @@ includeBuild("../mutkt")
 
 Then apply `id("io.github.rodrigotimoteo.mutkt")` without a version.
 
+To use Maven Local instead, run `./gradlew publishToMavenLocal -Pmutkt.version=<v>` in the clone, add `mavenLocal()` to `pluginManagement.repositories` (and to `repositories` for `mutkt-annotations`), and apply the plugin with version `<v>`. Without `-Pmutkt.version` the artefacts are published as `0.0.0-SNAPSHOT`.
+
 The mutants run on your project's JUnit Platform. Gradle 9 adds no `junit-platform-launcher` to the test runtime classpath and Gradle 8 adds it to the `test` task only, so when it is missing, `mutkt` resolves it from your repositories at the version of your `junit-platform-engine`. Declaring it skips that lookup:
 
 ```kotlin
@@ -59,7 +61,7 @@ Mutants: 16
   NO_COVERAGE  0
   ERROR        0
 Killed 13 (assertions 11, exceptions 2)
-Score: 87.5%
+Score: 87.5% (13 killed, 1 timed out)
 ```
 
 Score = (KILLED + TIMEOUT) / (all mutants − ERROR). A survivor is a change to your code that no test noticed: add or tighten a test, or, if the change cannot alter behavior, suppress it (see [faq.md](faq.md#equivalent-mutants)).

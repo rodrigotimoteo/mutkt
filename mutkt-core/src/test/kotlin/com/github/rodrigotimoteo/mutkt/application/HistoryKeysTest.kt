@@ -22,6 +22,8 @@ class HistoryKeysTest {
             workingDir = "/p",
             classpath = linkedMapOf("lib/a.jar" to "a1", "lib/b.jar" to "b1"),
             helperTestClasses = mapOf("a.Fixtures" to "f1"),
+            includeTests = emptySet(),
+            excludeTests = emptySet(),
         )
 
     private val id = MutantId(OperatorId("negate"), "a.Foo", "run", "(I)V", 0)
@@ -46,6 +48,8 @@ class HistoryKeysTest {
                 fingerprint.copy(engines = setOf("junit-jupiter", "junit-vintage")),
                 fingerprint.copy(includeTags = emptySet()),
                 fingerprint.copy(excludeTags = setOf("slow")),
+                fingerprint.copy(includeTests = setOf("a.*Test")),
+                fingerprint.copy(excludeTests = setOf("**Screenshot*")),
                 fingerprint.copy(timeout = 61.seconds),
                 fingerprint.copy(threads = 8),
                 fingerprint.copy(jvmArgs = listOf("-Xmx2g", "-Da=b")),

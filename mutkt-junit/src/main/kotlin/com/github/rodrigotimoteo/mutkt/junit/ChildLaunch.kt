@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
+import com.github.rodrigotimoteo.mutkt.junit.fork.startupLines
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -8,13 +9,7 @@ internal fun writeStartupFile(
     settings: ForkSettings,
     projectClasspath: List<Path>,
 ): Path {
-    val lines =
-        listOf("projectClassDir=${settings.projectClassDir}", "testClassDir=${settings.testClassDir}") +
-            projectClasspath.map { "classpath=$it" } +
-            settings.engines.map { "engine=$it" } +
-            settings.includeTags.map { "includeTag=$it" } +
-            settings.excludeTags.map { "excludeTag=$it" } +
-            settings.codeSources.map { (name, location) -> "codeSource=$name=$location" }
+    val lines = startupLines(settings, projectClasspath)
     return Files.write(Files.createTempDirectory("mutkt-fork").resolve("startup.properties"), lines)
 }
 

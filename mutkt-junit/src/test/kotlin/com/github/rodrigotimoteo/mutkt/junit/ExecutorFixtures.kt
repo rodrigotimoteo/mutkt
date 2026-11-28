@@ -18,6 +18,9 @@ internal val deadline = 10.seconds
 internal const val CALC = "class Calc { fun add(a: Int, b: Int) = a + b }"
 internal const val CALC_MUTANT = "class Calc { fun add(a: Int, b: Int) = a - b }"
 
+// A test class that fails on this host, as a screenshot test outside its container does.
+internal const val SCREENSHOT_TEST = "class ScreenshotTest { @Test fun renders() { fail<Unit>(\"host only\") } }"
+
 private val operator = OperatorId("math")
 
 internal fun mutantOf(className: String = "Calc") =

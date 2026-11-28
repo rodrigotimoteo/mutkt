@@ -47,6 +47,12 @@ public abstract class MutKtExtension {
     /** Skip tests matching one of these JUnit tag expressions. */
     public abstract val excludeTags: SetProperty<String>
 
+    /** Test class globs to run; empty means all. The `test` task's filter is not read. */
+    public abstract val includeTests: ListProperty<String>
+
+    /** Test class globs never run. */
+    public abstract val excludeTests: ListProperty<String>
+
     /** Fails the build on survivors that the committed survivor baseline does not accept (`mutktUpdateBaseline`). */
     public abstract val failOnNewSurvivors: Property<Boolean>
 

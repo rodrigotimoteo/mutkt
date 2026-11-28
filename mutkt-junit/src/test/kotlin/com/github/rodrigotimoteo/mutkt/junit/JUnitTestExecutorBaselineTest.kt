@@ -1,5 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
+import com.github.rodrigotimoteo.mutkt.application.ClassFilters
+import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.Instrumented
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
@@ -97,6 +99,23 @@ class JUnitTestExecutorBaselineTest {
     @Test
     fun `the same assertion excluded by tag does not fail the baseline`() {
         assertEquals(Outcome.Survived, executor(tests, exclude = listOf("flaky")).baseline(deadline).outcome)
+    }
+
+    @Test
+    fun `a failing test class left out by name does not fail the baseline, and its tests never run`() {
+        val source = "class CalcTest { @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } }\n" + SCREENSHOT_TEST
+        val (project, classes) = splitClasses("$IMPORTS$CALC\n$source")
+
+        fun baseline(filter: ClassFilters) =
+            JUnitTestExecutor(project, classes, runtimeJars(), testFilter = filter)
+                .also { executors += it }
+                .baseline(deadline)
+                .outcome
+
+        assertKilledBy("ScreenshotTest.renders", baseline(ClassFilters()))
+        assertEquals(Outcome.Survived, baseline(ClassFilters(excludes = listOf(Glob("*Screenshot*")))))
+        assertEquals(Outcome.Survived, baseline(ClassFilters(includes = listOf(Glob("CalcTest")))))
+        assertEquals(Outcome.NoTests, baseline(ClassFilters(includes = listOf(Glob("Other*")))))
     }
 
     @Test

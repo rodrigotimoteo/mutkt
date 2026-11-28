@@ -41,7 +41,8 @@ public class RunMutationAnalysis(
 ) {
     /**
      * Runs the analysis; [onDeadlineCap] is called once before any mutant when timeoutMs cuts the derived deadline,
-     * [onWarning] when the instrumented classes fail the tests the original ones pass, so coverage is not used,
+     * [onWarning] when `targetClasses` globs match no class, or when the instrumented classes fail the tests the
+     * original ones pass, so coverage is not used,
      * [progress] on the calling thread once per finished mutant, in completion order.
      */
     public fun run(
@@ -53,6 +54,7 @@ public class RunMutationAnalysis(
         // Read first so a corrupt history fails before the baseline.
         val stored = history?.history?.read()
         val classes = classSource.classes()
+        checkTargets(filters.includes, classes.map { it.name }, onWarning)
         val targets = classes.filter { filters.acceptsClass(it.name) }
         val (mutants, omitted) =
             filters.limit(
@@ -70,7 +72,7 @@ public class RunMutationAnalysis(
                 ?.also(onDeadlineCap)
         val probed = instrumented.classes.mapTo(HashSet()) { it.name }
         val map =
-            CoverageMap(instrumented.probes, baseline.coverage, probed, config.timeout, minOf(config.timeout, needed))
+            CoverageMap(instrumented.probes, baseline.coverage, probed, config.timeout, needed)
         val reuse =
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
         val confirmation = KillConfirmation(executor, classes.associate { it.name to it.bytes })
@@ -142,7 +144,7 @@ public class RunMutationAnalysis(
         reuse: ResultReuse?,
         confirmation: KillConfirmation,
     ): Keyed {
-        val covering = selection.tests?.map { it.className }?.distinct()
+        val covering = selection.covering()
         var key: String? = null
         val result =
             try {
@@ -152,7 +154,7 @@ public class RunMutationAnalysis(
                     val bytes = generator.materialize(mutant)
                     key = reuse?.key(mutant, bytes, selection.tests)
                     // A reused kill was confirmed when it was stored.
-                    key?.let { reuse?.reusable(mutant.id, it) }?.toResult(mutant, covering)
+                    key?.let { reuse?.reusable(mutant.id, it) }?.toResult(mutant, selection)
                         ?: runFresh(mutant, bytes, selection, confirmation)
                 }
             } catch (e: TestExecutionStopped) {
@@ -173,12 +175,12 @@ public class RunMutationAnalysis(
         selection: Selection,
         confirmation: KillConfirmation,
     ): MutantResult {
-        val covering = selection.tests?.map { it.className }?.distinct()
+        val covering = selection.covering()
         val outcome = executor.run(mutant, bytes, selection.deadline, selection.tests)
         return confirmation
             .flakyKiller(outcome, mutant, selection.deadline)
             ?.let { MutantResult(mutant, MutantStatus.ERROR, "flaky test $it", coveredBy = covering) }
-            ?: outcome.toResult(mutant, covering)
+            ?: outcome.toResult(mutant, selection)
     }
 }
 
@@ -252,21 +254,37 @@ private fun failingClasses(failures: List<Outcome.Killed>): String {
 
 private fun Outcome.Killed.line() = by + cause?.let { ": $it" }.orEmpty()
 
+private fun Selection.covering(): List<String>? = tests?.map { it.className }?.distinct()
+
+// The history keeps no deadline, so a reused TIMEOUT names the one its tests get in this run.
 private fun HistoryEntry.toResult(
     mutant: Mutant,
-    covering: List<String>?,
+    selection: Selection,
 ): MutantResult =
-    MutantResult(mutant, status, killedBy = killedBy, coveredBy = covering, killKind = killKind, reused = true)
+    MutantResult(
+        mutant,
+        status,
+        // Prefixed so the reason does not claim a run that did not happen.
+        selection.timeoutReason().takeIf { status == MutantStatus.TIMEOUT }?.let {
+            "Reused: " + it.replaceFirstChar(Char::lowercaseChar)
+        },
+        killedBy,
+        selection.covering(),
+        killKind,
+        reused = true,
+    )
 
 private fun Outcome.toResult(
     mutant: Mutant,
-    covering: List<String>?,
-): MutantResult =
-    when (this) {
+    selection: Selection,
+): MutantResult {
+    val covering = selection.covering()
+    return when (this) {
         is Outcome.Killed ->
             MutantResult(mutant, MutantStatus.KILLED, killedBy = by, coveredBy = covering, killKind = kind)
         Outcome.Survived -> MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = covering)
-        Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, coveredBy = covering)
+        Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, selection.timeoutReason(), coveredBy = covering)
         Outcome.NoTests -> MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList())
         is Outcome.LoadError -> MutantResult(mutant, MutantStatus.ERROR, cause(message), coveredBy = covering)
     }
+}

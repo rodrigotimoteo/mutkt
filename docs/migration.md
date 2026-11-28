@@ -42,8 +42,8 @@ Recommended (owner to confirm): no alias for the old plugin id. A build that sti
 | `excludeClassPatterns` | `excludedClasses` | Regex became glob |
 | `targetPackages` | `targetClasses` | Use `com.example.service.**` |
 | `excludePackages` | `excludedClasses` | Use `com.example.generated.**` |
-| `targetTestPatterns` | removed | All `test` classes run; narrow with `includeTags` |
-| `excludeTestPatterns` | removed | Narrow with `excludeTags` |
+| `targetTestPatterns` | `includeTests` | Regex became glob over test class names; `includeTags` narrows by tag |
+| `excludeTestPatterns` | `excludeTests` | Regex became glob over test class names; `excludeTags` narrows by tag |
 | `reportFormats` | removed | Always written: console summary, `mutkt.txt`, `mutation-report.json` (Stryker schema) and `mutation-report.html` in `build/reports/mutkt/` (ADR 0003) |
 | `showClassScores` | removed | Always shown: the console summary has a table per class, the HTML report scores each file |
 | `generateGraph` | removed | The graph report is not planned for 0.4.0 |

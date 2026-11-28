@@ -13,16 +13,17 @@ internal interface SiteFilter {
 }
 
 /**
- * The sites of [op] in [method] that are not on noise. Ordinals index this list, so [discover] and [mutate]
- * agree on them whatever the filters drop.
+ * The sites of [op] in [method] that are not on noise nor on code inlined from outside the project ([sources]).
+ * Ordinals index this list, so [discover] and [mutate] agree on them whatever the filters drop.
  */
 internal fun sitesOf(
     op: Operator,
     cls: ClassInfo,
     method: MethodNode,
+    sources: SourceMap,
 ): List<Site> {
     val sites = op.sites(method, cls)
     if (sites.isEmpty()) return sites
     val noise = SiteFilters.all.flatMapTo(HashSet()) { it.noise(cls.internalName, method) }
-    return sites.filterNot { it.instruction in noise }
+    return sites.filterNot { it.instruction in noise || sources.position(lineOf(it.instruction)) == null }
 }

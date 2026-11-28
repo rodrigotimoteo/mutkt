@@ -11,7 +11,8 @@ import java.nio.file.Paths
  * replaced by the project's own when [classpath] has the launcher.
  * [engines] are JUnit Platform engine ids (`junit-jupiter`, `junit-vintage`); `junit-vintage` adds the bundled vintage
  * engine to [classpath] when it has none. [includeTags] and [excludeTags] are
- * JUnit tag expressions, applied to every run (no include tags means all tests).
+ * JUnit tag expressions, applied to every run (no include tags means all tests); [includeTests] and [excludeTests] are
+ * test class globs (Glob), applied the same way.
  * A child gets [prepareMillis] to load and link classes and discover all test classes (their plans are held
  * until the run ends); silence for longer fails the run
  * (not a timeout, so it earns no detection credit). Once it reports the start, a reply is awaited for the
@@ -35,12 +36,19 @@ public data class ForkSettings(
     val includeTags: List<String> = emptyList(),
     val excludeTags: List<String> = emptyList(),
     val codeSources: Map<String, Path> = emptyMap(),
+    val includeTests: List<String> = emptyList(),
+    val excludeTests: List<String> = emptyList(),
 ) {
     init {
         require(parallelism >= 1) { "parallelism must be at least 1: $parallelism" }
         require(engines.isNotEmpty()) { "The 'engines' setting must not be empty" }
         require(includeTags.none(::hasLineBreak)) { "includeTags must not contain line breaks: $includeTags" }
         require(excludeTags.none(::hasLineBreak)) { "excludeTags must not contain line breaks: $excludeTags" }
+        require(includeTests.none(::hasLineBreak)) { "includeTests must not contain line breaks: $includeTests" }
+        require(excludeTests.none(::hasLineBreak)) { "excludeTests must not contain line breaks: $excludeTests" }
+        // Checked here rather than in the child, where a bad glob would stop every run.
+        require(includeTests.none(String::isBlank)) { "includeTests must not contain blank globs: $includeTests" }
+        require(excludeTests.none(String::isBlank)) { "excludeTests must not contain blank globs: $excludeTests" }
         require(graceMillis >= 0) { "graceMillis must not be negative: $graceMillis" }
         require(prepareMillis > 0) { "prepareMillis must be positive: $prepareMillis" }
         val startupEntries = listOf(projectClassDir, testClassDir) + classpath + codeSources.keys + codeSources.values

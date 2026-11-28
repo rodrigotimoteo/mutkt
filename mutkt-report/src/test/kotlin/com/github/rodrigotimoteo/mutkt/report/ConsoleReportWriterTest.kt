@@ -81,10 +81,34 @@ class ConsoleReportWriterTest {
     }
 
     @Test
+    fun `score line names the kills and the timeouts it counts`() {
+        val text = render(MutationReport(listOf(result(KILLED), result(TIMEOUT, method = "baz"), result(SURVIVED))))
+        assertTrue("Score: 66.7% (1 killed, 1 timed out)\n" in text, text)
+        assertTrue("timed out" !in render(MutationReport(listOf(result(KILLED)))))
+    }
+
+    @Test
+    fun `score line names timeouts and cap omissions in one parenthesis`() {
+        val results = listOf(result(KILLED), result(TIMEOUT, method = "baz"), result(SURVIVED))
+        val text = render(MutationReport(results, omitted = 2))
+        assertTrue("Score: 66.7% (1 killed, 1 timed out; 3 evaluated, 2 omitted by the cap)\n" in text, text)
+    }
+
+    @Test
     fun `the mutant count names the results reused from history`() {
         val text = render(MutationReport(listOf(result(KILLED).copy(reused = true), result(SURVIVED, method = "baz"))))
         assertTrue("Mutants: 2 (1 reused)\n" in text, text)
         assertTrue("reused" !in render(MutationReport(listOf(result(KILLED)))))
+    }
+
+    @Test
+    fun `names the test classes left out by includeTests and excludeTests`() {
+        val text =
+            StringBuilder()
+                .also { ConsoleReportWriter(it, FakeSourceLookup(emptyMap()), 2).write(MutationReport(emptyList())) }
+                .toString()
+        assertTrue("Score: n/a\nTest classes excluded by includeTests/excludeTests: 2\n" in text, text)
+        assertTrue("excluded" !in render(MutationReport(listOf(result(KILLED)))))
     }
 
     @Test
@@ -143,7 +167,7 @@ class ConsoleReportWriterTest {
               TIMEOUT      1
               NO_COVERAGE  1
               ERROR        0
-            Score: 60.0%
+            Score: 60.0% (2 killed, 1 timed out)
 
             Class         Detected   Score
             com.acme.Foo       2/4   50.0%

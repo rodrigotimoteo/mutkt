@@ -6,7 +6,7 @@ Mutants: 16
   NO_COVERAGE  0
   ERROR        0
 Killed 13 (assertions 13, exceptions 0)
-Score: 87.5%
+Score: 87.5% (13 killed, 1 timed out)
 
 Class           Detected  Score
 a.b.Calculator     10/11  90.9%

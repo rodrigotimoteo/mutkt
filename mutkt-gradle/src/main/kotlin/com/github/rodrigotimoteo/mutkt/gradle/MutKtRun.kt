@@ -35,22 +35,15 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
     val production = stage(classesDirs.files, File(temporaryDir, "classes"))
     val tests = stage(testClassesDirs.files, File(temporaryDir, "test-classes"))
     val projectClasses = projectClasses(production)
-    // Where the test JVMs' classes come from, to compare with the test task's classpath.
-    logger.info(
-        "MutKt test JVMs load the main classes of {} from {} and the test classes of {} from {}; they use the other " +
-            "test runtime classpath entries in place",
-        classesDirs.files,
-        projectClasses.dir,
-        testClassesDirs.files,
-        tests.dir,
-    )
+    logStaging(projectClasses, tests)
     val classDirs = classesDirs.files + testClassesDirs.files + projectSupportClassesDirs.files
     // Class directories reach the child through the staged copies, so only jars and resource directories remain.
     val dependencies = testRuntimeClasspath.files.filterNot { it in classDirs }.map(File::toPath)
     val config = analysisConfig(DirectoryClassSource(production.dir))
-    val history = historyReuse(production, projectClasses, tests, dependencies, config)
+    val testShapes = testClassShapes(DirectoryClassSource(tests.dir).classes())
+    val history = historyReuse(production, projectClasses, testShapes, dependencies, config)
     val texts = ReportTexts()
-    val writer = reportWriter(texts)
+    val writer = reportWriter(texts, testShapes)
     // The generator resolves supertypes of the analysed classes, including the ones the filters left out. The compile
     // classpath comes last, so runtime versions win and compileOnly types still resolve for frame computation.
     val compileOnly = compileClasspath.files.map(File::toPath)
@@ -74,6 +67,19 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
         }
     return texts.result(report) { survivorsOf(report, production::classBytes) }
 }
+
+// Where the test JVMs' classes come from, to compare with the test task's classpath.
+private fun MutKtTask.logStaging(
+    projectClasses: Staged,
+    tests: Staged,
+) = logger.info(
+    "MutKt test JVMs load the main classes of {} from {} and the test classes of {} from {}; they use the other " +
+        "test runtime classpath entries in place",
+    classesDirs.files,
+    projectClasses.dir,
+    testClassesDirs.files,
+    tests.dir,
+)
 
 private fun Staged.classBytes(name: String): ByteArray? =
     dir.resolve("${name.replace('.', '/')}.class").takeIf(Files::exists)?.let(Files::readAllBytes)
@@ -102,14 +108,17 @@ private class ReportTexts {
     )
 }
 
-private fun MutKtTask.reportWriter(texts: ReportTexts): ReportWriter {
+private fun MutKtTask.reportWriter(
+    texts: ReportTexts,
+    tests: TestClassShapes,
+): ReportWriter {
     val lookup = FileSourceLookup(sourceDirs.files.map(File::toPath))
     val paths = repositoryPaths(lookup, Path.of(repositoryRoot.get()))
     // Read from the plugin jar's manifest; classes run from a directory (the plugin's own tests) have no version.
     val version = MutKtTask::class.java.`package`?.implementationVersion
     val writers =
         listOf(
-            ConsoleReportWriter(texts.summary, lookup),
+            ConsoleReportWriter(texts.summary, lookup, excludedTestClasses(tests)),
             StrykerReportWriter(texts.json, texts.html, lookup),
             SarifReportWriter(texts.sarif, version, paths),
             GithubAnnotationWriter(texts.annotations, paths),
@@ -172,6 +181,8 @@ internal fun MutKtTask.forkSettings(
     engines = engines.get().toList(),
     includeTags = includeTags.get().toList(),
     excludeTags = excludeTags.get().toList(),
+    includeTests = includeTests.get(),
+    excludeTests = excludeTests.get(),
     // Tools that map a code source back to sources (strikt's filepeek) only know Gradle's output directories.
     // A test class named like a main class wins, as it does in the child's loader.
     codeSources = production.origins + tests.origins,

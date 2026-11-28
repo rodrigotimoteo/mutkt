@@ -1,8 +1,9 @@
 package com.github.rodrigotimoteo.mutkt.domain
 
 /**
- * One mutation of a method; carries no bytecode. [line] is null when the class has no debug info; [sourceFile] is
- * the class's `SourceFile` name (no directory), null when absent.
+ * One mutation of a method; carries no bytecode. [line] is null when the class has no debug info or the line maps to
+ * no project file; [sourceFile] is the file name (no directory) the line is in, usually the class's `SourceFile`,
+ * null when unknown.
  */
 public data class Mutant(
     val id: MutantId,
