@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- Fewer mutants in the members kotlinc generates for a value class: `equals-impl`, `equals-impl0`, `hashCode-impl`, `toString-impl`, `box-impl` and `unbox-impl` are no longer mutated, as the `equals`, `hashCode` and `toString` wrappers already were not. Tests rarely kill these mutants, so they showed up as survivors. `constructor-impl` (the `init` blocks) and a `toString` you write on a value class are still mutated ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
+
 ## [0.6.0-rc.1] - 2026-11-28
 
 ### Changed
