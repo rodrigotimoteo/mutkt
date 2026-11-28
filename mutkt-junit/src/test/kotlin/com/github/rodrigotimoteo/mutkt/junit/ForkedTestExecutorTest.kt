@@ -317,6 +317,13 @@ class ForkedTestExecutorTest {
     }
 
     @Test
+    fun `a red baseline lists the first failure of every failing test class`() {
+        val test =
+            "class ATest { @Test fun a() { fail<Unit>(\"a\") } } class BTest { @Test fun b() { fail<Unit>(\"b\") } }"
+        assertEquals(listOf("ATest.a", "BTest.b"), executor(testSource = test).baseline(LONG).failures.map { it.by })
+    }
+
+    @Test
     fun `test class globs reach the child`() {
         val test = "class CalcTest { @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } }\n$SCREENSHOT_TEST"
         assertKilledBy("ScreenshotTest.renders", executor(testSource = test).baseline(LONG).outcome)

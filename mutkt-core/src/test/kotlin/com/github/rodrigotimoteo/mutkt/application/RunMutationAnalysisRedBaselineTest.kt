@@ -1,0 +1,81 @@
+package com.github.rodrigotimoteo.mutkt.application
+
+import com.github.rodrigotimoteo.mutkt.application.port.Baseline
+import com.github.rodrigotimoteo.mutkt.application.port.Instrumented
+import com.github.rodrigotimoteo.mutkt.application.port.Outcome
+import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
+import com.github.rodrigotimoteo.mutkt.application.port.TestId
+import com.github.rodrigotimoteo.mutkt.domain.KillKind
+import com.github.rodrigotimoteo.mutkt.domain.Mutant
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+class RunMutationAnalysisRedBaselineTest {
+    private fun failure(index: Int) =
+        Outcome.Killed("a.Test$index.fails", KillKind.ASSERTION, "AssertionError: red $index", TestId("a.Test$index"))
+
+    private fun message(
+        failures: List<Outcome.Killed>,
+        outcome: Outcome = failures.first(),
+    ): String {
+        val executor =
+            object : TestExecutor {
+                override fun run(
+                    mutant: Mutant,
+                    bytes: ByteArray,
+                    deadline: Duration,
+                    tests: List<TestId>?,
+                ): Outcome = error("no mutant runs after a red baseline")
+
+                override fun baseline(
+                    deadline: Duration,
+                    instrumented: Instrumented?,
+                ) = Baseline(outcome, 1.seconds, failures = failures)
+            }
+        val analysis =
+            RunMutationAnalysis(
+                FakeClassSource(listOf(classFile("a.Foo"))),
+                FakeGenerator(listOf(mutant())),
+                FakeInstrumenter(emptyMap()),
+                executor,
+                RecordingWriter(),
+                AnalysisConfig(ClassFilters(), 20.seconds, 1),
+            )
+        return assertThrows(IllegalStateException::class.java) { analysis.run() }.message.orEmpty()
+    }
+
+    @Test
+    fun `a red baseline lists the first failure of every failing test class`() {
+        val message = message((1..3).map(::failure))
+        assertTrue("3 test classes fail" in message, message)
+        (1..3).forEach { assertTrue("\n  a.Test$it.fails: AssertionError: red $it" in message, message) }
+    }
+
+    @Test
+    fun `the list stops at 20 classes and counts the rest`() {
+        val message = message((1..23).map(::failure))
+        assertTrue("23 test classes fail" in message, message)
+        assertTrue("a.Test20.fails" in message, message)
+        assertFalse("a.Test21.fails" in message, message)
+        assertTrue(message.endsWith("\n  ... and 3 more"), message)
+    }
+
+    @Test
+    fun `a baseline that times out lists the classes that failed before it`() {
+        val message = message(listOf(failure(1)), Outcome.Timeout)
+        assertTrue("did not finish within" in message, message)
+        assertTrue("before that, 1 test class fails, each with its first failure:" in message, message)
+        assertTrue(message.endsWith("\n  a.Test1.fails: AssertionError: red 1"), message)
+    }
+
+    @Test
+    fun `a single failing class keeps the one-line message`() {
+        val message = message(listOf(failure(1)))
+        assertTrue("the first failure is a.Test1.fails: AssertionError: red 1" in message, message)
+        assertFalse('\n' in message, message)
+    }
+}

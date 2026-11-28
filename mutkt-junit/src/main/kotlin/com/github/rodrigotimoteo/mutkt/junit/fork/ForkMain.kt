@@ -113,7 +113,9 @@ internal fun runForkLoop(
                 val probed = request.probed?.let { Instrumented(readClassFiles(it.dir), emptyMap()) }
                 val result = executor.baseline(request.timeoutMillis.milliseconds, probed, started)
                 val elapsed = result.elapsed.inWholeMilliseconds
-                writeReply(output, ForkReply.Result(result.outcome, elapsed, retire(), result.coverage?.fitting()))
+                // A red baseline's coverage is never used, and the failures need the frame's room.
+                val coverage = result.coverage?.takeIf { result.failures.isEmpty() }?.fitting()
+                writeReply(output, ForkReply.Result(result.outcome, elapsed, retire(), coverage, result.failures))
             }
             ForkRequest.Shutdown, null -> return
         }

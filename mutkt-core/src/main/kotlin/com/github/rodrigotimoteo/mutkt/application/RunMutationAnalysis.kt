@@ -103,7 +103,7 @@ public class RunMutationAnalysis(
             } catch (e: IllegalStateException) {
                 return Result.failure(e)
             }
-        return problem(baseline.outcome, deadline)?.let { Result.failure(IllegalStateException(it)) }
+        return problem(baseline, deadline)?.let { Result.failure(IllegalStateException(it)) }
             ?: Result.success(baseline)
     }
 
@@ -195,6 +195,8 @@ private const val BASELINE_TIMEOUT_FACTOR = 5
 
 private const val BASELINE_FAILED = "The tests fail on the original classes, so no mutant was scored"
 
+private const val MAX_LISTED_FAILURES = 20
+
 private const val COVERAGE_LOST = "running every mutant against the whole suite"
 
 // Workers must not outlive run(); the interrupt flag is restored so the caller still sees it.
@@ -224,17 +226,33 @@ private fun cause(text: String): String? =
         ?.trim()
         ?.take(MAX_CAUSE)
 
-// Why a baseline with this outcome is not green, or null when it is.
+// Why a baseline is not green, or null when it is.
 private fun problem(
-    outcome: Outcome,
+    baseline: Baseline,
     deadline: Duration,
-): String? =
-    when (outcome) {
-        is Outcome.Killed -> "the first failure is ${outcome.by}${outcome.cause?.let { ": $it" }.orEmpty()}"
+): String? {
+    val failures = baseline.failures
+    val several = failures.size > 1
+    return when (val outcome = baseline.outcome) {
+        is Outcome.Killed -> if (several) failingClasses(failures) else "the first failure is ${outcome.line()}"
         is Outcome.LoadError -> "they cannot run: ${outcome.message}"
-        Outcome.Timeout -> "they did not finish within $deadline; raise timeoutMs"
+        Outcome.Timeout -> {
+            val before = if (failures.isEmpty()) "" else "; before that, ${failingClasses(failures)}"
+            "they did not finish within $deadline; raise timeoutMs$before"
+        }
         Outcome.Survived, Outcome.NoTests -> null
     }
+}
+
+// One line per failing test class, so a suite that is red for one reason (the environment) shows it at once.
+private fun failingClasses(failures: List<Outcome.Killed>): String {
+    val shown = failures.take(MAX_LISTED_FAILURES).joinToString("") { "\n  ${it.line()}" }
+    val more = (failures.size - MAX_LISTED_FAILURES).takeIf { it > 0 }?.let { "\n  ... and $it more" }.orEmpty()
+    val count = if (failures.size == 1) "1 test class fails" else "${failures.size} test classes fail"
+    return "$count, each with its first failure:$shown$more"
+}
+
+private fun Outcome.Killed.line() = by + cause?.let { ": $it" }.orEmpty()
 
 private fun Selection.covering(): List<String>? = tests?.map { it.className }?.distinct()
 

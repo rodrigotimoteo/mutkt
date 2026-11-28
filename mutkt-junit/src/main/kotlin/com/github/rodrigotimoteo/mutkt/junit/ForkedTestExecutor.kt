@@ -13,7 +13,6 @@ import com.github.rodrigotimoteo.mutkt.junit.fork.ForkRequest
 import com.github.rodrigotimoteo.mutkt.junit.fork.OUT_OF_MEMORY
 import com.github.rodrigotimoteo.mutkt.junit.fork.PreparationStalled
 import com.github.rodrigotimoteo.mutkt.junit.fork.ProbedClasses
-import com.github.rodrigotimoteo.mutkt.junit.fork.startupLines
 import com.github.rodrigotimoteo.mutkt.junit.fork.writeClassFiles
 import java.io.File
 import java.nio.file.Files
@@ -22,6 +21,7 @@ import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
@@ -47,9 +47,11 @@ private const val TMPDIR = "java.io.tmpdir"
  * [MAX_STALLS] runs with no Started within the preparation limit, each in a row, stop the analysis
  * ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared by all children
  * and only a run that gets past preparation resets it; failed starts do not.
+ * The first child's launch is passed to [log] (see [describeLaunch]).
  */
 public class ForkedTestExecutor(
     private val settings: ForkSettings,
+    private val log: (String) -> Unit = {},
 ) : TestExecutor,
     AutoCloseable {
     private val permits = Semaphore(settings.parallelism)
@@ -60,7 +62,8 @@ public class ForkedTestExecutor(
     private val stalls = AtomicInteger()
     private val stopped = AtomicReference<String>()
     private val tmpDirs = AtomicInteger()
-    private val startup = lazy { writeStartupFile() }
+    private val startup = lazy { writeStartupFile(settings, projectClasspath) }
+    private val launchLogged = AtomicBoolean()
 
     // A daemon that exits mid-run (a cancelled build) closes no executor. Each child's watchdog ends that child, but
     // not the processes its tests forked; this kills the whole trees.
@@ -101,7 +104,7 @@ public class ForkedTestExecutor(
             }
         try {
             val result = onChild(deadline, "running the baseline") { ForkRequest.Baseline(it, probed) }
-            return Baseline(result.outcome, result.elapsedMillis.milliseconds, result.coverage)
+            return Baseline(result.outcome, result.elapsedMillis.milliseconds, result.coverage, result.failures)
         } finally {
             probed?.dir?.toFile()?.deleteRecursively()
         }
@@ -246,14 +249,15 @@ public class ForkedTestExecutor(
                         startup.value.resolveSibling("tmp-${tmpDirs.incrementAndGet()}"),
                     )
                 }
-            val command =
-                listOf(settings.javaExecutable.toString()) +
-                    (if (robolectric) robolectricJvmArgs() else emptyList()) +
+            val jvmArgs =
+                (if (robolectric) robolectricJvmArgs() else emptyList()) +
                     settings.jvmArgs +
                     kotestArgs +
-                    listOfNotNull(tmpDir?.let { "-D$TMPDIR=$it" }) +
-                    listOf("-cp", classpath.joinToString(File.pathSeparator), FORK_MAIN, startup.value.toString())
-            command to tmpDir
+                    listOfNotNull(tmpDir?.let { "-D$TMPDIR=$it" })
+            val first = launchLogged.compareAndSet(false, true)
+            if (first) log(describeLaunch(settings, jvmArgs, classpath, projectClasspath))
+            val main = listOf("-cp", classpath.joinToString(File.pathSeparator), FORK_MAIN, startup.value.toString())
+            listOf(settings.javaExecutable.toString()) + jvmArgs + main to tmpDir
         }
 
     private val userTmpDir = settings.jvmArgs.any { it.startsWith("-D$TMPDIR=") }
@@ -264,12 +268,6 @@ public class ForkedTestExecutor(
 
     private val classpath by lazy {
         engineClasspathFor(settings.engineClasspath ?: derivedEngineClasspath(), settings.classpath)
-    }
-
-    // A file, not arguments: the classpath can exceed the OS command-line limit.
-    private fun writeStartupFile(): Path {
-        val lines = startupLines(settings, projectClasspath)
-        return Files.write(Files.createTempDirectory("mutkt-fork").resolve("startup.properties"), lines)
     }
 }
 

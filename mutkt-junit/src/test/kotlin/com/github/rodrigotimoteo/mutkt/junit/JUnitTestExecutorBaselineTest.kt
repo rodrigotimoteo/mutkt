@@ -11,6 +11,7 @@ import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -21,7 +22,10 @@ class JUnitTestExecutorBaselineTest {
     private val executors = mutableListOf<JUnitTestExecutor>()
 
     @AfterEach
-    fun closeExecutors() = executors.forEach { it.close() }
+    fun closeExecutors() {
+        executors.forEach { it.close() }
+        System.clearProperty("mutkt.ran.b")
+    }
 
     private val tests =
         "class CalcTest { @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } " +
@@ -51,6 +55,35 @@ class JUnitTestExecutorBaselineTest {
                 TestId("CalcTest"),
             )
         assertEquals(killed, executor(tests).baseline(deadline).outcome)
+    }
+
+    @Test
+    fun `a red baseline runs every test class and keeps the first failure of each`() {
+        val suite =
+            "class ATest { @Test fun a() { fail<Unit>(\"a\") } } class BTest { @Test fun ok() {} } " +
+                "class CTest { @Test fun c() { error(\"c\") } }"
+        val baseline = executor(suite).baseline(deadline)
+        assertEquals(listOf("ATest.a", "CTest.c"), baseline.failures.map { it.by })
+        assertEquals(baseline.failures.first(), baseline.outcome)
+    }
+
+    @Test
+    fun `a baseline that times out keeps the failures before it`() {
+        val suite =
+            "class ATest { @Test fun a() { fail<Unit>(\"a\") } } " +
+                "class BTest { @Test fun slow() { Thread.sleep(30_000) } }"
+        val baseline = executor(suite).baseline(2.seconds)
+        assertEquals(Outcome.Timeout, baseline.outcome)
+        assertEquals(listOf("ATest.a"), baseline.failures.map { it.by })
+    }
+
+    @Test
+    fun `a mutant run stops at its first failing class`() {
+        val suite =
+            "class ATest { @Test fun a() { fail<Unit>(\"a\") } } " +
+                "class BTest { @Test fun b() { System.setProperty(\"mutkt.ran.b\", \"yes\") } }"
+        assertKilledBy("ATest.a", executor(suite).run(mutantOf(), mutantBytes(CALC), deadline))
+        assertNull(System.getProperty("mutkt.ran.b"))
     }
 
     @Test
