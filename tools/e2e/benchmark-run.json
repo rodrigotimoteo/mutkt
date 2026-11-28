@@ -1,18 +1,18 @@
 {
-  "version": "0.6.0-rc.1",
-  "commit": "5722635",
+  "version": "0.6.0-rc.2",
+  "commit": "7528955",
   "date": "2026-11-28",
   "machine": "MacBook, 11 cores",
   "wallTime": {
-    "nowinandroid": "42s",
-    "architecture-samples": "38s",
-    "tusky": "5m56s",
-    "chucker": "5m1s",
-    "pluto": "28s",
-    "strikt": "39s",
-    "spring-petclinic-kotlin": "1m31s",
-    "gradle-semver-plugin": "15s",
-    "http4k": "53s",
-    "diffuse": "10s"
+    "nowinandroid": "49s",
+    "architecture-samples": "42s",
+    "tusky": "5m54s",
+    "chucker": "4m56s",
+    "pluto": "46s",
+    "strikt": "48s",
+    "spring-petclinic-kotlin": "1m40s",
+    "gradle-semver-plugin": "26s",
+    "http4k": "1m12s",
+    "diffuse": "14s"
   }
 }
