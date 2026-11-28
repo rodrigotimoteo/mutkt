@@ -59,7 +59,7 @@ Mutants: 16
   NO_COVERAGE  0
   ERROR        0
 Killed 13 (assertions 11, exceptions 2)
-Score: 87.5%
+Score: 87.5% (13 killed, 1 timed out)
 ```
 
 Score = (KILLED + TIMEOUT) / (all mutants − ERROR). A survivor is a change to your code that no test noticed: add or tighten a test, or, if the change cannot alter behavior, suppress it (see [faq.md](faq.md#equivalent-mutants)).

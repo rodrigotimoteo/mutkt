@@ -1,11 +1,11 @@
 package com.github.rodrigotimoteo.mutkt.domain
 
 /**
- * A mutant and what happened to it. [detail] is a short cause, set for ERROR when one is known; [killedBy] names
- * the first failing test or container observed, and only a KILLED mutant has one. [coveredBy] names the test classes
- * that reached the mutant, in the order they ran: null when it ran the whole suite, empty when no test ran.
- * [killKind] says how the killing test failed; only a KILLED mutant has one. [reused] when the status was taken
- * from the last run's history instead of running the tests.
+ * A mutant and what happened to it. [detail] is a short cause, set for ERROR when one is known and for TIMEOUT, where
+ * it names the deadline and where it came from; [killedBy] names the first failing test or container observed, and
+ * only a KILLED mutant has one. [coveredBy] names the test classes that reached the mutant, in the order they ran: null
+ * when it ran the whole suite, empty when no test ran. [killKind] says how the killing test failed; only a KILLED
+ * mutant has one. [reused] when the status was taken from the last run's history instead of running the tests.
  */
 public data class MutantResult(
     val mutant: Mutant,

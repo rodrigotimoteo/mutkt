@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- A TIMEOUT's `statusReason` in the JSON and HTML reports gives the deadline it ran under and where it came from, `Timed out after 12.4 s (4x covering tests + 4 s)` or `Timed out after 60.0 s (capped at timeoutMs)`, so a real hang can be told from a tight deadline. When any mutant timed out, the console score line counts kills and timeouts apart: `Score: 87.5% (13 killed, 1 timed out)`, and the JSON report's `config` holds the `killed`, `timedOut`, `survived`, `noCoverage` and `error` counts ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-does-timeout-count-as-detected)).
+
 ## [0.6.0-rc.1] - 2026-11-28
 
 ### Changed
