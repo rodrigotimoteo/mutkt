@@ -22,6 +22,11 @@ class DataClassMembersTest {
             }
             data object Single
             @JvmInline value class Meters(val v: Int)
+            @JvmInline value class Named(val s: String) {
+                init { require(s.isNotEmpty()) }
+                override fun toString() = "Named " + s.length
+                fun scaled(m: Meters) = s.length * m.v
+            }
             data class Tagged(val name: String, val size: Meters)
             """.trimIndent(),
         )
@@ -73,13 +78,27 @@ class DataClassMembersTest {
         assertEquals(emptySet<String>(), sitesIn("Single"))
     }
 
-    // The wrappers delegate to the -impl statics, which hold the generated code and keep their sites.
+    private val valueClassGenerated =
+        setOf("toString", "hashCode", "equals") +
+            setOf("toString", "hashCode", "equals", "box", "unbox").map { "$it-impl" } + "equals-impl0"
+
+    // The wrappers and the -impl statics they delegate to carry no line numbers; constructor-impl is kept.
     @Test
-    fun `value class wrappers are skipped but their impl statics are not`() {
+    fun `generated value class members have no sites`() {
         val sites = sitesIn("Meters")
 
-        assertEquals(emptySet<String>(), sites intersect setOf("toString", "hashCode", "equals"))
-        assertEquals(true, sites.containsAll(listOf("toString-impl", "hashCode-impl", "equals-impl")))
+        assertEquals(emptySet<String>(), sites intersect valueClassGenerated)
+        assertEquals(true, "getV" in sites)
+    }
+
+    // scaled takes a value class, so kotlinc mangles its name to "scaled-<hash>".
+    @Test
+    fun `members the user writes on a value class keep their sites`() {
+        val sites = sitesIn("Named")
+
+        assertEquals(true, sites.containsAll(listOf("toString-impl", "constructor-impl")))
+        assertEquals(true, sites.any { it.startsWith("scaled-") })
+        assertEquals(emptySet<String>(), sites intersect (valueClassGenerated - "toString" - "toString-impl"))
     }
 
     // A value class in the signature mangles a name to "<name>-<hash>" (component2-..., copy-..., getSize-...).
