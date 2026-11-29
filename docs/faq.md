@@ -33,7 +33,7 @@ If many mutants end in TIMEOUT, the suite is too slow for the deadline. When `ti
 
 ## What about flaky tests?
 
-Before any mutant, MutKt runs the selected tests once on the original classes. If anything fails there, the task fails with `The tests fail on the original classes, so no mutant was scored` and writes no report (the reports of an earlier run stay in place), so a red suite can never count as kills.
+Before any mutant, MutKt runs the selected tests once on the original classes. If anything fails there, the task fails with `The tests fail on the original classes, so no mutant was scored` and writes no report (it removes the last run's, so none looks current), so a red suite can never count as kills. The first failure of each failing test class, with its stack trace (at most 40 frames per exception, with its `Caused by` chain and suppressed exceptions), goes to `build/reports/mutkt/baseline-failures.txt`, and the error ends with `Stack traces: <path>`.
 
 That baseline runs once, so it does not catch flakiness. Instead, kills are confirmed: the first time a test class kills a mutant, it runs once more on the original classes. If it passes there, its kills count; if it fails there too, that mutant and every later one it kills are ERROR with the cause `flaky test <name>` instead of KILLED, so they are left out of the score. Each test class is confirmed at most once per run, so this costs one test class run per distinct killing class. A kill by a JVM exit names no test class and is not rerun. This catches a test that fails when run alone or fails every time, not every intermittent flake: one that passes its single confirmation by luck keeps its kills. Tag tests known to be flaky and leave them out:
 
@@ -89,7 +89,7 @@ MutKt runs the tests in its own child JVMs, not through the `test` task. Each ch
 - `maxParallelForks`: `threads` sets how many children run at once, one per worker thread, each serving one mutant at a time. A child is reused for the next mutant, except with Robolectric, which gets a fresh one per run.
 - `environment`: children inherit the Gradle daemon's environment; variables set only on the task are not forwarded.
 
-When the baseline fails, it still runs every test class and the error lists each failing class with its first failure (also when it then times out), so a problem with the environment shows up as a list of classes, not one name. To compare the two JVMs, run `./gradlew mutkt --info`: the task logs `MutKt test JVM: <java>` with the working directory, the names of added environment variables, each JVM argument and each classpath entry, plus the directories it copied the classes from. System properties show their name only (`-Dkey=…`), since values may hold secrets; other JVM arguments appear in full. `./gradlew test --info` logs the test task's own command line.
+When the baseline fails, it still runs every test class and the error lists each failing class with its first failure (also when it then times out), so a problem with the environment shows up as a list of classes, not one name; `build/reports/mutkt/baseline-failures.txt`, named on the error's last line, holds each class's failure with its stack trace. To compare the two JVMs, run `./gradlew mutkt --info`: the task logs `MutKt test JVM: <java>` with the working directory, the names of added environment variables, each JVM argument and each classpath entry, plus the directories it copied the classes from. System properties show their name only (`-Dkey=…`), since values may hold secrets; other JVM arguments appear in full. `./gradlew test --info` logs the test task's own command line.
 
 ## Do Koin, Spring and other global test contexts work?
 
@@ -119,7 +119,7 @@ An Android module starts `excludedClasses` with globs for the classes the build 
 
 ## Where are the reports, and why is there no output?
 
-`build/reports/mutkt/` of the project (of each module, on Android too) holds `mutation-report.html`, `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0) and `mutkt.txt`. An up-to-date run prints nothing: the reports from the last run are still there. `reports.console = false` keeps the summary out of the build log; the files are written on every run that gets past the baseline.
+`build/reports/mutkt/` of the project (of each module, on Android too) holds `mutation-report.html`, `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0) and `mutkt.txt`. An up-to-date run prints nothing: the reports from the last run are still there. `reports.console = false` keeps the summary out of the build log; the files are written on every run that gets past the baseline. A run whose baseline fails writes only `baseline-failures.txt` there (see [What about flaky tests?](#what-about-flaky-tests)).
 
 ## Why doesn't `check` run it?
 

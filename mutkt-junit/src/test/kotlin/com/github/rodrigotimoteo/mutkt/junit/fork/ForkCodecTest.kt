@@ -225,6 +225,19 @@ class ForkCodecTest {
     }
 
     @Test
+    fun `a baseline result with the trace of each failing class round-trips`() {
+        val failure = Outcome.Killed("a.ATest.a", KillKind.ASSERTION, "java.lang.AssertionError: a", TestId("a.ATest"))
+        val reply = ForkReply.Result(failure, 5L, failures = listOf(failure), traces = mapOf("a.ATest" to "é\n\tat a"))
+        assertEquals(reply, roundTrip(reply))
+    }
+
+    @Test
+    fun `traces without failures are rejected`() {
+        val reply = ForkReply.Result(Outcome.Survived, 5L, traces = mapOf("a.ATest" to "trace"))
+        assertThrows<IllegalArgumentException> { encode { writeReply(it, reply) } }
+    }
+
+    @Test
     fun `a result that retires its child round-trips`() {
         val reply = ForkReply.Result(Outcome.Survived, 7L, retire = true)
         assertEquals(reply, roundTrip(reply))

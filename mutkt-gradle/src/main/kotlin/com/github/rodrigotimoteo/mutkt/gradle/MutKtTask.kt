@@ -170,7 +170,7 @@ public abstract class MutKtTask : DefaultTask() {
 
     /**
      * Receives `mutkt.txt` (the console summary), `mutation-report.json`, `mutation-report.html` and
-     * `mutation-report.sarif`.
+     * `mutation-report.sarif`, or [BASELINE_FAILURES] when the tests fail on the original classes.
      */
     @get:OutputDirectory
     public abstract val reportsDir: DirectoryProperty
@@ -186,6 +186,7 @@ public abstract class MutKtTask : DefaultTask() {
         val reports = names.map { File(dir, it) }
         // A run that fails before writing (a red baseline) must not leave the last run's reports looking current.
         reports.forEach(File::delete)
+        File(dir, BASELINE_FAILURES).delete()
         val result = runAnalysis()
         val texts = listOf(result.summary, result.json, result.html, result.sarif)
         reports.zip(texts).forEach { (file, text) -> file.writeText(text) }

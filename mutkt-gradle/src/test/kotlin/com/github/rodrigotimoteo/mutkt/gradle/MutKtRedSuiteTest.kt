@@ -32,10 +32,24 @@ class MutKtRedSuiteTest {
         assertTrue("no mutant was scored" in result.output, result.output)
         assertFalse("Score:" in result.output, result.output)
         assertFalse(project.report.exists(), "no report may be written for a red suite")
+        val traces = project.report.resolveSibling("baseline-failures.txt")
+        // The temp directory's path differs by symlink (/var, /private/var) from the one Gradle prints.
+        assertTrue(
+            Regex("Stack traces: \\S+/build/reports/mutkt/baseline-failures.txt").containsMatchIn(result.output),
+            result.output,
+        )
+        val text = traces.readText()
+        assertTrue(
+            text.startsWith("demo.CalcTest.unrelated\norg.opentest4j.AssertionFailedError: environment problem"),
+            text,
+        )
+        assertTrue("\tat demo.CalcTest.unrelated(CalcTest.java:" in text, text)
     }
 
     @OnGradleVersions
-    fun `a red suite after a green run leaves none of the previous reports`(version: String) {
+    fun `a red suite after a green run leaves none of the previous reports, and a green one no old traces`(
+        version: String,
+    ) {
         val project = TestKitProject(dir, version)
         project.setUp("mutkt { excludeTags.add('flaky') }", sources, tests)
         project.build()
@@ -48,6 +62,10 @@ class MutKtRedSuiteTest {
 
         assertTrue("no mutant was scored" in result.output, result.output)
         assertEquals(emptyList<File>(), reports.filter(File::exists))
+
+        project.setUp("mutkt { excludeTags.add('flaky') }", sources, tests)
+        project.build()
+        assertFalse(project.report.resolveSibling("baseline-failures.txt").exists(), "a green run drops old traces")
     }
 
     @OnGradleVersions

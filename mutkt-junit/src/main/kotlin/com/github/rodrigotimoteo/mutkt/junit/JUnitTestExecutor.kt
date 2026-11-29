@@ -19,6 +19,7 @@ import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder.request
 import org.junit.platform.launcher.core.LauncherFactory
 import java.lang.reflect.Modifier
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
@@ -152,7 +153,7 @@ public class JUnitTestExecutor(
                         task.get(deadline.inWholeNanoseconds, TimeUnit.NANOSECONDS)
                     } catch (_: TimeoutException) {
                         // Failures before the timeout still tell why the suite is red.
-                        Executed(Outcome.Timeout, failures = request.failures.toList())
+                        Executed(Outcome.Timeout, failures = request.failures.toList(), traces = request.traces.toMap())
                     }
                 executed.baseline((System.nanoTime() - start).nanoseconds)
             } catch (e: ExecutionException) {
@@ -188,7 +189,7 @@ public class JUnitTestExecutor(
             }
         val coverage = request.probed?.let { CoverageListener(ProbeReader(it)) }
         val outcome = runTests(types, executing, coverage, request)
-        return Executed(outcome, coverage?.coverage(), request.failures.toList())
+        return Executed(outcome, coverage?.coverage(), request.failures.toList(), request.traces.toMap())
     }
 
     // @Nested classes run through their enclosing class; selecting them too would run them twice.
@@ -212,13 +213,14 @@ public class JUnitTestExecutor(
         val failures = request.failures
         // An abandoned (interrupted) worker must not run the remaining classes against a closed loader.
         for ((selected, plan) in types.zip(plans).asSequence().takeWhile { !Thread.currentThread().isInterrupted }) {
-            val listener = OutcomeListener()
+            val listener = OutcomeListener(request.everyClass && request.traces.size < MAX_TRACED_CLASSES)
             coverage?.testClass = selected.type.name
             coverage?.methodLevel = methodsIndependent(selected.type, selected.type.classLoader)
             if (coverage == null) launcher.execute(plan, listener) else launcher.execute(plan, listener, coverage)
             testsStarted += listener.started
             listener.killedBy?.let {
                 failures += Outcome.Killed(it, listener.kind, listener.cause, TestId(selected.type.name))
+                listener.trace?.let { trace -> request.traces[selected.type.name] = trace }
                 if (!request.everyClass) return failures.single()
             }
         }
@@ -227,7 +229,8 @@ public class JUnitTestExecutor(
 
     // [linked] is the mutated class, linked before the tests run; null when nothing is replaced. [tests] are the tests
     // to run, in order (all when null); the probes of [probed] are read, and only when it is not null. [everyClass]
-    // goes on past a failing test class; [failures] collects the first failure of each, read on timeout too.
+    // goes on past a failing test class; [failures] collects the first failure of each, read on timeout too, and
+    // [traces] their stack traces by test class.
     private data class Request(
         val label: String,
         val loaded: Map<String, ByteArray>,
@@ -236,14 +239,16 @@ public class JUnitTestExecutor(
         val probed: List<String>? = null,
         val everyClass: Boolean = false,
         val failures: MutableList<Outcome.Killed> = CopyOnWriteArrayList(),
+        val traces: MutableMap<String, String> = ConcurrentHashMap(),
     )
 
     private data class Executed(
         val outcome: Outcome,
         val coverage: Coverage? = null,
         val failures: List<Outcome.Killed> = emptyList(),
+        val traces: Map<String, String> = emptyMap(),
     ) {
-        fun baseline(elapsed: Duration) = Baseline(outcome, elapsed, coverage, failures)
+        fun baseline(elapsed: Duration) = Baseline(outcome, elapsed, coverage, failures, traces)
     }
 
     // A test class to run: all of it when [methods] (engine unique ids) is empty.

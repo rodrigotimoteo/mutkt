@@ -8,6 +8,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -21,7 +22,13 @@ class RunMutationAnalysisRedBaselineTest {
     private fun message(
         failures: List<Outcome.Killed>,
         outcome: Outcome = failures.first(),
-    ): String {
+    ): String = rejection(failures, outcome).message.orEmpty()
+
+    private fun rejection(
+        failures: List<Outcome.Killed>,
+        outcome: Outcome = failures.first(),
+        traces: Map<String, String> = emptyMap(),
+    ): BaselineFailedException {
         val executor =
             object : TestExecutor {
                 override fun run(
@@ -34,7 +41,7 @@ class RunMutationAnalysisRedBaselineTest {
                 override fun baseline(
                     deadline: Duration,
                     instrumented: Instrumented?,
-                ) = Baseline(outcome, 1.seconds, failures = failures)
+                ) = Baseline(outcome, 1.seconds, failures = failures, traces = traces)
             }
         val analysis =
             RunMutationAnalysis(
@@ -45,7 +52,7 @@ class RunMutationAnalysisRedBaselineTest {
                 RecordingWriter(),
                 AnalysisConfig(ClassFilters(), 20.seconds, 1),
             )
-        return assertThrows(IllegalStateException::class.java) { analysis.run() }.message.orEmpty()
+        return assertThrows(BaselineFailedException::class.java) { analysis.run() }
     }
 
     @Test
@@ -77,5 +84,32 @@ class RunMutationAnalysisRedBaselineTest {
         val message = message(listOf(failure(1)))
         assertTrue("the first failure is a.Test1.fails: AssertionError: red 1" in message, message)
         assertFalse('\n' in message, message)
+    }
+
+    @Test
+    fun `the traces name every failing class with its stack trace, or its cause when there is none`() {
+        val failures = (1..23).map(::failure)
+        val traces =
+            (1..22).associate {
+                "a.Test$it" to
+                    "java.lang.AssertionError: red $it\n\tat a.Test$it.fails(Test.kt:3)"
+            }
+        val rejection = rejection(failures, traces = traces)
+        val text = rejection.traces.orEmpty()
+        assertTrue(
+            text.startsWith("a.Test1.fails\njava.lang.AssertionError: red 1\n\tat a.Test1.fails(Test.kt:3)\n\n"),
+            text,
+        )
+        assertTrue(
+            "\n\na.Test22.fails\njava.lang.AssertionError: red 22\n\tat a.Test22.fails(Test.kt:3)\n" in text,
+            text,
+        )
+        assertTrue(text.endsWith("\n\na.Test23.fails\nAssertionError: red 23\n"), text)
+        assertFalse("\tat " in rejection.message.orEmpty(), rejection.message)
+    }
+
+    @Test
+    fun `a baseline that cannot run has no traces`() {
+        assertNull(rejection(emptyList(), Outcome.LoadError("java.lang.VerifyError: bad")).traces)
     }
 }

@@ -80,6 +80,14 @@ internal fun writeReply(
             writeBoolean(reply.retire)
             writeOptional(reply.coverage) { writeCoverage(it) }
             writeList(reply.failures) { writeOutcome(it) }
+            require(reply.failures.isNotEmpty() || reply.traces.isEmpty()) { "Traces travel only with failures" }
+            // Only a red baseline has failures, so a mutant's result spends no bytes on traces.
+            if (reply.failures.isNotEmpty()) {
+                writeList(reply.traces.entries) {
+                    writeString(it.key)
+                    writeString(it.value)
+                }
+            }
         }
     }
 }
@@ -89,21 +97,22 @@ internal fun readReply(input: DataInputStream): ForkReply? =
     readFrame(input) {
         when (val tag = readUnsignedByte()) {
             REPLY_READY -> ForkReply.Ready(readInt())
-            REPLY_RESULT ->
-                ForkReply.Result(
-                    readOutcome(),
-                    readLong(),
-                    readBoolean(),
-                    readOptional { readCoverage() },
-                    readList {
-                        readOutcome() as? Outcome.Killed
-                            ?: throw ForkProtocolException("A failure must be a kill")
-                    },
-                )
+            REPLY_RESULT -> readResult()
             REPLY_STARTED -> ForkReply.Started
             else -> throw ForkProtocolException("Unknown reply tag $tag")
         }
     }
+
+private fun DataInputStream.readResult(): ForkReply.Result {
+    val outcome = readOutcome()
+    val elapsed = readLong()
+    val retire = readBoolean()
+    val coverage = readOptional { readCoverage() }
+    val failures =
+        readList { readOutcome() as? Outcome.Killed ?: throw ForkProtocolException("A failure must be a kill") }
+    val traces = if (failures.isEmpty()) emptyMap() else readList { readString() to readString() }.toMap()
+    return ForkReply.Result(outcome, elapsed, retire, coverage, failures, traces)
+}
 
 private fun writeFrame(
     out: DataOutputStream,

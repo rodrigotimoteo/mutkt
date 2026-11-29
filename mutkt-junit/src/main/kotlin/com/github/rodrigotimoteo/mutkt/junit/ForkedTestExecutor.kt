@@ -104,7 +104,8 @@ public class ForkedTestExecutor(
             }
         try {
             val result = onChild(deadline, "running the baseline") { ForkRequest.Baseline(it, probed) }
-            return Baseline(result.outcome, result.elapsedMillis.milliseconds, result.coverage, result.failures)
+            val elapsed = result.elapsedMillis.milliseconds
+            return Baseline(result.outcome, elapsed, result.coverage, result.failures, result.traces)
         } finally {
             probed?.dir?.toFile()?.deleteRecursively()
         }

@@ -115,7 +115,16 @@ internal fun runForkLoop(
                 val elapsed = result.elapsed.inWholeMilliseconds
                 // A red baseline's coverage is never used, and the failures need the frame's room.
                 val coverage = result.coverage?.takeIf { result.failures.isEmpty() }?.fitting()
-                writeReply(output, ForkReply.Result(result.outcome, elapsed, retire(), coverage, result.failures))
+                val reply =
+                    ForkReply.Result(
+                        result.outcome,
+                        elapsed,
+                        retire(),
+                        coverage,
+                        result.failures,
+                        result.traces,
+                    )
+                writeReply(output, reply)
             }
             ForkRequest.Shutdown, null -> return
         }
