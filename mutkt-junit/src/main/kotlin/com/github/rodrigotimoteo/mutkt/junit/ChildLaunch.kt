@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
+import com.github.rodrigotimoteo.mutkt.junit.fork.loaderClasspath
 import com.github.rodrigotimoteo.mutkt.junit.fork.startupLines
 import java.nio.file.Files
 import java.nio.file.Path
@@ -21,7 +22,7 @@ internal fun describeLaunch(
     settings: ForkSettings,
     jvmArgs: List<String>,
     launcherClasspath: List<Path>,
-    testClasspath: List<Path>,
+    projectClasspath: List<Path>,
 ): String =
     buildString {
         append("MutKt test JVM: ${settings.javaExecutable}")
@@ -35,9 +36,15 @@ internal fun describeLaunch(
         jvmArgs.forEach { append("\n  JVM argument: ${withoutValue(it)}") }
         launcherClasspath.forEach { append("\n  launcher classpath: $it") }
         // The order the tests' class loader searches for classes and resources.
-        append("\n  test classpath: ${settings.projectClassDir} (main classes)")
-        append("\n  test classpath: ${settings.testClassDir} (test classes)")
-        testClasspath.forEach { append("\n  test classpath: $it") }
+        loaderClasspath(settings.projectClassDir, settings.testClassDir, projectClasspath).forEach {
+            val label =
+                when (it) {
+                    settings.projectClassDir -> " (main classes)"
+                    settings.testClassDir -> " (test classes)"
+                    else -> ""
+                }
+            append("\n  test classpath: $it$label")
+        }
     }
 
 private fun withoutValue(arg: String) = if (arg.startsWith("-D") && '=' in arg) arg.substringBefore('=') + "=…" else arg

@@ -78,6 +78,14 @@ class ForkStartupTest {
     }
 
     @Test
+    fun `the class directories keep their place on the classpath and go first when they are not on it`() {
+        val (main, test, jar) = listOf(Path.of("/p"), Path.of("/t"), Path.of("/a.jar"))
+        assertEquals(listOf(jar, test, main), loaderClasspath(main, test, listOf(jar, test, main)))
+        assertEquals(listOf(main, jar, test), loaderClasspath(main, test, listOf(jar, test)))
+        assertEquals(listOf(main, test, jar), loaderClasspath(main, test, listOf(jar)))
+    }
+
+    @Test
     fun `class files are named by binary name from nested directories`() {
         val calc = splitClasses(CALC).first.single().bytes
         Files.createDirectories(dir.resolve("a/b"))

@@ -79,6 +79,13 @@ internal fun startupLines(
         settings.includeTests.map { "includeTest=$it" } +
         settings.excludeTests.map { "excludeTest=$it" }
 
+/** The tests' loader classpath: each class directory stands where [classpath] has it, first when it has not. */
+internal fun loaderClasspath(
+    projectClassDir: Path,
+    testClassDir: Path,
+    classpath: List<Path>,
+): List<Path> = listOf(projectClassDir, testClassDir).filterNot { it in classpath } + classpath
+
 /** Writes [classes] as class files under [root], the layout [readClassFiles] reads; returns [root]. */
 internal fun writeClassFiles(
     root: Path,

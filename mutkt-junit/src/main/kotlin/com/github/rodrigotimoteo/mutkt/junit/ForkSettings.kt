@@ -6,7 +6,8 @@ import java.nio.file.Paths
 /**
  * How [ForkedTestExecutor] launches its child JVMs.
  * [environment] is added to the parent's; [jvmArgs] carry heap, `-D` properties and the like;
- * [classpath] is the project's test runtime classpath without class directories.
+ * [classpath] is the project's test runtime classpath in its order, without the class roots [projectClassDir] and
+ * [testClassDir] replace; each of the two is searched where [classpath] has it, or first when it is not on it.
  * [engineClasspath] is the child's own classpath (null means [derivedEngineClasspath]); its Platform jars are
  * replaced by the project's own when [classpath] has the launcher.
  * [engines] are JUnit Platform engine ids (`junit-jupiter`, `junit-vintage`); `junit-vintage` adds the bundled vintage

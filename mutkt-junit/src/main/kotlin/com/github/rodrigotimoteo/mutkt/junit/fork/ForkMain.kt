@@ -75,7 +75,7 @@ private fun serve(
         readClassFiles(startup.projectClassDir),
         readClassFiles(startup.testClassDir),
         // The class directories answer package scans (getResources("a/b/")); their classes still come from memory.
-        listOf(startup.projectClassDir, startup.testClassDir) + startup.classpath,
+        loaderClasspath(startup.projectClassDir, startup.testClassDir, startup.classpath),
         startup.engines,
         startup.includeTags,
         startup.excludeTags,

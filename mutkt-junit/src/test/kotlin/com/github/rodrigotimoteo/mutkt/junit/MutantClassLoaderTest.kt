@@ -35,6 +35,16 @@ class MutantClassLoaderTest {
         }
     }
 
+    // On Android the original main classes stay on the classpath in AGP's jar.
+    @Test
+    fun `mapped class is defined ahead of an original on the loader's own classpath`() {
+        val root = Files.createTempDirectory("mutkt-classpath")
+        Files.write(root.resolve("Answer.class"), answer(ICONST_1))
+        MutantClassLoader(testLoader, mapOf("Answer" to answer(ICONST_2)), listOf(root)).use {
+            assertEquals(2, it.invokeStatic("Answer", "value"))
+        }
+    }
+
     @Test
     fun `mapped class is defined once`() {
         MutantClassLoader(testLoader, mapOf("Answer" to answer(ICONST_2))).use {

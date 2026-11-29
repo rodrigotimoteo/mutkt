@@ -55,7 +55,8 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
             val generator = generator(loader)
             val instrumenter = AsmCoverageInstrumenter(PROBE_REGISTRY) { name -> loader.classBytes(name) }
             val source = DirectoryClassSource(production.dir)
-            val settings = forkSettings(projectClasses, tests, dependencies, config.parallelism)
+            val classpath = testClasspath(production, projectClasses, tests)
+            val settings = forkSettings(projectClasses, tests, classpath, config.parallelism)
             ForkedTestExecutor(settings) { logger.info(it) }.use { executor ->
                 try {
                     RunMutationAnalysis(source, generator, instrumenter, executor, writer, config, history)
@@ -76,8 +77,8 @@ private fun MutKtTask.logStaging(
     projectClasses: Staged,
     tests: Staged,
 ) = logger.info(
-    "MutKt test JVMs load the main classes of {} from {} and the test classes of {} from {}; they use the other " +
-        "test runtime classpath entries in place",
+    "MutKt test JVMs load the main classes of {} from {} and the test classes of {} from {}, each copy where the " +
+        "test runtime classpath has those classes (first when it has none); the other entries keep their order",
     classesDirs.files,
     projectClasses.dir,
     testClassesDirs.files,
@@ -168,7 +169,7 @@ private fun MutKtTask.classExcludes(source: ClassSource): List<Glob> {
 internal fun MutKtTask.forkSettings(
     production: Staged,
     tests: Staged,
-    dependencies: List<Path>,
+    classpath: List<Path>,
     parallelism: Int,
 ) = ForkSettings(
     javaExecutable = Path.of(testJavaExecutable.get()),
@@ -178,7 +179,7 @@ internal fun MutKtTask.forkSettings(
     workingDir = Path.of(testWorkingDir.get()),
     projectClassDir = production.dir,
     testClassDir = tests.dir,
-    classpath = dependencies,
+    classpath = classpath,
     parallelism = parallelism,
     engineClasspath = derivedEngineClasspath(),
     engines = engines.get().toList(),
