@@ -21,8 +21,10 @@ class ForkedLaunchLogTest {
         val logged = mutableListOf<String>()
         val cwd = Files.createDirectory(dir.resolve("cwd"))
         val test = "class CalcTest { @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } }"
+        val base = forkSettingsFor(dir, test)
         val settings =
-            forkSettingsFor(dir, test).copy(
+            base.copy(
+                classpath = base.classpath + listOf(base.testClassDir),
                 jvmArgs = listOf("-Dmutkt.probe=secret", "-Xss2m"),
                 environment = mapOf("MUTKT_LOG_VAR" to "v"),
                 workingDir = cwd,
@@ -43,6 +45,10 @@ class ForkedLaunchLogTest {
                 settings.testClassDir.toString(),
             ) + settings.classpath.map(Path::toString)
         expected.forEach { assertTrue(it in text, "$it in $text") }
+        // The order the tests' loader searches: the main classes first (not on the classpath), the test classes last.
+        val entries = text.lines().filter { "test classpath:" in it }
+        assertEquals("  test classpath: ${settings.projectClassDir} (main classes)", entries.first())
+        assertEquals("  test classpath: ${settings.testClassDir} (test classes)", entries.last())
         assertFalse("secret" in text, text)
     }
 }

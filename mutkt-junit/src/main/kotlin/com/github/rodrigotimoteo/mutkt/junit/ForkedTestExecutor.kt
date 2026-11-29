@@ -265,7 +265,11 @@ public class ForkedTestExecutor(
 
     private val robolectric by lazy { settings.classpath.any(::hasRobolectric) }
 
-    private val kotestArgs by lazy { kotestProperties(projectClasspath, settings.testClassDir, settings.jvmArgs) }
+    // The class directories may stand on the classpath: the test classes are read once, the main classes not at all.
+    private val kotestArgs by lazy {
+        val dependencies = projectClasspath - setOf(settings.projectClassDir, settings.testClassDir)
+        kotestProperties(dependencies, settings.testClassDir, settings.jvmArgs)
+    }
 
     private val classpath by lazy {
         engineClasspathFor(settings.engineClasspath ?: derivedEngineClasspath(), settings.classpath)
