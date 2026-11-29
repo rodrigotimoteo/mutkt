@@ -68,6 +68,19 @@ class JUnitTestExecutorBaselineTest {
     }
 
     @Test
+    fun `a red baseline keeps the stack trace of each failing class`() {
+        val suite = "class ATest { @Test fun a() { fail<Unit>(\"a\") } } class CTest { @Test fun c() { error(\"c\") } }"
+        val traces = executor(suite).baseline(deadline).traces
+        assertEquals(setOf("ATest", "CTest"), traces.keys)
+        assertTrue(
+            traces.getValue("ATest").startsWith("org.opentest4j.AssertionFailedError: a\n\tat "),
+            traces["ATest"],
+        )
+        assertTrue("\tat ATest.a(" in traces.getValue("ATest"), traces["ATest"])
+        assertTrue("\tat CTest.c(" in traces.getValue("CTest"), traces["CTest"])
+    }
+
+    @Test
     fun `a baseline that times out keeps the failures before it`() {
         val suite =
             "class ATest { @Test fun a() { fail<Unit>(\"a\") } } " +

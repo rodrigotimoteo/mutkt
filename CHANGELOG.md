@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- A red baseline writes the first failure of each failing test class, with its stack trace (at most 40 frames per exception, with its `Caused by` chain and suppressed exceptions), to `build/reports/mutkt/baseline-failures.txt`, and the error ends with `Stack traces: <path>`, so the cause of an environment failure no longer needs a separate `test` run. Every failing class is in the file, not only the 20 the message lists ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-about-flaky-tests)).
+
 ## [0.6.0-rc.2] - 2026-11-28
 
 Fixes from the first field evaluation of rc.1 on a production Android app.

@@ -11,7 +11,10 @@ import org.junit.platform.launcher.TestIdentifier
 // The first FAILED result is kept: the executor stops after the class that has it, so this is the first observed
 // failure, not every test that could kill the mutant.
 // Only FAILED counts: aborted (assumptions) and skipped (@Disabled) are not kills.
-internal class OutcomeListener : TestExecutionListener {
+// Only a [traced] listener (the baseline's) keeps that failure's stack trace.
+internal class OutcomeListener(
+    private val traced: Boolean = false,
+) : TestExecutionListener {
     var started = 0
         private set
     var killedBy: String? = null
@@ -19,6 +22,8 @@ internal class OutcomeListener : TestExecutionListener {
     var cause: String? = null
         private set
     var kind: KillKind = KillKind.EXCEPTION
+        private set
+    var trace: String? = null
         private set
 
     override fun executionStarted(id: TestIdentifier) {
@@ -33,6 +38,7 @@ internal class OutcomeListener : TestExecutionListener {
             killedBy = label(name(id))
             cause = result.throwable.map { describe(it) }.orElse(null)
             kind = kindOf(result.throwable.orElse(null))
+            if (traced) trace = result.throwable.map { it.boundedTrace() }.orElse(null)
         }
     }
 

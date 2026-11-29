@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
 import com.github.rodrigotimoteo.mutkt.application.AnalysisConfig
+import com.github.rodrigotimoteo.mutkt.application.BaselineFailedException
 import com.github.rodrigotimoteo.mutkt.application.ClassFilters
 import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.RunMutationAnalysis
@@ -62,6 +63,8 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
                         .run(onDeadlineCap = { logger.warn(deadlineWarning(it)) }, onWarning = { logger.warn(it) })
                 } catch (e: TestExecutionStopped) {
                     throw GradleException(e.message.orEmpty(), e)
+                } catch (e: BaselineFailedException) {
+                    throw baselineFailure(e)
                 }
             }
         }

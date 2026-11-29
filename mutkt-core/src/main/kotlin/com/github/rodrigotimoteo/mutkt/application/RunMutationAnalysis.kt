@@ -89,7 +89,14 @@ public class RunMutationAnalysis(
     ): Baseline {
         val probed = greenBaseline(instrumented)
         probed.getOrNull()?.let { return it }
-        val plain = greenBaseline(null).getOrElse { throw IllegalStateException("$BASELINE_FAILED: ${it.message}", it) }
+        val plain =
+            greenBaseline(null).getOrElse {
+                throw BaselineFailedException(
+                    "$BASELINE_FAILED: ${it.message}",
+                    (it as? BaselineFailedException)?.traces,
+                    it,
+                )
+            }
         onWarning("The baseline on probed classes failed (${probed.exceptionOrNull()?.message}); $COVERAGE_LOST")
         return plain
     }
@@ -103,7 +110,7 @@ public class RunMutationAnalysis(
             } catch (e: IllegalStateException) {
                 return Result.failure(e)
             }
-        return problem(baseline, deadline)?.let { Result.failure(IllegalStateException(it)) }
+        return problem(baseline, deadline)?.let { Result.failure(BaselineFailedException(it, failureTraces(baseline))) }
             ?: Result.success(baseline)
     }
 
