@@ -1,6 +1,6 @@
 # Benchmark
 
-MutKt on 10 open-source repos from the end-to-end suite. Each repo is pinned to a commit and checked against its expectations. Numbers are from the release-gate run of v0.6.0-rc.2 (commit `7528955`, 2026-11-28).
+MutKt on 10 open-source repos from the end-to-end suite. Each repo is pinned to a commit and checked against its expectations. Numbers are from the release-gate run of v0.6.0 (master `2c25bd1`, 2026-11-29), identical to those of v0.6.0-rc.2.
 
 Score is (Killed + Timeout) / (mutants - ERROR), as in the console summary. NoCoverage mutants count against it.
 
