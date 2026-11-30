@@ -55,7 +55,7 @@ Recommended (owner to confirm): no alias for the old plugin id. A build that sti
 | `enableWeakMutation` | removed | No weak-mutation pass |
 | `enableInlinedFinally` | removed | No inlined-finally filter |
 | `enableTestOrdering` | removed | No test ordering |
-| `isAndroid` | removed | From 0.5.0, MutKt activates when `com.android.application` or `com.android.library` is applied (AGP 8.4 to 9.x, see [getting-started.md](getting-started.md#android)) |
+| `isAndroid` | removed | From 0.5.0, MutKt activates when `com.android.application` or `com.android.library` is applied (AGP 8.4 to 9.x, see [ANDROID.md](ANDROID.md)) |
 | `androidPluginType` | removed | Read from the applied Android plugin |
 | `androidVariant` | `variant` (0.5.0) | Default `debug`; one variant per run |
 | `androidContext` | removed | MutKt reads the variant's classes and unit-test task from AGP |

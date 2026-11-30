@@ -105,7 +105,7 @@ MutKt recomputes the stack frames of every class it mutates, which needs the sup
 
 ## Android: "MutKt cannot load the Android Gradle plugin's classes"
 
-MutKt compiles against AGP but does not ship it, so its class loader must see the one your build uses. That holds when AGP is declared in the same `plugins { }` block as MutKt or in a parent project's, for example both in the root with `apply false` (see [getting-started.md](getting-started.md#android)). AGP declared only in a module below the one that declares MutKt fails with this message.
+MutKt compiles against AGP but does not ship it, so its class loader must see the one your build uses. That holds when AGP is declared in the same `plugins { }` block as MutKt or in a parent project's, for example both in the root with `apply false` (see [ANDROID.md](ANDROID.md)). AGP declared only in a module below the one that declares MutKt fails with this message.
 
 ## Android: "variant 'release' has no unit tests"
 
