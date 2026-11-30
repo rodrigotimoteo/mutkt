@@ -25,6 +25,7 @@ exclude_docs: |
 nav:
   - Home: index.md
   - Getting started: getting-started.md
+  - Android: ANDROID.md
   - Gradle DSL: dsl.md
   - Operators: operators.md
   - FAQ: faq.md
