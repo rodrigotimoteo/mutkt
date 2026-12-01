@@ -169,12 +169,9 @@ public class RunMutationAnalysis(
         val first = gate.concurrent { executor.run(mutant, bytes, selection.deadline, selection.tests) }
         // Load or a tight deadline can stop a run that ends; only a TIMEOUT that holds on a rerun counts as detected.
         val outcome =
-            if (first ==
-                Outcome.Timeout
-            ) {
-                gate.concurrent { timeouts.rerun(mutant, bytes, selection) }
-            } else {
-                first
+            when (first) {
+                Outcome.Timeout -> gate.concurrent { timeouts.rerun(mutant, bytes, selection) }
+                else -> first
             }
         return confirmation
             .flakyKiller(outcome, mutant, selection)

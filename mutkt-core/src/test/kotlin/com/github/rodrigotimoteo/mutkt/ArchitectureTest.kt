@@ -102,6 +102,7 @@ class ArchitectureTest {
             "java.util.concurrent.Future",
             "java.util.concurrent.TimeUnit",
             // Kill confirmations run while no mutant run is active (RunGate).
+            "java.util.concurrent.locks.Lock",
             "java.util.concurrent.locks.ReentrantReadWriteLock",
             // Content hashes that key the result history.
             "java.security.MessageDigest",
