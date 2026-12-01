@@ -35,17 +35,17 @@ internal fun isMutable(method: MethodNode): Boolean =
 
 /**
  * The [isMutable] methods of this class, minus the members kotlinc generates for a data class, data object, value
- * class or enum class, and none of a SAM adapter. kotlinc (K2, and K1 with the JVM IR backend) writes no line
- * number into data members; a member the user declares has its own. Without debug info every method lacks lines,
- * so no data member is recognised. Enum members need no lines: kotlinc rejects a user declaration with their
- * signatures.
+ * class or enum class, the forwarders of an interface implemented `by` a delegate, and none of a SAM adapter.
+ * kotlinc (K2, and K1 with the JVM IR backend) writes no line number into data members and forwarders; a member
+ * the user declares has its own. Without debug info every method lacks lines, so neither is recognised. Enum
+ * members need no lines: kotlinc rejects a user declaration with their signatures.
  */
 internal fun ClassNode.mutableMethods(): List<MethodNode> {
     if (isSamAdapter()) return emptyList()
     val kotlin = info().isKotlin
     val recognises = kotlin && methods.any { it.hasLines() }
     return methods.filter {
-        isMutable(it) && !(recognises && it.isGeneratedDataMember()) && !(kotlin && isGeneratedEnumMember(it))
+        isMutable(it) && !(recognises && isGeneratedMember(it)) && !(kotlin && isGeneratedEnumMember(it))
     }
 }
 
@@ -54,7 +54,8 @@ internal fun ClassNode.mutableMethods(): List<MethodNode> {
 private fun ClassNode.isSamAdapter() =
     access and ACC_SYNTHETIC != 0 && "kotlin/jvm/internal/FunctionAdapter" in interfaces.orEmpty()
 
-private fun MethodNode.isGeneratedDataMember() = !hasLines() && DATA_MEMBER.matches(name + desc)
+private fun ClassNode.isGeneratedMember(method: MethodNode) =
+    !method.hasLines() && (DATA_MEMBER.matches(method.name + method.desc) || isDelegationForwarder(name, method))
 
 private fun ClassNode.isGeneratedEnumMember(method: MethodNode) =
     access and ACC_ENUM != 0 &&
