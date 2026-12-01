@@ -87,6 +87,14 @@ public class JUnitTestExecutor(
         tests: List<TestId>?,
     ): Outcome = run(mutant, bytes, deadline, tests) {}.outcome
 
+    // Each run already gets its own class loader; JVM-wide state is shared by every run of an in-process executor.
+    override fun runIsolated(
+        mutant: Mutant,
+        bytes: ByteArray,
+        deadline: Duration,
+        tests: List<TestId>,
+    ): Outcome = run(mutant, bytes, deadline, tests)
+
     override fun baseline(
         deadline: Duration,
         instrumented: Instrumented?,
@@ -192,12 +200,6 @@ public class JUnitTestExecutor(
         return Executed(outcome, coverage?.coverage(), request.failures.toList(), request.traces.toMap())
     }
 
-    // @Nested classes run through their enclosing class; selecting them too would run them twice.
-    private fun isRunnableRoot(type: Class<*>) =
-        !type.isSynthetic &&
-            !type.isAnonymousClass &&
-            (type.enclosingClass == null || Modifier.isStatic(type.modifiers))
-
     private fun runTests(
         types: List<Selected>,
         executing: () -> Unit,
@@ -270,6 +272,12 @@ public class JUnitTestExecutor(
             .configurationParameter("junit.jupiter.execution.parallel.enabled", "false")
             .build()
 }
+
+// @Nested classes run through their enclosing class; selecting them too would run them twice.
+private fun isRunnableRoot(type: Class<*>) =
+    !type.isSynthetic &&
+        !type.isAnonymousClass &&
+        (type.enclosingClass == null || Modifier.isStatic(type.modifiers))
 
 // A class that any entry names whole runs whole, else only its listed methods; classes keep their first position.
 private fun methodsByClass(tests: List<TestId>): Map<String, List<String>> =

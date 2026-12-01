@@ -8,40 +8,54 @@ import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import kotlin.time.Duration
 
 /**
- * Confirms one run's kills: a kill counts only when the killing test class passes on the original classes ([originals]
- * by class name), since one that fails there too is flaky and its failure says nothing about the mutant. Each class is
- * confirmed once, on its first kill, which catches a test that fails alone or every time, not every intermittent one.
+ * Confirms one run's kills on the original classes ([originals] by class name): a test that fails there too is flaky
+ * and its failure says nothing about the mutant. The killing class reruns whole, once; only when that fails do the
+ * tests of it the mutant ran rerun, once per such set, and decide. This catches a test that fails alone or every time,
+ * not every intermittent one.
  */
 internal class KillConfirmation(
     private val executor: TestExecutor,
     private val originals: Map<String, ByteArray>,
 ) {
-    // The lock covers only the lookup; the lazy reruns a class once even when several workers ask at the same time.
-    private val flaky = mutableMapOf<TestId, Lazy<Boolean>>()
+    // The lock covers only the lookup; the lazy reruns a set once even when several workers ask at the same time.
+    private val verdicts = mutableMapOf<List<TestId>, Lazy<Boolean>>()
 
-    /** The killing test when [outcome] is a kill by a flaky test class, else null. */
+    /** The killing test when [outcome] is a kill by a flaky test, else null. */
     fun flakyKiller(
         outcome: Outcome,
         mutant: Mutant,
-        deadline: Duration,
+        selection: Selection,
     ): String? {
         val killed = outcome as? Outcome.Killed
-        val test = killed?.test ?: return null
-        val verdict = synchronized(flaky) { flaky.getOrPut(test) { lazy { failsOnOriginal(mutant, deadline, test) } } }
-        return killed.by.takeIf { verdict.value }
+        val killer = killed?.test ?: return null
+        val whole = listOf(TestId(killer.className))
+        // A test the mutant never ran must not decide its kill, so a class that fails whole reruns what the mutant ran.
+        val ran = selection.tests?.filter { it.className == killer.className }?.takeIf { it.isNotEmpty() } ?: whole
+        val deadline = selection.deadline
+        val flaky = failsOnOriginal(mutant, deadline, whole) && (ran == whole || failsOnOriginal(mutant, deadline, ran))
+        return killed.by.takeIf { flaky }
     }
 
-    // A rerun that cannot run says nothing about the test, so the kill stands; an executor that cannot continue still
-    // stops the analysis. With method selection the killing class still reruns whole, not just the selected methods:
-    // its verdict then holds for every method, so each class reruns once per analysis instead of once per method set.
-    @Suppress("TooGenericExceptionCaught")
     private fun failsOnOriginal(
         mutant: Mutant,
         deadline: Duration,
-        test: TestId,
+        tests: List<TestId>,
+    ): Boolean {
+        val rerun = lazy { rerunFails(mutant, deadline, tests) }
+        return synchronized(verdicts) { verdicts.getOrPut(tests) { rerun } }.value
+    }
+
+    // Isolated: the mutant's run may have left state in its JVM (a server on a fixed port, a thread) that fails the
+    // original classes too. A rerun that cannot run says nothing about the test, so the kill stands; an executor that
+    // cannot continue still stops the analysis.
+    @Suppress("TooGenericExceptionCaught")
+    private fun rerunFails(
+        mutant: Mutant,
+        deadline: Duration,
+        tests: List<TestId>,
     ): Boolean =
         try {
-            executor.run(mutant, originals.getValue(mutant.className), deadline, listOf(test)) is Outcome.Killed
+            executor.runIsolated(mutant, originals.getValue(mutant.className), deadline, tests) is Outcome.Killed
         } catch (e: TestExecutionStopped) {
             throw e
         } catch (_: Exception) {
