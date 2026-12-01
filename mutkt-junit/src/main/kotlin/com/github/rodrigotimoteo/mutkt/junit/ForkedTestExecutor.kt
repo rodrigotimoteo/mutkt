@@ -10,9 +10,9 @@ import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.junit.fork.ChildProcess
 import com.github.rodrigotimoteo.mutkt.junit.fork.ForkReply
 import com.github.rodrigotimoteo.mutkt.junit.fork.ForkRequest
-import com.github.rodrigotimoteo.mutkt.junit.fork.OUT_OF_MEMORY
 import com.github.rodrigotimoteo.mutkt.junit.fork.PreparationStalled
 import com.github.rodrigotimoteo.mutkt.junit.fork.ProbedClasses
+import com.github.rodrigotimoteo.mutkt.junit.fork.mayBeLeftover
 import com.github.rodrigotimoteo.mutkt.junit.fork.writeClassFiles
 import java.io.File
 import java.nio.file.Files
@@ -40,6 +40,7 @@ private const val TMPDIR = "java.io.tmpdir"
  * at a time and is reused. A child that times out is killed and replaced, which is what stops an endless loop.
  * A child that dies once the tests started is a kill by the mutant and is replaced (ADR 0002); one that dies
  * before, or cannot start, makes [run] throw with its exit code and last stderr lines.
+ * [runIsolated] runs on a new child, which then takes an idle one's place in the pool.
  * A child whose memory is past its limits after a run (a run's class loader stays reachable while a library thread or
  * static holds it) is replaced too. With Robolectric on the classpath no child is reused (see [hasRobolectric]).
  * A reused child that runs out of memory or time may do so from what earlier runs left behind (a leak, a stray
@@ -89,6 +90,14 @@ public class ForkedTestExecutor(
         tests: List<TestId>?,
     ): Outcome = onChild(deadline, "running a mutant") { ForkRequest.Run(mutant, bytes, it, tests) }.outcome
 
+    override fun runIsolated(
+        mutant: Mutant,
+        bytes: ByteArray,
+        deadline: Duration,
+        tests: List<TestId>,
+    ): Outcome =
+        onChild(deadline, "rerunning tests", fresh = true) { ForkRequest.Run(mutant, bytes, it, tests) }.outcome
+
     override fun baseline(
         deadline: Duration,
         instrumented: Instrumented?,
@@ -114,6 +123,7 @@ public class ForkedTestExecutor(
     private fun onChild(
         deadline: Duration,
         context: String,
+        fresh: Boolean = false,
         request: (timeoutMillis: Long) -> ForkRequest,
     ): ForkReply.Result {
         require(deadline.isPositive()) { "Deadline must be positive, was $deadline" }
@@ -125,7 +135,9 @@ public class ForkedTestExecutor(
             check(!closed) { CLOSED }
             // A run that held the permit may have stopped the executor while this one waited.
             stopped.throwIfSet()
-            val pooled = pooled()
+            // A fresh child takes an idle one's place, so the pool keeps its size.
+            if (fresh) idle.poll()?.let(::discard)
+            val pooled = if (fresh) null else pooled()
             val first = runOnChild(pooled ?: start(), request(timeoutMillis), context, timeoutMillis)
             val outcome =
                 if (pooled != null && first.mayBeLeftover()) {
@@ -285,14 +297,3 @@ private fun AtomicReference<String>.stop(message: String): Nothing {
     compareAndSet(null, message)
     throw TestExecutionStopped(get())
 }
-
-private fun removeShutdownHook(hook: Thread) {
-    try {
-        Runtime.getRuntime().removeShutdownHook(hook)
-    } catch (_: IllegalStateException) {
-        // The JVM is already shutting down, so the hook runs anyway.
-    }
-}
-
-private fun ForkReply.Result.mayBeLeftover(): Boolean =
-    outcome == Outcome.Timeout || (outcome is Outcome.Killed && outcome.by == OUT_OF_MEMORY && outcome.cause == null)

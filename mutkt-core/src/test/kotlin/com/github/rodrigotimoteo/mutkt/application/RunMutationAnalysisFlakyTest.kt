@@ -1,6 +1,9 @@
 package com.github.rodrigotimoteo.mutkt.application
 
+import com.github.rodrigotimoteo.mutkt.application.port.Coverage
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
+import com.github.rodrigotimoteo.mutkt.application.port.Probe
+import com.github.rodrigotimoteo.mutkt.application.port.TestCoverage
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
@@ -25,10 +28,11 @@ class RunMutationAnalysisFlakyTest {
         executor: FakeExecutor,
         mutants: List<Mutant> = listOf(m),
         parallelism: Int = 1,
+        instrumenter: FakeInstrumenter = FakeInstrumenter(),
     ) = RunMutationAnalysis(
         FakeClassSource(listOf(classFile(m.className))),
         FakeGenerator(mutants),
-        FakeInstrumenter(),
+        instrumenter,
         executor,
         RecordingWriter(),
         AnalysisConfig(ClassFilters(), 7.seconds, parallelism),
@@ -62,6 +66,49 @@ class RunMutationAnalysisFlakyTest {
         )
         assertEquals(listOf(null, listOf(KILLER)), executor.selections.map { it.second })
     }
+
+    @Test
+    fun `reruns in an isolated run, where nothing the mutant left in its JVM can fail the original classes`() {
+        val executor = FakeExecutor(behavior = { KILLED })
+        run(executor)
+        assertEquals(listOf(m to listOf(KILLER)), executor.isolated.toList())
+    }
+
+    // Mutants 0 and 2 are reached by FooTest.t1, mutant 1 by FooTest.t2.
+    private fun methodSelected(executor: FakeExecutor): List<MutantStatus> {
+        val mutants = (0..2).map { mutant(ordinal = it) }
+        val probes = mutants.associate { it.id to Probe(m.className, it.id.ordinal % 2) }
+        return analysis(executor, mutants, instrumenter = FakeInstrumenter(probes)).run().results.map { it.status }
+    }
+
+    private val methods =
+        Coverage(listOf(TestCoverage(KILLER, emptySet(), 1.seconds), method("t1", 0), method("t2", 1)), emptySet())
+
+    @Test
+    fun `a killing class that passes whole is confirmed once, whatever methods the mutants ran`() {
+        val executor = FakeExecutor(coverage = methods, behavior = { KILLED })
+        assertEquals(List(3) { MutantStatus.KILLED }, methodSelected(executor))
+        assertEquals(listOf(listOf(KILLER)), executor.isolated.map { it.second })
+    }
+
+    @Test
+    fun `a killing class that fails whole reruns the tests the mutant ran, once per set, and they decide`() {
+        // t2 fails on the original classes, so the whole class does too; t1 passes.
+        val executor =
+            FakeExecutor(
+                coverage = methods,
+                original = { tests -> if (tests.orEmpty().all { it.method == "t1" }) Outcome.Survived else KILLED },
+                behavior = { KILLED },
+            )
+        assertEquals(listOf(MutantStatus.KILLED, MutantStatus.ERROR, MutantStatus.KILLED), methodSelected(executor))
+        val reruns = executor.isolated.map { it.second }.sortedBy { "$it" }
+        assertEquals(listOf(listOf(KILLER)) + listOf("t1", "t2").map { listOf(TestId(KILLER.className, it)) }, reruns)
+    }
+
+    private fun method(
+        name: String,
+        probe: Int,
+    ) = TestCoverage(TestId(KILLER.className, name), setOf(Probe(m.className, probe)), 1.seconds)
 
     @Test
     fun `does not rerun a kill that names no test class`() {

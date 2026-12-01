@@ -96,6 +96,7 @@ internal class FakeExecutor(
     val threads = ConcurrentLinkedQueue<Thread>()
     val received = ConcurrentLinkedQueue<Triple<Mutant, String, Duration>>()
     val selections = ConcurrentLinkedQueue<Pair<Mutant, List<TestId>?>>()
+    val isolated = ConcurrentLinkedQueue<Pair<Mutant, List<TestId>>>()
 
     override fun run(
         mutant: Mutant,
@@ -107,6 +108,16 @@ internal class FakeExecutor(
         received += Triple(mutant, String(bytes), deadline)
         selections += mutant to tests
         return if (String(bytes) == mutant.className) original(tests) else behavior(mutant)
+    }
+
+    override fun runIsolated(
+        mutant: Mutant,
+        bytes: ByteArray,
+        deadline: Duration,
+        tests: List<TestId>,
+    ): Outcome {
+        isolated += mutant to tests
+        return run(mutant, bytes, deadline, tests)
     }
 
     override fun baseline(

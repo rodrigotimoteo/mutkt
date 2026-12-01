@@ -38,7 +38,7 @@ class FakeMutantGenerator(
 
 /**
  * Returns the scripted outcome per mutant ([default] otherwise) and records each call's mutant, bytes and deadline in
- * [runs] and its test classes (null: all) in [selections], index for index;
+ * [runs] and its test classes (null: all) in [selections], index for index (an isolated run as a run);
  * [baseline] answers the baseline run in [baselineElapsed]; its deadlines are recorded in [baselines].
  * A baseline on instrumented classes answers [instrumentedBaseline] with [coverage] and is recorded in [instrumented].
  */
@@ -65,6 +65,13 @@ class FakeTestExecutor(
         selections += tests
         return outcomes[mutant] ?: default
     }
+
+    override fun runIsolated(
+        mutant: Mutant,
+        bytes: ByteArray,
+        deadline: Duration,
+        tests: List<TestId>,
+    ): Outcome = run(mutant, bytes, deadline, tests)
 
     override fun baseline(
         deadline: Duration,

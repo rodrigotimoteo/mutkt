@@ -86,3 +86,7 @@ internal sealed interface ForkReply {
 internal data class ProbedClasses(
     val dir: Path,
 )
+
+/** True when a reused child may have failed this way from what earlier runs left behind (a leak, a stray thread). */
+internal fun ForkReply.Result.mayBeLeftover(): Boolean =
+    outcome == Outcome.Timeout || (outcome is Outcome.Killed && outcome.by == OUT_OF_MEMORY && outcome.cause == null)
