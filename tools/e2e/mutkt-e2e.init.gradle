@@ -1,5 +1,7 @@
 // Init script of tools/e2e/run.sh: adds the local MutKt repository to a build it does not own and, in
-// init-script mode, applies MutKt to the corpus entry's module with the entry's settings.
+// init-script mode, applies MutKt to the corpus entry's module with the entry's settings. Gradle runs it for included
+// builds too; it changes only the main build, since an included build with exclusive repository content rejects any
+// added buildscript repository.
 import groovy.json.JsonSlurper
 
 def repo = System.getProperty('mutkt.e2e.repo')
@@ -9,6 +11,7 @@ def engineIds = [jupiter: 'junit-jupiter', vintage: 'junit-vintage', robolectric
 
 // Patch mode resolves MutKt through the plugins DSL, so the settings need the local repository too.
 beforeSettings { settings ->
+    if (settings.gradle.parent != null) return
     def repositories = settings.pluginManagement.repositories
     repositories.maven { url = repo }
     repositories.gradlePluginPortal()
@@ -20,6 +23,7 @@ beforeSettings { settings ->
 // classes are visible to MutKt only when the root also declares AGP (usually apply false): see tools/e2e/README.md.
 if (entry.apply == 'init-script') {
     rootProject { root ->
+        if (gradle.parent != null) return
         root.buildscript.repositories.maven { url = repo }
         root.buildscript.repositories.google()
         root.buildscript.repositories.mavenCentral()
@@ -39,7 +43,7 @@ def configure = { mutkt ->
 }
 
 gradle.beforeProject { project ->
-    if (project.path != entry.module) return
+    if (gradle.parent != null || project.path != entry.module) return
     project.pluginManager.withPlugin(pluginId) { configure(project.extensions.getByName('mutkt')) }
     if (entry.apply != 'init-script') return
     // After the module's own JVM or Android plugin. Applied by id: reading the root's buildscript from the module
