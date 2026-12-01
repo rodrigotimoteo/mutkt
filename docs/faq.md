@@ -58,7 +58,7 @@ The annotation is `com.github.rodrigotimoteo.mutkt.annotations.SuppressMutations
 
 ## Which `-javaagent` arguments are forwarded?
 
-The child JVMs copy the `test` task's JVM arguments, `-javaagent` included, except coverage agents: an agent whose jar name contains `jacoco`, `kover` or `intellij-coverage` is dropped, so coverage never records mutant runs or rewrites its data files. Other agents, such as a mocking library's, run in the child JVMs as they do in the `test` task. Every child JVM runs them, so an agent that writes one output file (JCov, an OpenTelemetry or Datadog agent) has each child write to it, and `-agentlib:jdwp` with a fixed port clashes when `threads` is above 1.
+The child JVMs copy the `test` task's JVM arguments, `-javaagent` included, except coverage agents: an agent whose jar name contains `jacoco`, `kover` or `intellij-coverage` is dropped, so coverage never records mutant runs or rewrites its data files. Other agents, such as a mocking library's, run in the child JVMs as they do in the `test` task. Every child JVM runs them, so an agent that writes one output file (JCov, an OpenTelemetry or Datadog agent) has each child write to it, and `-agentlib:jdwp` with a fixed port clashes when `threads` is above 1. A `test` task that sets no heap (`maxHeapSize`, or `-Xmx` in `jvmArgs`) runs its tests with Gradle's default of 512 MB, which `allJvmArgs` leaves out; the children get the same `-Xmx512m`, so a test that depends on the heap size behaves as it does under the `test` task. Each child has its own heap, so `threads` children use up to `threads` times that (more when the task sets a larger `maxHeapSize`): lower `threads` on a small machine.
 
 ## Do mocking libraries work?
 

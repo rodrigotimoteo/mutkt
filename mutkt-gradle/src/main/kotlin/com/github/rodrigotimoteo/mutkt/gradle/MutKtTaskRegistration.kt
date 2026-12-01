@@ -105,7 +105,7 @@ private fun <T : MutKtTask> Project.configureMutkt(
 private fun MutKtTask.readTestSettings(test: Provider<Test>) {
     // Coverage agents would record the mutant runs and rewrite their data files; other agents, such as a
     // mocking library's, stay because the tests may not run without them.
-    testJvmArgs.set(test.map { it.allJvmArgs.filterNot(::isCoverageAgent) })
+    testJvmArgs.set(test.map { withTestWorkerHeap(it.allJvmArgs).filterNot(::isCoverageAgent) })
     testWorkingDir.set(test.map { it.workingDir.absolutePath })
     testEnvironment.set(
         test.map { tests ->
@@ -143,6 +143,15 @@ private fun MutKtTask.readTestSettings(test: Provider<Test>) {
         },
     )
 }
+
+/**
+ * [jvmArgs] plus the heap Gradle gives its test workers when the task sets none: `allJvmArgs` omits that implicit
+ * `-Xmx512m`, which would leave the children the JVM default (a quarter of the machine's memory).
+ */
+internal fun withTestWorkerHeap(jvmArgs: List<String>): List<String> =
+    if (jvmArgs.any { it.startsWith("-Xmx") }) jvmArgs else listOf(TEST_WORKER_HEAP) + jvmArgs
+
+private const val TEST_WORKER_HEAP = "-Xmx512m"
 
 /**
  * What [environment] (the test task's, a copy of the configuring daemon's plus its own entries) sets or changes

@@ -61,7 +61,7 @@ Each run stores its KILLED, SURVIVED and TIMEOUT results in `historyFile`, and t
 
 ### Test task
 
-The mutants' test runs copy the JVM arguments, system properties, working directory, Java launcher, classpath and test classes of one Test task of the project: `test` by default, the `variant`'s unit-test task on Android. A build whose `test` task does not run the tests itself, for instance one that only depends on one Test task per database, each setting system properties and adding a JDBC driver to its classpath, fails the baseline when MutKt reads `test`. Name the task that runs them:
+The mutants' test runs copy the JVM arguments (including `maxHeapSize` and `minHeapSize`, and Gradle's default `-Xmx512m` when the task sets no heap), system properties, working directory, Java launcher, classpath and test classes of one Test task of the project: `test` by default, the `variant`'s unit-test task on Android. A build whose `test` task does not run the tests itself, for instance one that only depends on one Test task per database, each setting system properties and adding a JDBC driver to its classpath, fails the baseline when MutKt reads `test`. Name the task that runs them:
 
 ```kotlin
 val testH2 by tasks.registering(Test::class) {
