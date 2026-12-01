@@ -96,6 +96,15 @@ class KotlinCompilerTest {
     }
 
     @Test
+    fun `java source compiles with javac`() {
+        val classes =
+            compileJava("package p;\npublic class J { public static long twice(long x) { return x * 2; } }", "J.java")
+
+        assertEquals(setOf("p.J"), classes.keys)
+        assertEquals(10L, loadAndInvoke(classes, "p.J", "twice", 5L))
+    }
+
+    @Test
     fun `serializable source goes through the kotlinx serialization plugin`() {
         val classes = compileSerializable(SERIALIZABLE_SOURCE)
 

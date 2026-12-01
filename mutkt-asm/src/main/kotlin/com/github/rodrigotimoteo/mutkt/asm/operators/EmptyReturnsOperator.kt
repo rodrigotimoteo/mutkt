@@ -15,9 +15,7 @@ import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.InsnList
 import org.objectweb.asm.tree.InsnNode
 import org.objectweb.asm.tree.IntInsnNode
-import org.objectweb.asm.tree.LabelNode
 import org.objectweb.asm.tree.LdcInsnNode
-import org.objectweb.asm.tree.LineNumberNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
 import org.objectweb.asm.tree.TypeInsnNode
@@ -34,12 +32,12 @@ internal object EmptyReturnsOperator : Operator {
     ): List<Site> {
         val string = isNonNullString(method, cls)
         if (!string && !hasEmptyValue(method.returned)) return emptyList()
-        val targets = jumpTargets(method)
+        val values = ReturnedValues(method)
         return method.instructions
             .filter { it.opcode == ARETURN }
-            .filterNot { returnsEmptyAlready(it, targets) }
+            .filterNot { returnsEmptyAlready(it, values) }
             // A non-null String method returns null only after a throw (a lateinit getter's): unreachable.
-            .filterNot { string && it.previous?.opcode == ACONST_NULL }
+            .filterNot { string && values.pusher(it)?.opcode == ACONST_NULL }
             .map { Site(it, if (string) "areturn -> \"\"" else "areturn -> empty") }
     }
 
@@ -67,24 +65,15 @@ internal object EmptyReturnsOperator : Operator {
 
     private val MethodNode.returned get() = Type.getReturnType(desc).descriptor
 
-    // Line-number labels sit between the value and the return; a jump target or frame there is a merge point,
-    // where the value may not be empty, so the site stays.
     private fun returnsEmptyAlready(
         ret: AbstractInsnNode,
-        targets: Set<LabelNode>,
-    ): Boolean {
-        var previous = ret.previous
-        while (previous is LineNumberNode ||
-            (previous is LabelNode && previous !in targets)
-        ) {
-            previous = previous.previous
-        }
-        return when (previous) {
-            is MethodInsnNode -> previous.isEmptyFactoryCall()
-            is TypeInsnNode -> previous.opcode == ANEWARRAY && previous.previous?.opcode == ICONST_0
-            is IntInsnNode -> previous.opcode == NEWARRAY && previous.previous?.opcode == ICONST_0
-            is LdcInsnNode -> previous.cst == ""
+        values: ReturnedValues,
+    ): Boolean =
+        when (val pusher = values.pusher(ret)) {
+            is MethodInsnNode -> pusher.isEmptyFactoryCall()
+            is TypeInsnNode -> pusher.opcode == ANEWARRAY && values.pusher(pusher)?.opcode == ICONST_0
+            is IntInsnNode -> pusher.opcode == NEWARRAY && values.pusher(pusher)?.opcode == ICONST_0
+            is LdcInsnNode -> pusher.cst == ""
             else -> false
         }
-    }
 }
