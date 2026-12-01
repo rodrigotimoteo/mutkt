@@ -57,7 +57,7 @@ class SerializationSkipRulesTest {
 
     private val mutable: Set<String> =
         classes.flatMapTo(mutableSetOf()) { (name, bytes) ->
-            parse(bytes).mutableMethods().map { "$name.${it.name}${it.desc}" }
+            parse(bytes).mutableMethods(InlineTemplates(NoClasses)).map { "$name.${it.name}${it.desc}" }
         }
 
     private fun methodsOf(className: String) = parse(classes.getValue(className)).methods.map { it.name + it.desc }

@@ -1,7 +1,9 @@
 package com.github.rodrigotimoteo.mutkt.asm.filters
 
+import com.github.rodrigotimoteo.mutkt.asm.NoClasses
 import com.github.rodrigotimoteo.mutkt.asm.ToyOperator
 import com.github.rodrigotimoteo.mutkt.asm.discover
+import com.github.rodrigotimoteo.mutkt.asm.hierarchyOf
 import com.github.rodrigotimoteo.mutkt.asm.parse
 import com.github.rodrigotimoteo.mutkt.asm.toBytes
 import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
@@ -28,9 +30,11 @@ class InlinedClassFilterTest {
     }
 
     @Test
-    fun `the original object of the inline function is untouched`() {
+    fun `the original object of the inline function is not this filter's, it is skipped whole`() {
+        val template = classes.getValue("SourceKt\$make\$1")
+
         assertEquals(emptyList<String>(), InlinedClassFilter.noiseIn(classes, "SourceKt\$make\$1", "call"))
-        assertEquals(1, discover(classes.getValue("SourceKt\$make\$1"), ToyOperator).size)
+        assertEquals(0, discover(template, ToyOperator, hierarchy = hierarchyOf(classes, NoClasses)).size)
     }
 
     @Test

@@ -10,6 +10,7 @@ internal fun discover(
     op: Operator,
     suppressions: Suppressions? = null,
     hierarchy: Hierarchy = NoClasses,
+    templates: InlineTemplates = InlineTemplates(hierarchy),
 ): List<Found> {
     val node = parse(bytes)
     val cls = node.info(hierarchy)
@@ -17,7 +18,7 @@ internal fun discover(
     // The operator contract test calls this without suppressions on purpose: it checks operators, not filtering.
     val methods =
         node
-            .mutableMethods()
+            .mutableMethods(templates)
             .filter { suppressions?.covers(node.name, it.name, it.desc, op.id) != true }
     return methods.flatMap { method ->
         sitesOf(op, cls, method, sources).mapIndexed { ordinal, site ->

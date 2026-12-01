@@ -53,7 +53,7 @@ class SamWrappersTest {
         mutable: Boolean,
     ): Set<String> {
         val node = parse(bytes)
-        val methods = if (mutable) node.mutableMethods() else node.methods
+        val methods = if (mutable) node.mutableMethods(InlineTemplates(NoClasses)) else node.methods
         return methods.filter { "\$lambda\$" in it.name }.map { it.desc }.toSet()
     }
 

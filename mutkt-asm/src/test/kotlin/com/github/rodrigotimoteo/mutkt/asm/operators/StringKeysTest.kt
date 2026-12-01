@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.asm.operators
 
+import com.github.rodrigotimoteo.mutkt.asm.NoClasses
 import com.github.rodrigotimoteo.mutkt.asm.discover
 import com.github.rodrigotimoteo.mutkt.asm.mutate
 import com.github.rodrigotimoteo.mutkt.testing.buildClass
@@ -114,7 +115,7 @@ class StringKeysTest {
                 visitInsn(ARETURN)
             }
         val found = discover(plain, StringsOperator).single()
-        val bytes = mutate(plain, StringsOperator, found) { null }
+        val bytes = mutate(plain, StringsOperator, found, NoClasses)
 
         assertEquals("\"a\" -> \"\"", found.description)
         assertEquals(

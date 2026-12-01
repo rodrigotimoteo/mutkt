@@ -15,6 +15,7 @@ private class Planned(
 private class Plan(
     val byId: Map<MutantId, Planned>,
     val hierarchy: Hierarchy,
+    val templates: InlineTemplates,
 )
 
 /**
@@ -48,26 +49,27 @@ public class AsmMutantGenerator internal constructor(
         targets: List<ClassFile>,
     ): List<Mutant> {
         val hierarchy = hierarchyOf(classes.associate { it.name to it.bytes }, classpath)
+        val templates = InlineTemplates(hierarchy)
         val suppressions =
             Suppressions(
                 classes.map { it.bytes },
                 targets.mapTo(mutableSetOf()) { it.name.replace('.', '/') },
                 Operators.all.map { it.id },
             )
-        val planned = targets.sortedBy { it.name }.flatMap { plannedOrSkipped(it, hierarchy, suppressions) }
+        val planned = targets.sortedBy { it.name }.flatMap { plannedOrSkipped(it, hierarchy, templates, suppressions) }
         val byId = planned.associateBy { it.mutant.id }
         require(byId.size == planned.size) {
             "Duplicate mutant ids (duplicate class names or operator ids): " +
                 planned.groupBy { it.mutant.id }.filterValues { it.size > 1 }.keys
         }
-        plan = Plan(byId, hierarchy)
+        plan = Plan(byId, hierarchy, templates)
         return planned.map { it.mutant }
     }
 
     override fun materialize(mutant: Mutant): ByteArray {
         val current = checkNotNull(plan) { "discover must run before materialize" }
         val planned = requireNotNull(current.byId[mutant.id]) { "Unknown mutant ${mutant.id}" }
-        return mutate(planned.original, planned.operator, planned.found, current.hierarchy)
+        return mutate(planned.original, planned.operator, planned.found, current.hierarchy, current.templates)
     }
 
     // Frames are recomputed for the whole class, so one type missing from the hierarchy (on no classpath given, or
@@ -75,10 +77,11 @@ public class AsmMutantGenerator internal constructor(
     private fun plannedOrSkipped(
         target: ClassFile,
         hierarchy: Hierarchy,
+        templates: InlineTemplates,
         suppressions: Suppressions,
     ): List<Planned> =
         try {
-            plannedFor(target.bytes, hierarchy, suppressions)
+            plannedFor(target.bytes, hierarchy, templates, suppressions)
         } catch (e: UnresolvedTypeException) {
             onSkip("Skipped ${target.name}: ${e.message}")
             emptyList()
@@ -89,12 +92,13 @@ public class AsmMutantGenerator internal constructor(
     private fun plannedFor(
         bytes: ByteArray,
         hierarchy: Hierarchy,
+        templates: InlineTemplates,
         suppressions: Suppressions,
     ): List<Planned> {
         val unchanged by lazy { HierarchyClassWriter(hierarchy).also { parse(bytes).accept(it) }.toByteArray() }
         return operators.flatMap { op ->
-            discover(bytes, op, suppressions, hierarchy)
-                .filterNot { mutate(bytes, op, it, hierarchy).contentEquals(unchanged) }
+            discover(bytes, op, suppressions, hierarchy, templates)
+                .filterNot { mutate(bytes, op, it, hierarchy, templates).contentEquals(unchanged) }
                 .map { Planned(mutantOf(op, it), op, it, bytes) }
         }
     }
