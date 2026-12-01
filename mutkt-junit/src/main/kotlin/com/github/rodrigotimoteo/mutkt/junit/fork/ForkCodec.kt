@@ -88,6 +88,7 @@ internal fun writeReply(
                     writeString(it.value)
                 }
             }
+            writeList(reply.skipped) { writeString(it) }
         }
     }
 }
@@ -111,7 +112,7 @@ private fun DataInputStream.readResult(): ForkReply.Result {
     val failures =
         readList { readOutcome() as? Outcome.Killed ?: throw ForkProtocolException("A failure must be a kill") }
     val traces = if (failures.isEmpty()) emptyMap() else readList { readString() to readString() }.toMap()
-    return ForkReply.Result(outcome, elapsed, retire, coverage, failures, traces)
+    return ForkReply.Result(outcome, elapsed, retire, coverage, failures, traces, readList { readString() })
 }
 
 private fun writeFrame(
