@@ -11,11 +11,12 @@ import kotlin.time.Duration
  * Confirms one run's kills on the original classes ([originals] by class name): a test that fails there too is flaky
  * and its failure says nothing about the mutant. The killing class reruns whole, once; only when that fails do the
  * tests of it the mutant ran rerun, once per such set, and decide. This catches a test that fails alone or every time,
- * not every intermittent one.
+ * not every intermittent one. Each rerun waits until no other mutant run is active ([gate]).
  */
 internal class KillConfirmation(
     private val executor: TestExecutor,
     private val originals: Map<String, ByteArray>,
+    private val gate: RunGate,
 ) {
     // The lock covers only the lookup; the lazy reruns a set once even when several workers ask at the same time.
     private val verdicts = mutableMapOf<List<TestId>, Lazy<Boolean>>()
@@ -55,7 +56,14 @@ internal class KillConfirmation(
         tests: List<TestId>,
     ): Boolean =
         try {
-            executor.runIsolated(mutant, originals.getValue(mutant.className), deadline, tests) is Outcome.Killed
+            gate.alone {
+                executor.runIsolated(
+                    mutant,
+                    originals.getValue(mutant.className),
+                    deadline,
+                    tests,
+                )
+            } is Outcome.Killed
         } catch (e: TestExecutionStopped) {
             throw e
         } catch (_: Exception) {

@@ -39,6 +39,7 @@ public class RunMutationAnalysis(
     private val history: HistoryReuse? = null,
 ) {
     private val timeouts = TimeoutConfirmation(executor, config.timeout.limit)
+    private val gate = RunGate()
 
     /**
      * Runs the analysis; [onDeadlineCap] is called once before any mutant when timeoutMs cuts the derived deadline,
@@ -77,7 +78,7 @@ public class RunMutationAnalysis(
         val map = CoverageMap(instrumented, baseline.coverage, timeout, needed, baseline.excluded)
         val reuse =
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
-        val confirmation = KillConfirmation(executor, classes.associate { it.name to it.bytes })
+        val confirmation = KillConfirmation(executor, classes.associate { it.name to it.bytes }, gate)
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
         return MutationReport(evaluated.map { it.result }, omitted, cap, timeout, unmutated).also(writer::write)
@@ -165,9 +166,16 @@ public class RunMutationAnalysis(
         confirmation: KillConfirmation,
     ): MutantResult {
         val covering = selection.covering()
-        val first = executor.run(mutant, bytes, selection.deadline, selection.tests)
+        val first = gate.concurrent { executor.run(mutant, bytes, selection.deadline, selection.tests) }
         // Load or a tight deadline can stop a run that ends; only a TIMEOUT that holds on a rerun counts as detected.
-        val outcome = if (first == Outcome.Timeout) timeouts.rerun(mutant, bytes, selection) else first
+        val outcome =
+            if (first ==
+                Outcome.Timeout
+            ) {
+                gate.concurrent { timeouts.rerun(mutant, bytes, selection) }
+            } else {
+                first
+            }
         return confirmation
             .flakyKiller(outcome, mutant, selection)
             ?.let { MutantResult(mutant, MutantStatus.ERROR, "flaky test $it", coveredBy = covering) }
