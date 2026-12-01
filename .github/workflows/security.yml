@@ -21,10 +21,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # Reuses the dependency cache the CI jobs fill, so CodeQL does not hit Maven Central's rate limit.
+      # Saves its own entry, so later CodeQL runs restore the dependencies its compile needs, not another job's subset.
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
-          cache-read-only: true
+          cache-read-only: false
       - uses: github/codeql-action/init@v4
         with:
           languages: java-kotlin
