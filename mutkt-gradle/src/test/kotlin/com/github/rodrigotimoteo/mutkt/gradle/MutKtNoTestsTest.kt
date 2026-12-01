@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -118,16 +119,29 @@ class MutKtNoTestsTest {
     }
 
     @Test
-    fun `the vintage engine MutKt supplies and engines of unknown id are not reported missing`() {
+    fun `the vintage engine MutKt supplies is not reported missing next to one that is`() {
         val task = task(JUNIT4_FIXTURE, jars = Regex("^(junit-4|kotlin-stdlib)"))
-        task.engines.set(setOf("junit-vintage"))
-        task.checkEnginesRegistered()
+        task.engines.set(setOf("junit-vintage", "junit-jupiter"))
 
+        val error = assertThrows<GradleException> { task.checkEnginesRegistered() }
+
+        assertEquals(
+            "engines contains junit-jupiter, but the test runtime classpath registers no JUnit Platform engine: " +
+                "remove it or add the engine",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `an engine of unknown id on the classpath leaves the engines unchecked`() {
+        val task = task(JUNIT4_FIXTURE, jars = Regex("^(junit-4|kotlin-stdlib)"))
+        task.engines.set(setOf("own-engine"))
+        assertThrows<GradleException> { task.checkEnginesRegistered() }
         val custom = dir.resolve("custom").also { it.resolve("META-INF/services").mkdirs() }
         custom.resolve("META-INF/services/org.junit.platform.engine.TestEngine").writeText("demo.OwnEngine\n")
-        task.engines.set(setOf("own-engine"))
         task.testRuntimeClasspath.from(custom)
-        task.checkEnginesRegistered()
+
+        assertDoesNotThrow { task.checkEnginesRegistered() }
     }
 
     private fun task(
