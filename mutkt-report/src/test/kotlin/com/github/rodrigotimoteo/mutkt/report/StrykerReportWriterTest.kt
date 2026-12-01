@@ -114,7 +114,7 @@ class StrykerReportWriterTest {
                 it.get("description").asText() to it.get("coveredBy")?.map(JsonNode::asText)
             }
 
-        assertEquals(listOf("demo.CalcTest"), coveredBy["Replaced + with - (1 of 3 on this line)"])
+        assertEquals(listOf("demo.MaxTest", "demo.CalcTest"), coveredBy["Replaced + with - (1 of 3 on this line)"])
         assertEquals(listOf("demo.MaxTest", "demo.CalcTest"), coveredBy["if_icmple -> if_icmpgt"])
         assertEquals(emptyList<String>(), coveredBy["Replaced return value"])
         assertEquals(null, coveredBy["Replaced + with * (2 of 3 on this line)"])
@@ -138,7 +138,10 @@ class StrykerReportWriterTest {
             "No debug info; every test class still passed. Hint: no test asserts on the computed value.",
             reasons["No debug info"],
         )
-        assertEquals("Killed by demo.CalcTest.adds() (assertion)", reasons["Replaced + with - (1 of 3 on this line)"])
+        assertEquals(
+            "Killed by demo.MaxTest.sums() (assertion); also covered by demo.CalcTest",
+            reasons["Replaced + with - (1 of 3 on this line)"],
+        )
     }
 
     @Test
