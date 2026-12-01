@@ -43,7 +43,8 @@ internal class ResultReuse(
             .orEmpty()
     private val reachedByAll = unprobed + coverage?.globalReach.orEmpty()
 
-    // A whole-suite mutant (null [covering]) can be reached by any test, so every class is in its key.
+    // A whole-suite mutant (null [covering]) can be reached by any test, so every class is in its key; one whose suite
+    // leaves out test classes that failed in the baseline keys the same, as those come back when they pass again.
     fun key(
         mutant: Mutant,
         bytes: ByteArray,
