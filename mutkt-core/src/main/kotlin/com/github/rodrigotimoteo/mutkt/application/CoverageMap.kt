@@ -23,14 +23,14 @@ internal data class Selection(
     val whole: Boolean = tests == null,
     val leftOut: List<String> = emptyList(),
 ) {
-    // A TIMEOUT tells a real hang from a tight deadline only when it names the deadline and where it came from.
-    fun timeoutReason(): String {
+    // A TIMEOUT tells a real hang from a tight deadline only when it names the deadlines and where they came from.
+    fun timeoutReason(rerun: Duration): String {
         val basis = if (whole) "the whole suite" else "covering tests"
         val constant = MUTANT_DEADLINE_CONSTANT.inWholeSeconds
         val source =
             cap?.let { "capped at timeoutMs = ${seconds(it.limit)}, ${if (it.isDefault) "default" else "configured"}" }
                 ?: "${MUTANT_DEADLINE_FACTOR}x $basis + $constant s"
-        return "Timed out after ${tenths(deadline)} s ($source)"
+        return "Timed out twice, after ${tenths(deadline)} s ($source) and after ${tenths(rerun)} s on a rerun"
     }
 }
 

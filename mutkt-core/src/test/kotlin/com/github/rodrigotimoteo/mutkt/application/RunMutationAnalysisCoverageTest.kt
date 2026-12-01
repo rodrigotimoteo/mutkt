@@ -109,14 +109,15 @@ class RunMutationAnalysisCoverageTest {
     }
 
     @Test
-    fun `a TIMEOUT names the deadline it ran under and where that came from`() {
+    fun `a TIMEOUT names the deadlines it ran under and where the first came from`() {
         val executor = FakeExecutor(baselineElapsed = 3.seconds, coverage = coverage) { Outcome.Timeout }
         val report = run(executor)
+        // The reruns get twice the deadline, at most timeoutMs (20 s).
         assertEquals(
             listOf(
-                "Timed out after 14.0 s (4x covering tests + 4 s)",
-                "Timed out after 10.0 s (4x covering tests + 4 s)",
-                "Timed out after 16.0 s (4x the whole suite + 4 s)",
+                "Timed out twice, after 14.0 s (4x covering tests + 4 s) and after 20.0 s on a rerun",
+                "Timed out twice, after 10.0 s (4x covering tests + 4 s) and after 20.0 s on a rerun",
+                "Timed out twice, after 16.0 s (4x the whole suite + 4 s) and after 20.0 s on a rerun",
             ),
             report.results.map { it.detail },
         )

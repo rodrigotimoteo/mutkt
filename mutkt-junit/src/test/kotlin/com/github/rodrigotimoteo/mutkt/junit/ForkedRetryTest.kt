@@ -51,7 +51,7 @@ class ForkedRetryTest {
     }
 
     @Test
-    fun `a timeout in a reused child is retried on a fresh child, whose result counts`() {
+    fun `a timeout in a reused child is not retried here, since the use case confirms every timeout`() {
         val test =
             "class CalcTest { @Test fun adds() { " +
                 "if (System.getProperty(\"mutkt.reused\") != null) while (System.nanoTime() > 0) {}; " +
@@ -59,8 +59,8 @@ class ForkedRetryTest {
         val pool = pool(test)
         assertEquals(Outcome.Survived, pool.run(mutantOf(), mutantBytes(CALC), 60.seconds))
 
-        assertKilledBy("CalcTest.adds", pool.run(mutantOf(), mutantBytes(), 2.seconds))
-        assertEquals(2, pool.startedChildren)
+        assertEquals(Outcome.Timeout, pool.run(mutantOf(), mutantBytes(), 2.seconds))
+        assertEquals(1, pool.startedChildren)
     }
 
     @Test

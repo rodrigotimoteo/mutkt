@@ -36,6 +36,8 @@ public class RunMutationAnalysis(
     private val config: AnalysisConfig,
     private val history: HistoryReuse? = null,
 ) {
+    private val timeouts = TimeoutConfirmation(executor, config.timeout.limit)
+
     /**
      * Runs the analysis; [onDeadlineCap] is called once before any mutant when timeoutMs cuts the derived deadline,
      * [onWarning] when `targetClasses` globs match no class, or when the instrumented classes fail tests the original
@@ -124,7 +126,7 @@ public class RunMutationAnalysis(
                     val bytes = generator.materialize(mutant)
                     key = reuse?.key(mutant, bytes, selection.tests.takeUnless { selection.whole })
                     // A reused kill was confirmed when it was stored.
-                    key?.let { reuse?.reusable(mutant.id, it) }?.toResult(mutant, selection)
+                    key?.let { reuse?.reusable(mutant.id, it) }?.toResult(mutant, selection, timeouts.reason(selection))
                         ?: runFresh(mutant, bytes, selection, confirmation)
                 }
             } catch (e: TestExecutionStopped) {
@@ -146,11 +148,13 @@ public class RunMutationAnalysis(
         confirmation: KillConfirmation,
     ): MutantResult {
         val covering = selection.covering()
-        val outcome = executor.run(mutant, bytes, selection.deadline, selection.tests)
+        val first = executor.run(mutant, bytes, selection.deadline, selection.tests)
+        // Load or a tight deadline can stop a run that ends; only a TIMEOUT that holds on a rerun counts as detected.
+        val outcome = if (first == Outcome.Timeout) timeouts.rerun(mutant, bytes, selection) else first
         return confirmation
             .flakyKiller(outcome, mutant, selection)
             ?.let { MutantResult(mutant, MutantStatus.ERROR, "flaky test $it", coveredBy = covering) }
-            ?: outcome.toResult(mutant, selection)
+            ?: outcome.toResult(mutant, selection, timeouts.reason(selection))
     }
 }
 
@@ -203,16 +207,17 @@ private const val LEFT_OUT_ONLY = "reached only by test classes left out after f
 
 private fun Selection.covering(): List<String>? = if (whole) null else tests?.map { it.className }?.distinct()
 
-// The history keeps no deadline, so a reused TIMEOUT names the one its tests get in this run.
+// The history keeps no deadline, so a reused TIMEOUT names the ones its tests get in this run.
 private fun HistoryEntry.toResult(
     mutant: Mutant,
     selection: Selection,
+    timeoutReason: String,
 ): MutantResult =
     MutantResult(
         mutant,
         status,
         // Prefixed so the reason does not claim a run that did not happen.
-        selection.timeoutReason().takeIf { status == MutantStatus.TIMEOUT }?.let {
+        timeoutReason.takeIf { status == MutantStatus.TIMEOUT }?.let {
             "Reused: " + it.replaceFirstChar(Char::lowercaseChar)
         },
         killedBy,
@@ -224,13 +229,14 @@ private fun HistoryEntry.toResult(
 private fun Outcome.toResult(
     mutant: Mutant,
     selection: Selection,
+    timeoutReason: String,
 ): MutantResult {
     val covering = selection.covering()
     return when (this) {
         is Outcome.Killed ->
             MutantResult(mutant, MutantStatus.KILLED, killedBy = by, coveredBy = covering, killKind = kind)
         Outcome.Survived -> MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = covering)
-        Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, selection.timeoutReason(), coveredBy = covering)
+        Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, timeoutReason, coveredBy = covering)
         Outcome.NoTests -> MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList())
         is Outcome.LoadError -> MutantResult(mutant, MutantStatus.ERROR, cause(message), coveredBy = covering)
     }

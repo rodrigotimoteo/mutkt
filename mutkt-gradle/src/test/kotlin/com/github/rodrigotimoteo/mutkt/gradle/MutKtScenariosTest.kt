@@ -123,7 +123,9 @@ class MutKtScenariosTest {
 
         assertLine(summary, "TIMEOUT      1")
         val json = project.report.resolveSibling("mutation-report.json").readText()
-        assertTrue("\"statusReason\": \"Timed out after 2.0 s (capped at timeoutMs = 2 s, configured)\"" in json, json)
+        // Confirmed by a rerun on a new test JVM, at the cap again.
+        val reason = "Timed out twice, after 2.0 s (capped at timeoutMs = 2 s, configured) and after 2.0 s on a rerun"
+        assertTrue("\"statusReason\": \"$reason\"" in json, json)
         val capped = "Per-mutant deadline capped at timeoutMs (2.0s); the tests took "
         assertTrue(capped in summary, summary)
         // Warned right after the baseline, then repeated in the summary logged at the end.

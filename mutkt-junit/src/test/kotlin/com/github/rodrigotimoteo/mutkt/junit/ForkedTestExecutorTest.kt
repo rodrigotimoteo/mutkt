@@ -67,13 +67,12 @@ class ForkedTestExecutorTest {
         assertEquals(Outcome.Survived, pool.run(mutantBytes(CALC)))
         val first = pool.liveProcesses.single()
 
-        // The reused child's timeout is retried on a fresh child, which times out too.
         assertEquals(Outcome.Timeout, pool.run(SPIN, 1.seconds))
         assertFalse(first.isAlive)
         assertTrue(pool.liveProcesses.isEmpty())
 
         assertKilledBy("CalcTest.adds", pool.run(mutantBytes()))
-        assertEquals(3, pool.startedChildren)
+        assertEquals(2, pool.startedChildren)
     }
 
     @Test
@@ -114,8 +113,7 @@ class ForkedTestExecutorTest {
         assertTrue(pool.liveProcesses.isEmpty())
 
         assertKilledBy("CalcTest.adds", pool.run(mutantBytes()))
-        // One more for the fresh child that retried the reused child's timeout.
-        assertEquals(3, pool.startedChildren)
+        assertEquals(2, pool.startedChildren)
     }
 
     @Test
