@@ -48,10 +48,10 @@ class GeneratedMembersTest {
     }
 
     @Test
-    fun `an enum without kotlin Metadata keeps its members' sites`() {
+    fun `enum members are recognised without kotlin Metadata`() {
         val node = parse(classes.getValue("Color")).also { it.visibleAnnotations = null }
 
-        assertEquals(setOf("next", "values", "valueOf", "getEntries"), sitesIn(node.toBytes()))
+        assertEquals(setOf("next"), sitesIn(node.toBytes()))
     }
 
     // A function value converted to a fun interface; a lambda literal would use invokedynamic instead.
