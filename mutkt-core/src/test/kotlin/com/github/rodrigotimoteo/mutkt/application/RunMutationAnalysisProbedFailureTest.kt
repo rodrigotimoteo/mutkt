@@ -151,7 +151,7 @@ class RunMutationAnalysisProbedFailureTest {
     fun `a mutant without telling coverage runs every other class and still reads as the whole suite`() {
         val executor = executor(listOf(fails("BTest"))) { if (it == other) Outcome.Timeout else Outcome.Survived }
         val reason = run(executor).results[2].detail.orEmpty()
-        assertTrue("4x the whole suite" in reason, reason)
+        assertTrue("of the whole suite" in reason, reason)
     }
 
     @Test

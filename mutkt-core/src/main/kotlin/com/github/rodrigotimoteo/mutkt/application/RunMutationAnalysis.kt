@@ -38,11 +38,12 @@ public class RunMutationAnalysis(
     private val config: AnalysisConfig,
     private val history: HistoryReuse? = null,
 ) {
-    private val timeouts = TimeoutConfirmation(executor, config.timeout.limit)
+    private val timeouts = TimeoutConfirmation(executor, config.timeout.ceiling().limit)
     private val gate = RunGate()
 
     /**
-     * Runs the analysis; [onDeadlineCap] is called once before any mutant when timeoutMs cuts the derived deadline,
+     * Runs the analysis; [onDeadlineCap] is called once before any mutant when the timeoutMs bound cuts the derived
+     * deadline,
      * [onWarning] when `targetClasses` globs match no class, or when the instrumented classes fail tests the original
      * ones pass (those test classes are left out, or coverage is not used when the failures cannot be pinned on them),
      * [progress] on the calling thread once per finished mutant, in completion order.
@@ -69,13 +70,14 @@ public class RunMutationAnalysis(
         }
         val instrumented = instrumenter.instrument(classes, mutants)
         val baseline = BaselineRun(executor, timeout.limit).green(instrumented, onWarning)
+        val bound = timeout.ceiling()
         // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
         val needed = neededDeadline(baseline.elapsed)
         val cap =
-            DeadlineCap(timeout.limit, baseline.elapsed, needed)
-                .takeIf { needed > timeout.limit }
+            DeadlineCap(bound.limit, baseline.elapsed, needed)
+                .takeIf { needed > bound.limit }
                 ?.also(onDeadlineCap)
-        val map = CoverageMap(instrumented, baseline.coverage, timeout, needed, baseline.excluded)
+        val map = CoverageMap(instrumented, baseline.coverage, bound, baseline.elapsed, baseline.excluded)
         val reuse =
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
         val confirmation = KillConfirmation(executor, classes.associate { it.name to it.bytes }, gate)
@@ -135,11 +137,14 @@ public class RunMutationAnalysis(
         confirmation: KillConfirmation,
     ): Keyed {
         val covering = selection.covering()
+        val capped = selection.cappedBelowBaseline()
         var key: String? = null
         val result =
             try {
                 if (covering?.isEmpty() == true) {
                     untested(mutant, selection)
+                } else if (capped != null) {
+                    MutantResult(mutant, MutantStatus.ERROR, capped, coveredBy = covering)
                 } else {
                     val bytes = generator.materialize(mutant)
                     key = reuse?.key(mutant, bytes, selection.tests.takeUnless { selection.whole })

@@ -115,9 +115,11 @@ class RunMutationAnalysisCoverageTest {
         // The reruns get twice the deadline, at most timeoutMs (20 s).
         assertEquals(
             listOf(
-                "Timed out twice, after 14.0 s (4x covering tests + 4 s) and after 20.0 s on a rerun",
-                "Timed out twice, after 10.0 s (4x covering tests + 4 s) and after 20.0 s on a rerun",
-                "Timed out twice, after 16.0 s (4x the whole suite + 4 s) and after 20.0 s on a rerun",
+                "Timed out twice, after 14.0 s (4 x 2.5 s of covering tests, set-up and warm-up + 4 s) " +
+                    "and after 20.0 s on a rerun",
+                "Timed out twice, after 10.0 s (4 x 1.5 s of covering tests, set-up and warm-up + 4 s) " +
+                    "and after 20.0 s on a rerun",
+                "Timed out twice, after 16.0 s (4 x 3.0 s of the whole suite + 4 s) and after 20.0 s on a rerun",
             ),
             report.results.map { it.detail },
         )
