@@ -36,12 +36,12 @@ internal fun isDelegationForwarder(
         call >= 2 &&
         code[0].loads(ALOAD, 0) &&
         code[1].readsFieldOf(owner) &&
-        code.subList(2, call).filterNot(::isConversion).map(::loadOf) == parameterLoads(method.desc) &&
+        code.subList(2, call).filterNot(::isConversion).map(::loadOf) == parameterLoads(method.desc, firstSlot = 1) &&
         code.last().opcode in IRETURN..RETURN &&
         code.subList(call + 1, code.size - 1).all(::isConversion)
 }
 
-private tailrec fun withoutNullChecks(code: List<AbstractInsnNode>): List<AbstractInsnNode> =
+internal tailrec fun withoutNullChecks(code: List<AbstractInsnNode>): List<AbstractInsnNode> =
     if (code.size > NULL_CHECK_LENGTH && isNullCheck(code[0], code[1], code[2])) {
         withoutNullChecks(code.drop(NULL_CHECK_LENGTH))
     } else {
@@ -67,17 +67,21 @@ private fun AbstractInsnNode.readsFieldOf(owner: String) =
     this is FieldInsnNode && opcode == GETFIELD && this.owner == owner
 
 // A cast, or boxing and unboxing (Integer.valueOf, Number.intValue) around a generic interface's Object slots.
-private fun isConversion(insn: AbstractInsnNode) = insn.opcode == CHECKCAST || insn is MethodInsnNode && insn.isBoxing()
+internal fun isConversion(insn: AbstractInsnNode) =
+    insn.opcode == CHECKCAST || insn is MethodInsnNode && insn.isBoxing()
 
 private fun MethodInsnNode.isBoxing() =
     owner.startsWith("java/lang/") &&
         (opcode == INVOKESTATIC && name == "valueOf" || opcode == INVOKEVIRTUAL && name.endsWith("Value"))
 
-private fun loadOf(insn: AbstractInsnNode) = (insn as? VarInsnNode)?.let { it.opcode to it.`var` }
+internal fun loadOf(insn: AbstractInsnNode) = (insn as? VarInsnNode)?.let { it.opcode to it.`var` }
 
-// Slot 0 is this; long and double take two slots.
-private fun parameterLoads(desc: String): List<Pair<Int, Int>> {
+// The load of each parameter, from firstSlot (1 after this); long and double take two slots.
+internal fun parameterLoads(
+    desc: String,
+    firstSlot: Int,
+): List<Pair<Int, Int>> {
     val types = Type.getArgumentTypes(desc)
-    val slots = types.runningFold(1) { slot, type -> slot + type.size }
+    val slots = types.runningFold(firstSlot) { slot, type -> slot + type.size }
     return types.mapIndexed { i, type -> type.getOpcode(ILOAD) to slots[i] }
 }
