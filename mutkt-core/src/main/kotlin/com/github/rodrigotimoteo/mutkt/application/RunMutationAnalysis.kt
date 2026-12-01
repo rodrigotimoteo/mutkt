@@ -67,8 +67,7 @@ public class RunMutationAnalysis(
             DeadlineCap(timeout.limit, baseline.elapsed, needed)
                 .takeIf { needed > timeout.limit }
                 ?.also(onDeadlineCap)
-        val probed = instrumented.classes.mapTo(HashSet()) { it.name }
-        val map = CoverageMap(instrumented.probes, baseline.coverage, probed, timeout, needed, baseline.excluded)
+        val map = CoverageMap(instrumented, baseline.coverage, timeout, needed, baseline.excluded)
         val reuse =
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
         val confirmation = KillConfirmation(executor, classes.associate { it.name to it.bytes })

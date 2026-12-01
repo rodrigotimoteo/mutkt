@@ -1,11 +1,11 @@
 package com.github.rodrigotimoteo.mutkt.application
 
 import com.github.rodrigotimoteo.mutkt.application.port.Coverage
+import com.github.rodrigotimoteo.mutkt.application.port.Instrumented
 import com.github.rodrigotimoteo.mutkt.application.port.Probe
 import com.github.rodrigotimoteo.mutkt.application.port.TestCoverage
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
-import com.github.rodrigotimoteo.mutkt.domain.MutantId
 import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -46,18 +46,24 @@ private fun seconds(duration: Duration): String {
 }
 
 /**
- * Picks each mutant's tests from the probes the baseline reached on the instrumented classes, the [probed] ones;
+ * Picks each mutant's tests from the probes the baseline reached on the classes [instrumented] probed;
  * without [coverage] every mutant runs the whole suite within [suiteNeeded], the deadline the whole baseline asks for,
  * at most [timeout]. No mutant runs the [excluded] test classes, so the whole suite is then the list of the others.
+ * The probes of its run-once mutants tell only whether the baseline ran their site.
  */
 internal class CoverageMap(
-    private val probes: Map<MutantId, Probe>,
+    instrumented: Instrumented,
     private val coverage: Coverage?,
-    private val probed: Set<String>,
     private val timeout: TimeoutSetting,
     private val suiteNeeded: Duration,
     excluded: Set<String> = emptySet(),
 ) {
+    private val probes = instrumented.probes
+
+    private val runOnce = instrumented.runOnce
+
+    private val probed = instrumented.classes.mapTo(HashSet()) { it.name }
+
     private val tests = coverage?.tests.orEmpty().filterNot { it.test.className in excluded }
 
     private val suite = tests.filter { it.test.isClass }.map { it.test }.takeIf { excluded.isNotEmpty() }
@@ -104,13 +110,18 @@ internal class CoverageMap(
         return tests.filter { it.test.isClass || it.test.className !in whole }
     }
 
-    // The whole suite, or none when the mutant's class was never entered.
-    private fun whole(mutant: Mutant) =
-        if (unreached(mutant)) {
-            bounded(emptyList(), suiteNeeded).copy(leftOut = leftOutReaching { mutant.className in it.reached })
-        } else {
-            bounded(suite, suiteNeeded, whole = true)
+    // The whole suite, or none when the baseline never ran the mutant's class or site. A test class left out of the
+    // suite that ran it makes the mutant untested instead of uncovered.
+    private fun whole(mutant: Mutant): Selection {
+        val probe = probes[mutant.id]
+        return when {
+            unreached(mutant) ->
+                bounded(emptyList(), suiteNeeded).copy(leftOut = leftOutReaching { mutant.className in it.reached })
+            probe != null && unhit(probe) ->
+                bounded(emptyList(), suiteNeeded).copy(leftOut = leftOutReaching { probe in it.hits })
+            else -> bounded(suite, suiteNeeded, whole = true)
         }
+    }
 
     private fun leftOutReaching(reached: (TestCoverage) -> Boolean) =
         leftOut.filter(reached).map { it.test.className }.distinct()
@@ -126,11 +137,15 @@ internal class CoverageMap(
     private fun unreached(mutant: Mutant): Boolean =
         coverage != null && mutant.className in probed && mutant.className !in entered
 
-    // The mutant's probe when its hits name the tests that depend on the site. One hit outside any test class, or in
-    // a class initialiser (which runs once, under whichever test class loads the class first), does not.
+    // A probe no test of the suite and no engine start hit means they never ran the site, though a hit would not say
+    // which tests depend on it.
+    private fun unhit(probe: Probe): Boolean = coverage != null && probe !in coverage.global && probe !in reaching
+
+    // The mutant's probe when its hits name the tests that depend on the site. One hit outside any test class, or a
+    // run-once site's, does not.
     private fun telling(mutant: Mutant): Probe? {
         val global = coverage?.global ?: return null
-        return probes[mutant.id]?.takeUnless { it in global || mutant.methodName == CLASS_INIT }
+        return probes[mutant.id]?.takeUnless { it in global || mutant.id in runOnce }
     }
 }
 
@@ -138,8 +153,6 @@ private fun List<TestCoverage>.time(): Duration = fold(Duration.ZERO) { sum, tes
 
 /** The deadline tests that ran for [elapsed] on the original classes need against a mutant. */
 internal fun neededDeadline(elapsed: Duration): Duration = elapsed * MUTANT_DEADLINE_FACTOR + MUTANT_DEADLINE_CONSTANT
-
-private const val CLASS_INIT = "<clinit>"
 
 private const val MILLIS_PER_TENTH = 100
 
