@@ -1,5 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.testing
 
+import org.jetbrains.kotlin.config.KotlinCompilerVersion
+import org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationComponentRegistrar
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -18,6 +20,12 @@ private const val COMPOSE_SOURCE = """
 package p
 import androidx.compose.runtime.Composable
 @Composable fun Greeting(name: String) { name.length }
+"""
+
+private const val SERIALIZABLE_SOURCE = """
+package p
+import kotlinx.serialization.Serializable
+@Serializable class User(val name: String)
 """
 
 class KotlinCompilerTest {
@@ -87,6 +95,21 @@ class KotlinCompilerTest {
 
         assertEquals(setOf("p.J"), classes.keys)
         assertEquals(10L, loadAndInvoke(classes, "p.J", "twice", 5L))
+    }
+
+    @Test
+    fun `serializable source goes through the kotlinx serialization plugin`() {
+        val classes = compileSerializable(SERIALIZABLE_SOURCE)
+
+        assertEquals(setOf("p.User", "p.User\$Companion", "p.User\$\$serializer"), classes.keys)
+    }
+
+    // A compiler plugin uses compiler internals, so it must be the build of the compiler kctfork runs.
+    @Test
+    fun `serialization plugin matches the embedded compiler`() {
+        val plugin = SerializationComponentRegistrar::class.java.`package`.implementationVersion
+
+        assertEquals(KotlinCompilerVersion.VERSION, plugin)
     }
 
     @Test
