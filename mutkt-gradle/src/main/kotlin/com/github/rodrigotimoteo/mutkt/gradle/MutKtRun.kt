@@ -60,7 +60,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
             val source = DirectoryClassSource(production.dir)
             val classpath = testClasspath(production, projectClasses, tests)
             val settings = forkSettings(projectClasses, tests, classpath, config.parallelism, leftOut)
-            ForkedTestExecutor(settings) { logger.info(it) }.use { executor ->
+            ForkedTestExecutor(settings, infoLog).use { executor ->
                 try {
                     RunMutationAnalysis(source, generator, instrumenter, executor, writer, config, history)
                         // Logged as soon as the baseline ends so a long run shows the hint before its mutants.
@@ -74,6 +74,9 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
         }
     return texts.result(report) { survivorsOf(report, production::classBytes) }
 }
+
+// Null without --info: describing the first test JVM's launch scans the classpath, which a normal run should not pay.
+private val MutKtTask.infoLog get() = { line: String -> logger.info(line) }.takeIf { logger.isInfoEnabled }
 
 // Where the test JVMs' classes come from, to compare with the test task's classpath.
 private fun MutKtTask.logStaging(

@@ -50,11 +50,11 @@ private const val TMPDIR = "java.io.tmpdir"
  * by all children
  * and only a run that gets past preparation resets it; failed starts do not.
  * The first child's launch, and the launcher extensions and JDBC drivers a run could not load, go to [log] (see
- * [describeLaunch]).
+ * [describeLaunch]); a null [log], when the build does not log at info level, skips describing them.
  */
 public class ForkedTestExecutor(
     private val settings: ForkSettings,
-    private val log: (String) -> Unit = {},
+    private val log: ((String) -> Unit)? = null,
 ) : TestExecutor,
     AutoCloseable {
     private val permits = Semaphore(settings.parallelism)
@@ -93,7 +93,7 @@ public class ForkedTestExecutor(
         tests: List<TestId>?,
     ): Outcome =
         onChild(deadline, "running a mutant") { ForkRequest.Run(mutant, bytes, it, tests) }
-            .also { it.skipped.forEach(log) }
+            .also { reply -> reply.skipped.forEach { log?.invoke(it) } }
             .outcome
 
     override fun runIsolated(
@@ -120,7 +120,7 @@ public class ForkedTestExecutor(
         try {
             val result = onChild(deadline, "running the baseline") { ForkRequest.Baseline(it, probed) }
             val elapsed = result.elapsedMillis.milliseconds
-            result.skipped.forEach(log)
+            result.skipped.forEach { log?.invoke(it) }
             return Baseline(result.outcome, elapsed, result.coverage, result.failures, result.traces)
         } finally {
             probed?.dir?.toFile()?.deleteRecursively()
@@ -277,7 +277,7 @@ public class ForkedTestExecutor(
                     kotestArgs +
                     listOfNotNull(tmpDir?.let { "-D$TMPDIR=$it" })
             val first = launchLogged.compareAndSet(false, true)
-            if (first) log(describeLaunch(settings, jvmArgs, classpath, projectClasspath))
+            if (first) log?.invoke(describeLaunch(settings, jvmArgs, classpath, projectClasspath, robolectric))
             listOf(settings.javaExecutable.toString()) + jvmArgs + mainArgs(classpath, startup.value) to tmpDir
         }
 
