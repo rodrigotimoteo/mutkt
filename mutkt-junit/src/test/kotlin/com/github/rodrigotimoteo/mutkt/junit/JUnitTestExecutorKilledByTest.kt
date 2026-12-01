@@ -30,6 +30,14 @@ class JUnitTestExecutorKilledByTest {
     }
 
     @Test
+    fun `a long display name is cut with an ellipsis and keeps the invocation segment`() {
+        val tests =
+            "class CalcTest { @ParameterizedTest(name = \"${"x".repeat(300)}\") @CsvSource(\"1,0,1\", \"2,2,4\") " +
+                "fun adds(a: Int, b: Int, sum: Int) { assertEquals(sum, Calc().add(a, b)) } }"
+        assertKilledBy("CalcTest.adds[#2] ${"x".repeat(99)}…", killedBy(tests))
+    }
+
+    @Test
     fun `a dynamic test is told apart from the factory`() {
         val tests =
             "class CalcTest { @TestFactory fun adds() = listOf(0, 2).mapIndexed { i, b -> " +
