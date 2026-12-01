@@ -47,8 +47,9 @@ internal fun removableCalls(
     method: MethodNode,
     cls: ClassInfo,
 ): List<MethodInsnNode> =
-    // Coroutine calls are the coroutine operator's sites, as copy calls are the data-class-copy operator's:
-    // removing them here would give a second operator the same instruction and the same mutant.
+    // Coroutine calls are the coroutine operator's sites: removing them here would give a second operator the same
+    // instruction and the same mutant. Copy calls are the data-class-copy operator's; a null copy result here would
+    // be killed by any read of an unchanged property.
     candidateCalls(method, cls).filterNot { it.isCopyCall() || it.isCoroutineCall() }
 
 /** Every call that may be dropped before the owning operator's own exclusions. */

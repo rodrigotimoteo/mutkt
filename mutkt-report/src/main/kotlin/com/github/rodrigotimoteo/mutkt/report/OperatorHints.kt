@@ -19,7 +19,7 @@ internal val operatorHints: Map<String, String> =
         "non-void-method-calls" to "no test depends on the result of the replaced call",
         "sealed-when" to "no test takes this when branch and checks its result",
         "null-safety" to "no test covers the null case or the failing null check",
-        "data-class-copy" to "no test uses the copied object",
+        "data-class-copy" to "no test checks a property the copy changes",
         "coroutine" to "no test waits for the coroutine or checks its result",
         "when-switch" to "no test checks the result of this case or of the else branch",
         "remove-negation" to "no test checks the sign of the value",

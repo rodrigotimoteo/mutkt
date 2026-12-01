@@ -43,7 +43,7 @@ private val CALLS =
     listOf(
         "remove call " to { call: String -> "the call to `$call` was removed" },
         "replace call with default: " to { call -> "`$call` is not called: its result is a default value" },
-        "replace copy result with null: " to { call -> "the result of `$call` became null" },
+        "replace copy with its receiver: " to { call -> "`$call` returns its receiver unchanged" },
         "skip coroutine call: " to { call -> "the coroutine call `$call` is skipped" },
     )
 
