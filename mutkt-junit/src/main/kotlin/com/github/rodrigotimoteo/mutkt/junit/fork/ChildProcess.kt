@@ -112,7 +112,7 @@ internal class ChildProcess private constructor(
         }
 
     private fun ForkReply.Failed.fail(context: String): Nothing =
-        throw failure("$context: $summary", IOException("The test JVM failed"))
+        throw ChildFailed(failure("$context: $summary", IOException("The test JVM failed")))
 
     fun requestShutdown() {
         try {

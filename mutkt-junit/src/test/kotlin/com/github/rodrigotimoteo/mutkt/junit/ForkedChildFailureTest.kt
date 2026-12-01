@@ -1,6 +1,8 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
+import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -24,8 +26,8 @@ class ForkedChildFailureTest {
         executor?.close()
     }
 
-    private fun pool(): ForkedTestExecutor {
-        val settings = forkSettingsFor(dir, "$LISTENER\n$CALC_TEST")
+    private fun pool(calcTest: String = CALC_TEST): ForkedTestExecutor {
+        val settings = forkSettingsFor(dir, "$LISTENER\n$calcTest")
         val services = settings.testClassDir.resolve("META-INF/services")
         Files.createDirectories(services)
         Files.writeString(services.resolve("org.junit.platform.launcher.LauncherSessionListener"), "FailsOnClose\n")
@@ -42,6 +44,23 @@ class ForkedChildFailureTest {
     fun `a failure escaping the baseline names it`() {
         val error = assertThrows<IllegalStateException> { pool().baseline(60.seconds, null) }
         assertFirstLineNames(error, "Forked test JVM failed (exit code 3) while running the baseline: $SUMMARY")
+    }
+
+    @Test
+    fun `a reused child's failure is retried once on a fresh child`() {
+        val pool = pool(ARMED_BY_MUTANT)
+        assertEquals(Outcome.Survived, pool.run(mutantOf(), mutantBytes(CALC), 60.seconds))
+
+        val error = assertThrows<IllegalStateException> { pool.run(mutantOf(), mutantBytes(), 60.seconds) }
+        assertFirstLineNames(error, "Forked test JVM failed (exit code 3) while running a mutant: $SUMMARY")
+        assertEquals(2, pool.startedChildren)
+    }
+
+    // Without a Failed frame, exit code 3 is the mutant's own exit.
+    @Test
+    fun `a mutant's System exit with code 3 is still a kill`() {
+        val exit = mutantBytes("class Calc { fun add(a: Int, b: Int): Int { System.exit(3); return 0 } }")
+        assertKilledBy("JVM exit 3", pool(PLAIN_CALC_TEST).run(mutantOf(), exit, 60.seconds))
     }
 
     // The first line, before the output tail, is what an ERROR's statusReason shows.
@@ -62,5 +81,9 @@ class ForkedChildFailureTest {
                 "companion object { @JvmStatic var armed = false } }"
         const val CALC_TEST =
             "class CalcTest { @Test fun adds() { FailsOnClose.armed = true; assertEquals(5, Calc().add(2, 3)) } }"
+        const val ARMED_BY_MUTANT =
+            "class CalcTest { @Test fun adds() { " +
+                "FailsOnClose.armed = Calc().add(2, 3) != 5; assertEquals(5, Calc().add(2, 3)) } }"
+        const val PLAIN_CALC_TEST = "class CalcTest { @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } }"
     }
 }

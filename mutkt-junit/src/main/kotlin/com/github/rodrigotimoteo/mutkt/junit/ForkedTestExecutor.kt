@@ -7,6 +7,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestExecutionStopped
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
+import com.github.rodrigotimoteo.mutkt.junit.fork.ChildFailed
 import com.github.rodrigotimoteo.mutkt.junit.fork.ChildProcess
 import com.github.rodrigotimoteo.mutkt.junit.fork.ForkReply
 import com.github.rodrigotimoteo.mutkt.junit.fork.ForkRequest
@@ -43,9 +44,10 @@ private const val TMPDIR = "java.io.tmpdir"
  * A child whose memory is past its limits after a run (a run's class loader stays reachable while a library thread or
  * static holds it) is replaced too. With Robolectric on the classpath no child is reused (see [hasRobolectric]).
  * A reused child that runs out of memory or time may do so from what earlier runs left behind (a leak, a stray
- * thread), so that mutant runs again on a fresh child, whose outcome counts. [MAX_START_FAILURES] failed starts or
- * [MAX_STALLS] runs with no Started within the preparation limit, each in a row, stop the analysis
- * ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared by all children
+ * thread), so that mutant runs again on a fresh child, whose outcome counts; so does one that fails on its own
+ * ([ForkReply.Failed]). [MAX_START_FAILURES] failed starts or [MAX_STALLS] runs with no Started within the
+ * preparation limit, each in a row, stop the analysis ([TestExecutionStopped]): every later mutant would fail the
+ * same way. The stall count is shared by all children
  * and only a run that gets past preparation resets it; failed starts do not.
  * The first child's launch and the launcher extensions a baseline skipped are passed to [log] (see [describeLaunch]).
  */
@@ -139,20 +141,22 @@ public class ForkedTestExecutor(
             // A fresh child takes an idle one's place, so the pool keeps its size.
             if (fresh) idle.poll()?.let(::discard)
             val pooled = if (fresh) null else pooled()
-            val first = runOnChild(pooled ?: start(), request(timeoutMillis), context, timeoutMillis)
-            val outcome =
-                if (pooled != null && first.mayBeLeftover()) {
-                    runOnChild(start(), request(timeoutMillis), context, timeoutMillis)
-                } else {
-                    first
+            val first =
+                try {
+                    runOnChild(pooled ?: start(), request(timeoutMillis), context, timeoutMillis)
+                } catch (e: ChildFailed) {
+                    // Like a leftover, a reused child's own failure may come from earlier runs: a fresh one decides.
+                    if (pooled == null) throw e else null
                 }
+            val outcome =
+                first?.takeUnless { pooled != null && it.mayBeLeftover() }
+                    ?: runOnChild(start(), request(timeoutMillis), context, timeoutMillis)
             // A child that close() killed mid-run looks like a kill by the mutant.
             check(!closed) { CLOSED }
             return outcome
         } catch (e: IllegalStateException) {
             // close() kills busy children, which looks like a crash from here.
-            if (closed) throw IllegalStateException(CLOSED, e)
-            throw e
+            throw if (closed) IllegalStateException(CLOSED, e) else e
         } finally {
             permits.release()
         }
@@ -286,14 +290,4 @@ public class ForkedTestExecutor(
     private val classpath by lazy {
         engineClasspathFor(settings.engineClasspath, settings.classpath)
     }
-}
-
-private fun AtomicReference<String>.throwIfSet() {
-    get()?.let { throw TestExecutionStopped(it) }
-}
-
-// The first reason wins: runs already in flight may end the same way.
-private fun AtomicReference<String>.stop(message: String): Nothing {
-    compareAndSet(null, message)
-    throw TestExecutionStopped(get())
 }
