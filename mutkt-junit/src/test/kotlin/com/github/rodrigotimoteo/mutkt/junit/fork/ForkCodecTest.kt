@@ -232,6 +232,12 @@ class ForkCodecTest {
     }
 
     @Test
+    fun `a baseline result with skipped launcher extensions round-trips`() {
+        val reply = ForkReply.Result(Outcome.Survived, 5L, skipped = listOf("Provider a.Listener not found"))
+        assertEquals(reply, roundTrip(reply))
+    }
+
+    @Test
     fun `traces without failures are rejected`() {
         val reply = ForkReply.Result(Outcome.Survived, 5L, traces = mapOf("a.ATest" to "trace"))
         assertThrows<IllegalArgumentException> { encode { writeReply(it, reply) } }
