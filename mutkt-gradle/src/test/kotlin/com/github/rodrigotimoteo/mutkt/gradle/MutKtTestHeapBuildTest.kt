@@ -46,6 +46,12 @@ class MutKtTestHeapBuildTest {
         assertEquals(256L, recordedHeapMb())
     }
 
+    @OnGradleVersions
+    fun `a MaxHeapSize flag in jvmArgs does not change the children's heap`(version: String) {
+        assertSameHeapAsTestTask("tasks.named('test') { jvmArgs '-XX:MaxHeapSize=2g' }", version)
+        assertEquals(512L, recordedHeapMb())
+    }
+
     private fun recordedHeapMb(): Long =
         dir
             .resolve("build/heap.txt")

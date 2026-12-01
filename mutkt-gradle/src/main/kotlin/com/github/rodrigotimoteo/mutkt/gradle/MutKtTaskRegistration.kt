@@ -146,10 +146,13 @@ private fun MutKtTask.readTestSettings(test: Provider<Test>) {
 
 /**
  * [jvmArgs] plus the heap Gradle gives its test workers when the task sets none: `allJvmArgs` omits that implicit
- * `-Xmx512m`, which would leave the children the JVM default (a quarter of the machine's memory).
+ * `-Xmx512m`, which would leave the children the JVM default (a quarter of the machine's memory). Gradle's worker
+ * command line (checked on 8.11 and 9.9, by the heap build test) is the task's `jvmArgs` first, then its own managed `-Xmx` (the default
+ * included), so the default goes last and wins over a later-ignored `-XX:MaxHeapSize` in `jvmArgs`; only an `-Xmx`
+ * suppresses it, as in Gradle.
  */
 internal fun withTestWorkerHeap(jvmArgs: List<String>): List<String> =
-    if (jvmArgs.any { it.startsWith("-Xmx") }) jvmArgs else listOf(TEST_WORKER_HEAP) + jvmArgs
+    if (jvmArgs.any { it.startsWith("-Xmx") }) jvmArgs else jvmArgs + TEST_WORKER_HEAP
 
 private const val TEST_WORKER_HEAP = "-Xmx512m"
 
