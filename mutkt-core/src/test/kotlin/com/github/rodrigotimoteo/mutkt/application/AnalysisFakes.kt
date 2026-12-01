@@ -67,6 +67,7 @@ internal class FakeInstrumenter(
     private val probes: Map<MutantId, Probe> = emptyMap(),
     private val unprobed: Set<String> = emptySet(),
     private val probed: List<String> = emptyList(),
+    private val runOnce: Set<MutantId> = emptySet(),
 ) : CoverageInstrumenter {
     val calls = ConcurrentLinkedQueue<Pair<List<String>, List<Mutant>>>()
     val made = ConcurrentLinkedQueue<Instrumented>()
@@ -76,7 +77,7 @@ internal class FakeInstrumenter(
         mutants: List<Mutant>,
     ): Instrumented {
         calls += classes.map { it.name } to mutants
-        return Instrumented(probed.map(::classFile), probes, unprobed).also { made += it }
+        return Instrumented(probed.map(::classFile), probes, unprobed, runOnce).also { made += it }
     }
 }
 

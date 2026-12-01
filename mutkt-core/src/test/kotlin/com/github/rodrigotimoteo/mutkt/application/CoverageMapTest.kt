@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.application
 
 import com.github.rodrigotimoteo.mutkt.application.port.Coverage
+import com.github.rodrigotimoteo.mutkt.application.port.Instrumented
 import com.github.rodrigotimoteo.mutkt.application.port.Probe
 import com.github.rodrigotimoteo.mutkt.application.port.TestCoverage
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
@@ -18,9 +19,14 @@ private val SUITE = 9.seconds
 class CoverageMapTest {
     private val add = mutant(method = "add")
     private val sub = mutant(method = "sub")
-    private val init = mutant(method = "<clinit>")
     private val unmapped = mutant(method = "unmapped")
-    private val probes = mapOf(add.id to Probe("a.Foo", 0), sub.id to Probe("a.Foo", 1), init.id to Probe("a.Foo", 2))
+    private val once = mutant(method = "x_delegate\$lambda\$0")
+    private val probes =
+        mapOf(
+            add.id to Probe("a.Foo", 0),
+            sub.id to Probe("a.Foo", 1),
+            once.id to Probe("a.Foo", 3),
+        )
 
     private fun covered(
         vararg tests: Pair<String, Duration>,
@@ -34,7 +40,10 @@ class CoverageMapTest {
     private fun map(
         coverage: Coverage?,
         probed: Set<String> = emptySet(),
-    ) = CoverageMap(probes, coverage, probed, LIMIT, SUITE)
+    ) = CoverageMap(instrumented(probed), coverage, LIMIT, SUITE)
+
+    private fun instrumented(probed: Set<String> = emptySet()) =
+        Instrumented(probed.map(::classFile), probes, runOnce = setOf(once.id))
 
     private fun reaching(
         vararg reached: String,
@@ -144,14 +153,44 @@ class CoverageMapTest {
     }
 
     @Test
-    fun `a mutant in a class initialiser runs the whole suite even when a test class reached it`() =
-        assertEquals(Selection(null, SUITE, null), map(covered("ATest" to 1.seconds, hits = setOf(2))).selection(init))
+    fun `a run-once mutant runs the whole suite when a test class or the engine hit its probe`() {
+        assertEquals(Selection(null, SUITE, null), map(covered("ATest" to 1.seconds, hits = setOf(3))).selection(once))
+        assertEquals(Selection(null, SUITE, null), map(covered(global = setOf(3))).selection(once))
+    }
+
+    @Test
+    fun `a run-once mutant whose probe the baseline never hit selects no test, even when a test entered its class`() {
+        val entered = TestCoverage(TestId("ATest"), setOf(Probe("a.Foo", 0)), 1.seconds, setOf("a.Foo"))
+        val coverage = Coverage(listOf(entered), emptySet())
+        assertEquals(emptyList<TestId>(), map(coverage, setOf("a.Foo")).selection(once).tests)
+    }
+
+    @Test
+    fun `a run-once mutant only a left-out test class hit selects no test and names that class`() {
+        val coverage =
+            Coverage(
+                listOf(
+                    TestCoverage(TestId("ATest"), emptySet(), 1.seconds, setOf("a.Foo")),
+                    TestCoverage(TestId("BTest"), setOf(Probe("a.Foo", 3)), 1.seconds, setOf("a.Foo")),
+                ),
+                emptySet(),
+            )
+        val selection =
+            CoverageMap(
+                instrumented(setOf("a.Foo")),
+                coverage,
+                LIMIT,
+                SUITE,
+                setOf("BTest"),
+            ).selection(once)
+        assertEquals(emptyList<TestId>() to listOf("BTest"), selection.tests to selection.leftOut)
+    }
 
     @Test
     fun `a mutant without a telling probe in a probed class no test entered selects no test`() {
         val coverage = reaching("a.Bar")
         assertEquals(emptyList<TestId>(), map(coverage, setOf("a.Foo")).selection(unmapped).tests)
-        assertEquals(emptyList<TestId>(), map(coverage, setOf("a.Foo")).selection(init).tests)
+        assertEquals(emptyList<TestId>(), map(coverage, setOf("a.Foo")).selection(once).tests)
     }
 
     @Test
@@ -181,19 +220,19 @@ class CoverageMapTest {
     @Test
     fun `a whole-suite timeout reason names the suite, or the timeout when it capped the suite's deadline`() {
         assertEquals("Timed out after 9.0 s (4x the whole suite + 4 s)", map(null).selection(add).timeoutReason())
-        val capped = CoverageMap(probes, null, emptySet(), LIMIT, 40.seconds).selection(add)
+        val capped = CoverageMap(instrumented(), null, LIMIT, 40.seconds).selection(add)
         assertEquals(Selection(null, TIMEOUT, LIMIT), capped)
         assertEquals("Timed out after 30.0 s (capped at timeoutMs = 30 s, configured)", capped.timeoutReason())
     }
 
     @Test
     fun `a capped timeout reason says when timeoutMs is the default, in whole seconds when it is whole`() {
-        val default = CoverageMap(probes, null, emptySet(), TimeoutSetting(60.seconds, isDefault = true), 90.seconds)
+        val default = CoverageMap(instrumented(), null, TimeoutSetting(60.seconds, isDefault = true), 90.seconds)
         assertEquals(
             "Timed out after 60.0 s (capped at timeoutMs = 60 s, default)",
             default.selection(add).timeoutReason(),
         )
-        val odd = CoverageMap(probes, null, emptySet(), TimeoutSetting(2500.milliseconds, isDefault = false), 9.seconds)
+        val odd = CoverageMap(instrumented(), null, TimeoutSetting(2500.milliseconds, isDefault = false), 9.seconds)
         assertEquals(
             "Timed out after 2.5 s (capped at timeoutMs = 2.5 s, configured)",
             odd.selection(add).timeoutReason(),
@@ -202,7 +241,7 @@ class CoverageMapTest {
 
     @Test
     fun `without coverage every mutant runs the whole suite`() =
-        listOf(add, sub, init, unmapped).forEach {
+        listOf(add, sub, once, unmapped).forEach {
             assertEquals(Selection(null, SUITE, null), map(null, setOf("a.Foo")).selection(it))
         }
 }
