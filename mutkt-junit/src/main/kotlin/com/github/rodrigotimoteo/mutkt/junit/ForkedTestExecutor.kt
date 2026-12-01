@@ -13,6 +13,7 @@ import com.github.rodrigotimoteo.mutkt.junit.fork.ForkRequest
 import com.github.rodrigotimoteo.mutkt.junit.fork.PreparationStalled
 import com.github.rodrigotimoteo.mutkt.junit.fork.ProbedClasses
 import com.github.rodrigotimoteo.mutkt.junit.fork.mayBeLeftover
+import com.github.rodrigotimoteo.mutkt.junit.fork.newToken
 import com.github.rodrigotimoteo.mutkt.junit.fork.writeClassFiles
 import java.nio.file.Files
 import java.nio.file.Path
@@ -37,7 +38,7 @@ private const val TMPDIR = "java.io.tmpdir"
  * Runs mutants in a pool of child JVMs (ADR 0008), at most `parallelism` at a time; each child serves one mutant
  * at a time and is reused. A child that times out is killed and replaced, which is what stops an endless loop.
  * A child that dies once the tests started is a kill by the mutant and is replaced (ADR 0002); one that dies
- * before, or cannot start, makes [run] throw with its exit code and last stderr lines.
+ * before, or cannot start, makes [run] throw with its exit code and last output lines.
  * [runIsolated] runs on a new child, which then takes an idle one's place in the pool.
  * A child whose memory is past its limits after a run (a run's class loader stays reachable while a library thread or
  * static holds it) is replaced too. With Robolectric on the classpath no child is reused (see [hasRobolectric]).
@@ -62,7 +63,8 @@ public class ForkedTestExecutor(
     private val stalls = AtomicInteger()
     private val stopped = AtomicReference<String>()
     private val tmpDirs = AtomicInteger()
-    private val startup = lazy { writeStartupFile(settings, projectClasspath) }
+    private val token = newToken()
+    private val startup = lazy { writeStartupFile(settings, projectClasspath, token) }
     private val launchLogged = AtomicBoolean()
 
     // A daemon that exits mid-run (a cancelled build) closes no executor. Each child's watchdog ends that child, but
@@ -226,7 +228,7 @@ public class ForkedTestExecutor(
         val (command, tmpDir) = command()
         val child =
             try {
-                ChildProcess.start(command, settings.environment, settings.workingDir, tmpDir)
+                ChildProcess.start(command, settings.environment, settings.workingDir, tmpDir, token)
             } catch (e: IllegalStateException) {
                 if (failedStarts.incrementAndGet() < MAX_START_FAILURES) throw e
                 stopped.stop(
@@ -267,7 +269,7 @@ public class ForkedTestExecutor(
                 }
             val jvmArgs =
                 (if (robolectric) robolectricJvmArgs() else emptyList()) +
-                    logToStderr(settings.jvmArgs) +
+                    jvmLogArgs(settings.jvmArgs) +
                     kotestArgs +
                     listOfNotNull(tmpDir?.let { "-D$TMPDIR=$it" })
             val first = launchLogged.compareAndSet(false, true)

@@ -3,16 +3,13 @@ package com.github.rodrigotimoteo.mutkt.junit.fork
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import java.io.Closeable
-import java.io.DataInputStream
-import java.io.DataOutputStream
 import java.io.IOException
 import java.nio.file.Path
-import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.nanoseconds
 
-private const val STDERR_TAIL_BYTES = 4096
+private const val OUTPUT_TAIL_BYTES = 4096
 private const val READY_WAIT_MILLIS = 60_000L
 private const val EXIT_WAIT_MILLIS = 2_000L
 private const val KILL_WAIT_MILLIS = 5_000L
@@ -23,28 +20,25 @@ private const val SIGNAL_EXIT_BASE = 128
 /** What a kill by an [OutOfMemoryError] that ended the child names as the killing test. */
 internal const val OUT_OF_MEMORY: String = "OutOfMemoryError"
 
-/** One forked JVM speaking the frame protocol; used by one thread at a time. */
+/** One forked JVM speaking the frame protocol on its [FrameChannel]; used by one thread at a time. */
 internal class ChildProcess private constructor(
     val process: Process,
+    private val channel: FrameChannel,
     private val tmpDir: Path?,
 ) : Closeable {
-    private val stderr = StderrTail(STDERR_TAIL_BYTES)
-    private val output = DataOutputStream(process.outputStream.buffered())
-    private val replies = LinkedBlockingQueue<Event>()
-    private val stderrDrain = thread(isDaemon = true, name = "mutkt-fork-stderr") { drainStderr() }
+    // Stdout and stderr, merged.
+    private val lastOutput = OutputTail(OUTPUT_TAIL_BYTES)
+    private val outputDrain = thread(isDaemon = true, name = "mutkt-fork-output") { drainOutput() }
 
     init {
-        thread(
-            isDaemon = true,
-            name = "mutkt-fork-reader",
-        ) { readReplies(DataInputStream(process.inputStream.buffered())) }
+        // A child that exits before it connects must not leave the channel waiting for it.
+        process.onExit().thenRun { channel.stopAccepting() }
     }
 
     val isAlive: Boolean get() = process.isAlive
 
     /** True once a result asked not to reuse this child: its memory is past the limits. */
-    @Volatile var retiring: Boolean = false
-        private set
+    val retiring: Boolean get() = channel.retiring
 
     /**
      * Sends [request]. Silence for [prepareMillis] before the child reports Started throws [PreparationStalled] (a
@@ -60,23 +54,23 @@ internal class ChildProcess private constructor(
         prepareMillis: Long,
     ): ForkReply.Result =
         try {
-            writeRequest(output, request)
+            channel.send(request)
             // A mutant or test class that cannot link answers Result without a Started.
             val first =
-                awaitReply(prepareMillis)
+                channel.await(prepareMillis)
                     ?: throw PreparationStalled(
                         failure(
                             "$context, no Started within $prepareMillis ms",
                             IOException("Silent while preparing"),
                         ),
-                        stderr.shown(),
+                        lastOutput.shown(),
                     )
             if (first !is ForkReply.Started) {
                 first.asResult()
             } else {
                 val start = System.nanoTime()
                 try {
-                    awaitReply(timeoutMillis + graceMillis)?.asResult()
+                    channel.await(timeoutMillis + graceMillis)?.asResult()
                         ?: ForkReply.Result(Outcome.Timeout, timeoutMillis)
                 } catch (e: IOException) {
                     exitedWhileTesting(request, context, e, start)
@@ -100,7 +94,7 @@ internal class ChildProcess private constructor(
         if (code == null || code > SIGNAL_EXIT_BASE) throw failure(context, cause, code)
         if (request is ForkRequest.Baseline) {
             val classes = if (request.probed == null) "original" else "probed"
-            error("the test JVM exited with code $code on the $classes classes. Last stderr: ${stderr.shown()}")
+            error("the test JVM exited with code $code on the $classes classes. Last output: ${lastOutput.shown()}")
         }
         return ForkReply.Result(
             Outcome.Killed(killedBy(code), KillKind.EXCEPTION),
@@ -110,7 +104,7 @@ internal class ChildProcess private constructor(
 
     fun requestShutdown() {
         try {
-            writeRequest(output, ForkRequest.Shutdown)
+            channel.send(ForkRequest.Shutdown)
         } catch (_: IOException) {
             // Already gone; kill() finishes the job.
         }
@@ -125,48 +119,17 @@ internal class ChildProcess private constructor(
     }
 
     override fun close() {
-        listOf<Closeable>(output, process.inputStream, process.errorStream).forEach {
-            try {
-                it.close()
-            } catch (_: IOException) {
-                // Nothing left to release.
-            }
-        }
+        channel.close()
+        closeQuietly(process.inputStream)
     }
 
-    private fun awaitReply(timeoutMillis: Long): ForkReply? =
-        when (val event = replies.poll(timeoutMillis, TimeUnit.MILLISECONDS)) {
-            null -> null
-            is Event.Reply -> event.reply
-            is Event.Closed -> throw event.cause ?: IOException("Child closed its output")
-        }
-
-    // The reader runs until the child's stdout ends, so a reply is never lost between two waits.
-    private fun readReplies(input: DataInputStream) {
+    private fun drainOutput() {
+        val buffer = ByteArray(OUTPUT_TAIL_BYTES)
         try {
             while (true) {
-                val reply = readReply(input)
-                if (reply == null) {
-                    replies.put(Event.Closed(null))
-                    return
-                }
-                if (reply is ForkReply.Result && reply.retire) retiring = true
-                replies.put(Event.Reply(reply))
-            }
-        } catch (e: IOException) {
-            replies.put(Event.Closed(e))
-        } catch (e: ForkProtocolException) {
-            replies.put(Event.Closed(e))
-        }
-    }
-
-    private fun drainStderr() {
-        val buffer = ByteArray(STDERR_TAIL_BYTES)
-        try {
-            while (true) {
-                val read = process.errorStream.read(buffer)
+                val read = process.inputStream.read(buffer)
                 if (read < 0) return
-                stderr.append(buffer, read)
+                lastOutput.append(buffer, read)
             }
         } catch (_: IOException) {
             // Stream closed by kill().
@@ -185,8 +148,10 @@ internal class ChildProcess private constructor(
                 exitCode > SIGNAL_EXIT_BASE -> "killed by signal ${exitCode - SIGNAL_EXIT_BASE}"
                 else -> "exit code $exitCode"
             }
+        // A protocol error says what the child sent; an I/O error only that the channel ended.
+        val detail = if (cause is ForkProtocolException) ": ${cause.message}" else ""
         return IllegalStateException(
-            "Forked test JVM failed ($state) while $context. Last stderr: ${stderr.shown()}",
+            "Forked test JVM failed ($state) while $context$detail. Last output: ${lastOutput.shown()}",
             cause,
         )
     }
@@ -196,33 +161,24 @@ internal class ChildProcess private constructor(
     private fun awaitExit(): Int? {
         val exited = process.waitFor(EXIT_WAIT_MILLIS, TimeUnit.MILLISECONDS)
         if (!exited) process.destroyTree()
-        stderrDrain.join(EXIT_WAIT_MILLIS)
+        outputDrain.join(EXIT_WAIT_MILLIS)
         close()
         return if (exited) process.exitValue() else null
     }
 
-    private sealed interface Event {
-        data class Reply(
-            val reply: ForkReply,
-        ) : Event
-
-        data class Closed(
-            val cause: Exception?,
-        ) : Event
-    }
-
     companion object {
         /**
-         * Starts the JVM and completes the handshake; fails with the exit code and stderr when it cannot.
-         * The child owns [tmpDir] and deletes it once it has ended.
+         * Starts the JVM with the channel's host and port after [command] and completes the handshake; fails with the
+         * exit code and output when it cannot. [token] is the startup file's. The child owns [tmpDir] and deletes it.
          */
         fun start(
             command: List<String>,
             environment: Map<String, String>,
             workingDir: Path?,
             tmpDir: Path?,
+            token: String,
         ): ChildProcess {
-            val child = spawn(command, environment, workingDir, tmpDir)
+            val child = spawn(command, environment, workingDir, tmpDir, token)
             var ready = false
             try {
                 child.handshake()
@@ -239,25 +195,39 @@ internal class ChildProcess private constructor(
         }
 
         private fun ChildProcess.handshake() {
-            val ready = awaitReply(READY_WAIT_MILLIS) ?: throw IOException("No Ready within $READY_WAIT_MILLIS ms")
+            val ready = channel.await(READY_WAIT_MILLIS) ?: throw IOException("No Ready within $READY_WAIT_MILLIS ms")
             if (ready !is ForkReply.Ready) throw ForkProtocolException("Expected Ready, got $ready")
             ready.requireCompatible()
         }
 
+        // Whatever fails before the child exists releases the socket, the process and the temp directory.
         private fun spawn(
             command: List<String>,
             environment: Map<String, String>,
             workingDir: Path?,
             tmpDir: Path?,
+            token: String,
         ): ChildProcess {
-            val builder = ProcessBuilder(command)
-            builder.environment().putAll(environment)
-            builder.directory(workingDir?.toFile())
-            return try {
-                ChildProcess(builder.start(), tmpDir)
+            var channel: FrameChannel? = null
+            var process: Process? = null
+            var spawned = false
+            try {
+                val opened = FrameChannel(token).also { channel = it }
+                // Stdout joins stderr as plain output; stdin ends at once, as under Gradle's test task.
+                val builder = ProcessBuilder(command + opened.address).redirectErrorStream(true)
+                builder.environment().putAll(environment)
+                builder.directory(workingDir?.toFile())
+                val started = builder.start().also { process = it }
+                started.outputStream.close()
+                return ChildProcess(started, opened, tmpDir).also { spawned = true }
             } catch (e: IOException) {
-                tmpDir?.toFile()?.deleteRecursively()
                 throw IllegalStateException("Cannot start forked test JVM ${command.first()}: ${e.message}", e)
+            } finally {
+                if (!spawned) {
+                    process?.destroyTree()
+                    channel?.close()
+                    if (process?.isAlive != true) tmpDir?.toFile()?.deleteRecursively()
+                }
             }
         }
     }

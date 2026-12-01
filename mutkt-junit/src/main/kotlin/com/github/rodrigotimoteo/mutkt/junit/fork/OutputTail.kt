@@ -2,10 +2,10 @@ package com.github.rodrigotimoteo.mutkt.junit.fork
 
 import java.io.ByteArrayOutputStream
 
-internal fun StderrTail.shown(): String = text().ifBlank { "<empty>" }
+internal fun OutputTail.shown(): String = text().ifBlank { "<empty>" }
 
 // Keeps the last [limit] bytes; the buffer is trimmed at twice that to avoid copying on every append.
-internal class StderrTail(
+internal class OutputTail(
     private val limit: Int,
 ) {
     private val buffer = ByteArrayOutputStream()

@@ -18,6 +18,7 @@ internal data class ForkStartup(
     val includeTests: List<String> = emptyList(),
     val excludeTests: List<String> = emptyList(),
     val testNameFilter: TestNameFilter = TestNameFilter(),
+    val token: String = "",
 ) {
     companion object {
         fun parse(file: Path): ForkStartup {
@@ -47,6 +48,7 @@ internal data class ForkStartup(
                 entries["includeTest"].orEmpty(),
                 entries["excludeTest"].orEmpty(),
                 TestNameFilter(entries["includeTestPattern"].orEmpty(), entries["excludeTestPattern"].orEmpty()),
+                entries.single("token"),
             )
         }
 
@@ -63,6 +65,7 @@ internal data class ForkStartup(
                 "excludeTest",
                 "includeTestPattern",
                 "excludeTestPattern",
+                "token",
             )
 
         private fun Map<String, List<String>>.single(key: String): String =
@@ -70,10 +73,14 @@ internal data class ForkStartup(
     }
 }
 
-/** The startup file's lines for [settings] and the project's [classpath], in the format [ForkStartup.parse] reads. */
+/**
+ * The startup file's lines for [settings], the project's [classpath] and the children's [token], in the format
+ * [ForkStartup.parse] reads.
+ */
 internal fun startupLines(
     settings: ForkSettings,
     classpath: List<Path>,
+    token: String,
 ): List<String> =
     listOf("projectClassDir=${settings.projectClassDir}", "testClassDir=${settings.testClassDir}") +
         classpath.map { "classpath=$it" } +
@@ -84,7 +91,8 @@ internal fun startupLines(
         settings.includeTests.map { "includeTest=$it" } +
         settings.excludeTests.map { "excludeTest=$it" } +
         settings.testNameFilter.includes.map { "includeTestPattern=$it" } +
-        settings.testNameFilter.excludes.map { "excludeTestPattern=$it" }
+        settings.testNameFilter.excludes.map { "excludeTestPattern=$it" } +
+        "token=$token"
 
 /** The tests' loader classpath: each class directory stands where [classpath] has it, first when it has not. */
 internal fun loaderClasspath(

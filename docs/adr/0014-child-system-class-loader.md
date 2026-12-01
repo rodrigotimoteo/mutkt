@@ -13,12 +13,11 @@ The child starts with `-Djava.system.class.loader=…ChildSystemLoader`, a `URLC
 - **Hidden:** `META-INF/services/` files. The JDK loads providers through the system loader (`FileSystemProvider.installedProviders`), and a provider class that loader cannot load would throw.
 - **Agents:** `appendToClassPathForInstrumentation` adds the jar of an agent attached at run time (MockK, Byte Buddy), which a custom system loader must provide.
 
-The build's own `-Djava.system.class.loader` fails the task fast: it cannot be honoured together with MutKt's. A custom system loader makes JDK 21 log a CDS warning to stdout, the protocol channel, so the child sends every JVM log output to stderr (`-Xlog:disable -Xlog:all=warning,cds=off:stderr`, and the build's `-Xlog` arguments that name stdout or no output are moved to stderr).
+The build's own `-Djava.system.class.loader` fails the task fast: it cannot be honoured together with MutKt's. A custom system loader makes JDK 21 log a CDS warning on every start, only noise, so the child turns CDS logging off (`-Xlog:disable -Xlog:all=warning,cds=off:stderr`, before the build's `-Xlog` arguments, which stay as they are). Frames travel on a loopback socket (ADR 0008), so JVM output on stdout is plain log output.
 
 ## Consequences
 
 - The current project loader is JVM-wide mutable state, the second exception to the no-global-state rule after the probe registry (ADR 0010). It exists only in forked children; in-process the system loader is not MutKt's and nothing is set.
 - A resource present both in MutKt's jars and in the project reads as the project's copy. MutKt's own code never reads resources through the system loader.
-- `-verbose:gc` and `-XX:+Print…` flags still print to stdout and break a child, as before.
 - Archived (CDS) application classes are disabled in the child, a small start-up cost.
 - `java.sql.DriverManager` finds no project driver through this loader: it hides the service files and loads no project class, so drivers named in `jdbc.drivers` are not found. Service-file drivers do not depend on it. DriverManager reads the service files once per JVM, through the first run's context loader, so a reused child's later runs (when the classpath declares a driver) define `ProjectDrivers` in their project loader: it loads the run's drivers and deregisters them when the run ends; a driver that cannot load goes to the `--info` log, once per child. Robolectric children are fresh per run and never take this path. A timed-out run whose thread never ends keeps its drivers registered; the abandoned thread pins its loader anyway.

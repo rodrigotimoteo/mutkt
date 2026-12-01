@@ -1,6 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.junit.fork
 
-/** A child that did not report Started within the preparation limit; [output] is the tail of its stderr. */
+/** A child that did not report Started within the preparation limit; [output] is the tail of its output. */
 internal class PreparationStalled(
     failure: IllegalStateException,
     val output: String,
