@@ -23,6 +23,9 @@ class DefaultForwardersTest {
 
                 fun plain(a: Int) = a + 1
 
+                @JvmOverloads
+                fun named(scope: String, extra: List<String> = emptyList(), n: Int = 1): String = scope + extra + n
+
                 companion object {
                     @JvmStatic
                     @JvmOverloads
@@ -61,6 +64,12 @@ class DefaultForwardersTest {
     @Test
     fun `suspend overloads have no sites`() {
         assertEquals(setOf("load(IJLkotlin/coroutines/Continuation;)Ljava/lang/Object;"), sites("Scanner", "load"))
+    }
+
+    // Non-null reference parameters make kotlinc start the overload with Intrinsics.checkNotNullParameter.
+    @Test
+    fun `overloads with parameter null checks have no sites`() {
+        assertEquals(setOf("named(Ljava/lang/String;Ljava/util/List;I)Ljava/lang/String;"), sites("Scanner", "named"))
     }
 
     // The overload's mangled name carries another hash than the bridge's.

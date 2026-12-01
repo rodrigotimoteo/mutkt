@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- The overloads `@JvmOverloads` generates are also skipped when they start with the null checks of their non-null reference parameters (`Intrinsics.checkNotNullParameter`). The previous filter required every instruction before the `$default` call to be a load or a constant, so an overload such as `scan(scope: String)` of `scan(scope: String, extra: List<String> = emptyList())` was still mutated and reported at line 1 of the file ([docs/operators.md](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
+
 ### Added
 
 - `testTask`: the name of the Test task whose JVM arguments, system properties, working directory, Java launcher, classpath and test classes the mutants' test runs use (default `test`, on Android the `variant`'s unit-test task). A build whose `test` task only depends on other Test tasks, such as one per database that sets system properties and adds a JDBC driver, failed the baseline because MutKt read `test`'s settings; `mutkt { testTask = "testH2" }` reads that task's instead. A name that is missing or not a Test task of the project fails the build with the names of its Test tasks ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#test-task)).
