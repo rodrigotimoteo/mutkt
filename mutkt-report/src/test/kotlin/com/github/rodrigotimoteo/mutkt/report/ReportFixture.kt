@@ -27,8 +27,8 @@ internal fun fixtureReport(root: Path): MutationReport {
     Files.writeString(root.resolve("demo/Calc.kt"), CALC)
     return MutationReport(
         listOf(
-            result(MutantStatus.KILLED, "arithmetic", "add", 4, "Replaced + with -", killedBy = "demo.CalcTest.adds()")
-                .copy(coveredBy = listOf("demo.CalcTest"), killKind = KillKind.ASSERTION),
+            result(MutantStatus.KILLED, "arithmetic", "add", 4, "Replaced + with -", killedBy = "demo.MaxTest.sums()")
+                .copy(coveredBy = listOf("demo.MaxTest", "demo.CalcTest"), killKind = KillKind.ASSERTION),
             result(MutantStatus.SURVIVED, "negate-conditionals", "max", 7, "if_icmple -> if_icmpgt")
                 .copy(coveredBy = listOf("demo.MaxTest", "demo.CalcTest")),
             result(MutantStatus.TIMEOUT, "arithmetic", "add", 4, "Replaced + with *", ordinal = 1)

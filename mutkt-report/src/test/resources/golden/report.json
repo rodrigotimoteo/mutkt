@@ -32,11 +32,12 @@
             }
           },
           "status": "Killed",
-          "statusReason": "Killed by demo.CalcTest.adds() (assertion)",
+          "statusReason": "Killed by demo.MaxTest.sums() (assertion); also covered by demo.CalcTest",
           "killedBy": [
-            "demo.CalcTest.adds()"
+            "demo.MaxTest.sums()"
           ],
           "coveredBy": [
+            "demo.MaxTest",
             "demo.CalcTest"
           ]
         },
