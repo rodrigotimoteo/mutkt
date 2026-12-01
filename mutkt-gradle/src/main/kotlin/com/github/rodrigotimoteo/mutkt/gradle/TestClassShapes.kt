@@ -44,6 +44,9 @@ internal fun testClassShapes(classes: List<ClassFile>): TestClassShapes {
     return TestClassShapes(classes, supertypes, nodes.keys.filterNot(::runsTests).toSet(), nested)
 }
 
+/** The test classes that can run on their own, helpers included: a Kotest spec has no Jupiter test annotation. */
+internal val TestClassShapes.runnable: Set<String> get() = supertypes.keys - nested
+
 /** How many test classes [filter] leaves out, not counting helpers and [nested] classes. */
 internal fun TestClassShapes.excludedBy(filter: ClassFilters): Int =
     supertypes.keys.count { it !in helpers && it !in nested && !filter.acceptsClass(it) }

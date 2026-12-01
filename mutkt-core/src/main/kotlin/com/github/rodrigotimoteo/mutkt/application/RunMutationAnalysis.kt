@@ -58,7 +58,7 @@ public class RunMutationAnalysis(
                 generator.discover(classes, targets).filter { filters.acceptsMethod(it.className, it.methodName) },
             )
         val timeout = config.timeout
-        if (mutants.isEmpty()) return MutationReport(emptyList(), omitted, timeout = timeout).also(writer::write)
+        withoutRuns(mutants, omitted, onWarning)?.let { return it.also(writer::write) }
         val instrumented = instrumenter.instrument(classes, mutants)
         val baseline = BaselineRun(executor, timeout.limit).green(instrumented, onWarning)
         // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
@@ -75,6 +75,22 @@ public class RunMutationAnalysis(
         reuse?.let { history?.history?.write(it.next(evaluated)) }
         return MutationReport(evaluated.map { it.result }, omitted, cap, timeout).also(writer::write)
     }
+
+    // The report when nothing can run: no mutant, or no test class, which makes every mutant NO_COVERAGE.
+    private fun withoutRuns(
+        mutants: List<Mutant>,
+        omitted: Int,
+        onWarning: (String) -> Unit,
+    ): MutationReport? =
+        when {
+            mutants.isEmpty() -> MutationReport(emptyList(), omitted, timeout = config.timeout)
+            config.hasTestClasses -> null
+            else -> {
+                onWarning(NO_TEST_CLASSES)
+                val uncovered = mutants.map { MutantResult(it, MutantStatus.NO_COVERAGE, coveredBy = emptyList()) }
+                MutationReport(uncovered, omitted, timeout = config.timeout)
+            }
+        }
 
     // Results are keyed by discovery index so completion order never leaks into the report.
     private fun analyse(
@@ -158,6 +174,8 @@ private const val SHUTDOWN_WAIT_SECONDS = 5L
 private const val MAX_CAUSE = 200
 
 private const val STDERR_MARKER = ". Last stderr:"
+
+private const val NO_TEST_CLASSES = "No test classes; every mutant is NO_COVERAGE"
 
 // Workers must not outlive run(); the interrupt flag is restored so the caller still sees it.
 private fun ExecutorService.stopAndAwait() {
