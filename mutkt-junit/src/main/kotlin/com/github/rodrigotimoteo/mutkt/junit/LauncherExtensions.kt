@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
 import org.junit.platform.launcher.LauncherDiscoveryListener
+import org.junit.platform.launcher.LauncherSession
 import org.junit.platform.launcher.LauncherSessionListener
 import org.junit.platform.launcher.PostDiscoveryFilter
 import org.junit.platform.launcher.TestExecutionListener
@@ -34,7 +35,7 @@ internal fun launcherConfig(
         .enableLauncherDiscoveryListenerAutoRegistration(false)
         .enablePostDiscoveryFilterAutoRegistration(false)
         .enableTestExecutionListenerAutoRegistration(false)
-        .addLauncherSessionListeners(*loadable<LauncherSessionListener>(loader, skipped).toTypedArray())
+        .addLauncherSessionListeners(*sessionListeners(loader, skipped).toTypedArray())
         .addLauncherDiscoveryListeners(*loadable<LauncherDiscoveryListener>(loader, skipped).toTypedArray())
         .addPostDiscoveryFilters(*loadable<PostDiscoveryFilter>(loader, skipped).toTypedArray())
         .addTestExecutionListeners(*loadable<TestExecutionListener>(loader, skipped, deactivated).toTypedArray())
@@ -65,6 +66,11 @@ private fun classNamePatterns(patterns: String?): (String) -> Boolean {
     return { name -> regexes.any { it.matches(name) } }
 }
 
+private fun sessionListeners(
+    loader: ClassLoader,
+    skipped: (String) -> Unit,
+) = loadable<LauncherSessionListener>(loader, skipped).map { SkippedOnLinkageError(it, skipped) }
+
 // Providers are named before they are instantiated, so a deactivated one never runs. Once a provider fails (missing
 // class, missing supertype, failing constructor) the lookup has moved past it, so the next call goes on with the next.
 private inline fun <reified T : Any> loadable(
@@ -86,6 +92,33 @@ private inline fun <reified T : Any> loadable(
         }
     }
     return loaded
+}
+
+// A listener can instantiate yet fail when called, its classes being absent (an IDE or Gradle listener whose
+// supertypes are not on the test classpath); the Platform lets that escape, ending the run. Once it fails it is
+// skipped for good, and the sessions that never opened it do not close it.
+private class SkippedOnLinkageError(
+    private val delegate: LauncherSessionListener,
+    private val skipped: (String) -> Unit,
+) : LauncherSessionListener {
+    private var failed = false
+
+    override fun launcherSessionOpened(session: LauncherSession) = runOrSkip { delegate.launcherSessionOpened(session) }
+
+    override fun launcherSessionClosed(session: LauncherSession) = runOrSkip { delegate.launcherSessionClosed(session) }
+
+    private inline fun runOrSkip(call: () -> Unit) {
+        if (failed) return
+        try {
+            call()
+        } catch (e: LinkageError) {
+            failed = true
+            skipped(
+                "Skipped a JUnit Platform launcher extension (LauncherSessionListener) that cannot run: " +
+                    "${delegate.javaClass.name}: $e",
+            )
+        }
+    }
 }
 
 // A ServiceConfigurationError names the provider after the service; a LinkageError names only the class it missed.
