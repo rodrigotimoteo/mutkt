@@ -22,17 +22,15 @@ internal abstract class ConstantBooleanReturn : Operator {
     override fun sites(
         method: MethodNode,
         cls: ClassInfo,
-    ): List<Site> =
-        if (method.desc.endsWith(")Z")) {
-            method.instructions
-                .filter { it.opcode == IRETURN }
-                // previous is the adjacent node: a label or frame there marks a merge point, where the value
-                // may not be the constant, so the site stays. Only a literal constant returned directly is equivalent.
-                .filter { it.previous?.opcode != constant }
-                .map { Site(it, "ireturn -> $label") }
-        } else {
-            emptyList()
-        }
+    ): List<Site> {
+        if (!method.desc.endsWith(")Z")) return emptyList()
+        val values = ReturnedValues(method)
+        return method.instructions
+            .filter { it.opcode == IRETURN }
+            // A value that is already the constant gives an equivalent mutant.
+            .filter { values.pusher(it)?.opcode != constant }
+            .map { Site(it, "ireturn -> $label") }
+    }
 
     // The original IRETURN stays and returns the pushed constant.
     override fun apply(
