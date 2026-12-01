@@ -16,7 +16,6 @@ import com.github.rodrigotimoteo.mutkt.domain.MutationReport
 import com.github.rodrigotimoteo.mutkt.junit.ForkSettings
 import com.github.rodrigotimoteo.mutkt.junit.ForkedTestExecutor
 import com.github.rodrigotimoteo.mutkt.junit.PROBE_REGISTRY
-import com.github.rodrigotimoteo.mutkt.junit.derivedEngineClasspath
 import com.github.rodrigotimoteo.mutkt.report.ConsoleReportWriter
 import com.github.rodrigotimoteo.mutkt.report.FileSourceLookup
 import com.github.rodrigotimoteo.mutkt.report.GithubAnnotationWriter
@@ -181,7 +180,7 @@ internal fun MutKtTask.forkSettings(
     testClassDir = tests.dir,
     classpath = classpath,
     parallelism = parallelism,
-    engineClasspath = derivedEngineClasspath(),
+    engineClasspath = engineClasspath(File(temporaryDir, "platform")),
     engines = engines.get().toList(),
     includeTags = includeTags.get().toList(),
     excludeTags = excludeTags.get().toList(),

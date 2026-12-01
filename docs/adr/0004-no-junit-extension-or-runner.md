@@ -10,5 +10,5 @@ No JUnit extension API and no runner module. Existing JUnit tests run unchanged 
 
 ## Consequences
 
-- `mutkt-junit` depends only on the JUnit Platform Launcher.
+- `mutkt-junit` compiles against the JUnit Platform Launcher only and has no runtime JUnit dependency: JUnit runs only in the forked test JVMs, on the project's Platform or on the fallback Platform and vintage engine that the plugin jar ships, so the plugin adds no JUnit jars to a build's buildscript classpath.
 - No runner module is published.
