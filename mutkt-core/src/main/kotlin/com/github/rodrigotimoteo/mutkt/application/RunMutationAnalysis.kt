@@ -22,6 +22,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
 
 /**
  * Discovers mutants, runs the tests that reach each one (all of them when coverage cannot tell) and writes the report.
@@ -46,11 +47,13 @@ public class RunMutationAnalysis(
      * deadline,
      * [onWarning] when `targetClasses` globs match no class, or when the instrumented classes fail tests the original
      * ones pass (those test classes are left out, or coverage is not used when the failures cannot be pinned on them),
+     * [onBaselineWait] with the time since the baseline started, every minute it lasts, on another thread,
      * [progress] on the calling thread once per finished mutant, in completion order.
      */
     public fun run(
         onDeadlineCap: (DeadlineCap) -> Unit = {},
         onWarning: (String) -> Unit = {},
+        onBaselineWait: (Duration) -> Unit = {},
         progress: (MutantResult) -> Unit = {},
     ): MutationReport {
         val filters = config.filters
@@ -69,7 +72,7 @@ public class RunMutationAnalysis(
             return MutationReport(emptyList(), omitted, timeout = timeout, unmutated = unmutated).also(writer::write)
         }
         val instrumented = instrumenter.instrument(classes, mutants)
-        val baseline = BaselineRun(executor, timeout.limit).green(instrumented, onWarning)
+        val baseline = BaselineRun(executor, timeout.baselineDeadline(), onBaselineWait).green(instrumented, onWarning)
         val bound = timeout.ceiling()
         // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
         val needed = neededDeadline(baseline.elapsed)

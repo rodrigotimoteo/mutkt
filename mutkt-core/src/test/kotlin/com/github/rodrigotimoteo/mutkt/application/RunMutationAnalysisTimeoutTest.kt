@@ -60,6 +60,20 @@ class RunMutationAnalysisTimeoutTest {
     }
 
     @Test
+    fun `the baseline gets 5 times an explicit timeoutMs`() {
+        val executor = executor(Outcome.Survived, baselineElapsed = 1.seconds)
+        run(executor, limit = 2.minutes)
+        assertEquals(listOf(10.minutes), executor.baselines.toList())
+    }
+
+    @Test
+    fun `the baseline of a default timeoutMs gets 30 minutes, not 5 times the default`() {
+        val executor = executor(Outcome.Survived, baselineElapsed = 400.seconds)
+        run(executor, isDefault = true)
+        assertEquals(listOf(30.minutes), executor.baselines.toList())
+    }
+
+    @Test
     fun `the rerun deadline stays within timeoutMs`() {
         val executor = executor(Outcome.Timeout, Outcome.Timeout)
         run(executor, limit = 10.seconds)

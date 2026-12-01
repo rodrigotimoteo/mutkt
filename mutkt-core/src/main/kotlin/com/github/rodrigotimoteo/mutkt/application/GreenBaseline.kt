@@ -6,6 +6,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.Instrumented
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * A green baseline: its run time, its [coverage] (null when unknown) and the test classes [excluded] from the run
@@ -24,11 +25,9 @@ internal data class GreenBaseline(
  */
 internal class BaselineRun(
     private val executor: TestExecutor,
-    timeout: Duration,
+    private val deadline: Duration,
+    private val onWait: (Duration) -> Unit = {},
 ) {
-    // The baseline runs the whole suite on a cold JVM (class loading, engine start-up) that mutants then reuse.
-    private val deadline = timeout * BASELINE_TIMEOUT_FACTOR
-
     fun green(
         instrumented: Instrumented,
         onWarning: (String) -> Unit,
@@ -64,7 +63,8 @@ internal class BaselineRun(
 
     private fun attempt(instrumented: Instrumented?): Result<Baseline> =
         try {
-            Result.success(executor.baseline(deadline, instrumented))
+            // A suite of many minutes would otherwise leave the build silent until the baseline ends.
+            Result.success(withHeartbeat(WAIT_NOTICE_EVERY, onWait) { executor.baseline(deadline, instrumented) })
         } catch (e: IllegalStateException) {
             Result.failure(e)
         }
@@ -130,7 +130,7 @@ private fun frames(trace: String?): String =
 
 private fun Outcome.Killed.line() = by + cause?.let { ": $it" }.orEmpty()
 
-private const val BASELINE_TIMEOUT_FACTOR = 5
+private val WAIT_NOTICE_EVERY = 1.minutes
 
 private const val BASELINE_FAILED = "The tests fail on the original classes, so no mutant was scored"
 

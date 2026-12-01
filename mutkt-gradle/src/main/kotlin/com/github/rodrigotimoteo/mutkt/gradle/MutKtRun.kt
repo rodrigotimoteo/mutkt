@@ -21,7 +21,6 @@ import com.github.rodrigotimoteo.mutkt.report.FileSourceLookup
 import com.github.rodrigotimoteo.mutkt.report.GithubAnnotationWriter
 import com.github.rodrigotimoteo.mutkt.report.SarifReportWriter
 import com.github.rodrigotimoteo.mutkt.report.StrykerReportWriter
-import com.github.rodrigotimoteo.mutkt.report.deadlineWarning
 import org.gradle.api.GradleException
 import java.io.File
 import java.net.URLClassLoader
@@ -62,8 +61,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
             ForkedTestExecutor(settings, infoLog).use { executor ->
                 try {
                     RunMutationAnalysis(source, generator, instrumenter, executor, writer, config, history)
-                        // Logged as soon as the baseline ends so a long run shows the hint before its mutants.
-                        .run(onDeadlineCap = { logger.warn(deadlineWarning(it)) }, onWarning = { logger.warn(it) })
+                        .runLogged(logger)
                 } catch (e: TestExecutionStopped) {
                     throw GradleException(e.message.orEmpty(), e)
                 } catch (e: IllegalStateException) {
