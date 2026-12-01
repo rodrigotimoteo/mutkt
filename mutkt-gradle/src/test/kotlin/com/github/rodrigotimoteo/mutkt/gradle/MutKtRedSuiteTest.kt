@@ -121,6 +121,28 @@ class MutKtRedSuiteTest {
         assertEquals(TaskOutcome.UP_TO_DATE, again.task(":mutkt")?.outcome, again.output)
     }
 
+    @OnGradleVersions
+    fun `a failing class the Test task's exclude patterns leave out does not fail the baseline`(version: String) {
+        val project = TestKitProject(dir, version)
+        val integration = SCREENSHOT_TEST.replace("ScreenshotTest", "ScreenshotIntegrationTest")
+        project.setUp(
+            "tasks.named('test') { exclude '**/*IntegrationTest*' }",
+            sources,
+            mapOf("demo/CalcTest.java" to GREEN_TEST, "demo/ScreenshotIntegrationTest.java" to integration),
+        )
+
+        val result = project.build()
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":mutkt")?.outcome, result.output)
+        val summary = project.report.readText()
+        assertTrue(summary.lines().any { it.trim() == "KILLED       3" }, summary)
+        assertTrue(summary.lines().any { it.trim() == "SURVIVED     1" }, summary)
+        // The patterns are stored in the configuration cache entry and read from it.
+        val again = project.build()
+        assertTrue("Reusing configuration cache" in again.output, again.output)
+        assertEquals(TaskOutcome.UP_TO_DATE, again.task(":mutkt")?.outcome, again.output)
+    }
+
     private companion object {
         val CALC =
             """

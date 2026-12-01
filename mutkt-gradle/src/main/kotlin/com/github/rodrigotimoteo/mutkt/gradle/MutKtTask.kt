@@ -5,6 +5,7 @@ import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
@@ -22,6 +23,7 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 import java.io.File
+import javax.inject.Inject
 
 /**
  * Runs the mutation analysis in the Gradle daemon; the tests run in child JVMs (ADR 0008, no Worker API).
@@ -167,6 +169,17 @@ public abstract class MutKtTask : DefaultTask() {
     /** The `test` task's `filter.failOnNoMatchingTests`. */
     @get:Input
     public abstract val testFailOnNoMatchingTests: Property<Boolean>
+
+    /** The `test` task's `include` class-file patterns. */
+    @get:Input
+    public abstract val testClassIncludes: SetProperty<String>
+
+    /** The `test` task's `exclude` class-file patterns. */
+    @get:Input
+    public abstract val testClassExcludes: SetProperty<String>
+
+    @get:Inject
+    internal abstract val objects: ObjectFactory
 
     /** See [MutKtExtension.historyFile]. Local state rather than an output, so no build cache ever restores it. */
     @get:LocalState

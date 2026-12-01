@@ -110,6 +110,8 @@ private fun MutKtTask.readTestSettings(test: Provider<Test>) {
     testIncludePatterns.set(test.map { it.filter.includePatterns })
     testExcludePatterns.set(test.map { it.filter.excludePatterns })
     testFailOnNoMatchingTests.set(test.map { it.filter.isFailOnNoMatchingTests })
+    testClassIncludes.set(test.map { it.includes })
+    testClassExcludes.set(test.map { it.excludes })
     testJavaExecutable.set(
         test.map {
             it.javaLauncher.orNull

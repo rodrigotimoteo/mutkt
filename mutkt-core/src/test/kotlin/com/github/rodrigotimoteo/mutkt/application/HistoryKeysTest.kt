@@ -51,6 +51,8 @@ class HistoryKeysTest {
                 fingerprint.copy(includeTests = setOf("a.*Test")),
                 fingerprint.copy(excludeTests = setOf("**Screenshot*")),
                 fingerprint.copy(testNameFilter = TestNameFilter(excludes = listOf("*Screenshot*"))),
+                fingerprint.copy(testClassIncludes = setOf("**/domain/**")),
+                fingerprint.copy(testClassExcludes = setOf("**/*IntegrationTest*")),
                 fingerprint.copy(timeout = 61.seconds),
                 fingerprint.copy(threads = 8),
                 fingerprint.copy(jvmArgs = listOf("-Xmx2g", "-Da=b")),

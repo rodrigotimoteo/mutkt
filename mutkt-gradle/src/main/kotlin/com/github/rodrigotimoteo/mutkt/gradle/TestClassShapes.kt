@@ -5,9 +5,11 @@ import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.TestNameFilter
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import org.gradle.api.GradleException
+import org.gradle.api.file.FileTree
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.ClassNode
+import java.nio.file.Path
 
 /**
  * The compiled test [classes] with what the result history needs from them: each one's direct superclass and
@@ -61,17 +63,44 @@ internal fun MutKtTask.excludedTestClasses(shapes: TestClassShapes): Int =
 internal fun MutKtTask.testNameFilter(): TestNameFilter =
     TestNameFilter(testIncludePatterns.get().toList(), testExcludePatterns.get().toList())
 
-/** Fails, as the Test task would, when its include patterns can match no test class and it fails on that. */
-internal fun MutKtTask.checkTestFilterMatches(shapes: TestClassShapes) {
+/**
+ * Fails, as the Test task would, when its include patterns can match no test class outside [leftOut] (the classes its
+ * class-file patterns leave out) and it fails on that.
+ */
+internal fun MutKtTask.checkTestFilterMatches(
+    shapes: TestClassShapes,
+    leftOut: Set<String>,
+) {
     val filter = testNameFilter()
     if (filter.includes.isEmpty() || !testFailOnNoMatchingTests.get()) return
     // Helpers and nested classes count: a Kotest spec declares no JUnit test method, a pattern may name a nested class.
-    if (shapes.supertypes.keys.any(filter::mayIncludeClass)) return
+    if (shapes.supertypes.keys.any { it !in leftOut && filter.mayIncludeClass(it) }) return
     throw GradleException(
         "No test class matches the include patterns ${filter.includes} of the Test task's filter " +
             "(filter.includeTestsMatching); fix them or set filter.failOnNoMatchingTests = false",
     )
 }
+
+/**
+ * The binary names of the classes in [dir] that the Test task's `include` and `exclude` class-file patterns leave out,
+ * matched as Gradle matches them when it scans for test classes.
+ */
+internal fun MutKtTask.testClassesLeftOut(dir: Path): Set<String> {
+    val includes = testClassIncludes.get()
+    val excludes = testClassExcludes.get()
+    if (includes.isEmpty() && excludes.isEmpty()) return emptySet()
+    val all = objects.fileTree().from(dir)
+    val kept = all.matching { it.include(includes).exclude(excludes) }
+    return all.classNames() - kept.classNames()
+}
+
+private fun FileTree.classNames(): Set<String> =
+    buildSet {
+        visit { file ->
+            val path = file.relativePath.pathString
+            if (!file.isDirectory && path.endsWith(".class")) add(path.removeSuffix(".class").replace('/', '.'))
+        }
+    }
 
 private const val SKIP = ClassReader.SKIP_CODE or ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES
 

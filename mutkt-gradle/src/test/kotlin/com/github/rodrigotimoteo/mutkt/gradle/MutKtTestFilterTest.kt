@@ -9,10 +9,15 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 import org.gradle.api.tasks.testing.Test as GradleTest
 
-/** The Test task's filter (includeTestsMatching, excludeTestsMatching, failOnNoMatchingTests) selects the tests. */
+/**
+ * The Test task's filter (includeTestsMatching, excludeTestsMatching, failOnNoMatchingTests) and its include and
+ * exclude class-file patterns select the tests.
+ */
 class MutKtTestFilterTest {
     private val project: Project =
         ProjectBuilder.builder().build().also {
@@ -29,7 +34,7 @@ class MutKtTestFilterTest {
 
     private fun forkFilter(): TestNameFilter {
         val staged = Staged(Path.of("main"), emptyMap())
-        return task.forkSettings(staged, staged, emptyList(), 1).testNameFilter
+        return task.forkSettings(staged, staged, emptyList(), 1, emptySet()).testNameFilter
     }
 
     @Test
@@ -58,16 +63,19 @@ class MutKtTestFilterTest {
         val shapes = TestClassShapes(emptyList(), mapOf("demo.CalcTest" to emptySet()), emptySet(), emptySet())
         filter("test") { filter.includeTestsMatching("demo.Missing*") }
 
-        val message = assertThrows<GradleException> { task.checkTestFilterMatches(shapes) }.message.orEmpty()
+        val message =
+            assertThrows<GradleException> { task.checkTestFilterMatches(shapes, emptySet()) }.message.orEmpty()
         assertTrue("[demo.Missing*]" in message && "failOnNoMatchingTests" in message, message)
 
         filter("test") { filter.isFailOnNoMatchingTests = false }
-        assertDoesNotThrow { task.checkTestFilterMatches(shapes) }
+        assertDoesNotThrow { task.checkTestFilterMatches(shapes, emptySet()) }
         filter("test") {
             filter.isFailOnNoMatchingTests = true
             filter.includeTestsMatching("CalcTest.adds")
         }
-        assertDoesNotThrow { task.checkTestFilterMatches(shapes) }
+        assertDoesNotThrow { task.checkTestFilterMatches(shapes, emptySet()) }
+        // A class the Test task's class-file patterns leave out is never a candidate for its filter.
+        assertThrows<GradleException> { task.checkTestFilterMatches(shapes, setOf("demo.CalcTest")) }
     }
 
     @Test
@@ -76,6 +84,28 @@ class MutKtTestFilterTest {
         val shapes = TestClassShapes(emptyList(), mapOf(inner to emptySet()), emptySet(), setOf(inner))
         filter("test") { filter.includeTestsMatching("OuterTest.adds") }
 
-        assertDoesNotThrow { task.checkTestFilterMatches(shapes) }
+        assertDoesNotThrow { task.checkTestFilterMatches(shapes, emptySet()) }
+    }
+
+    @Test
+    fun `the Test task's include and exclude class-file patterns leave test classes out of the runs`(
+        @TempDir dir: Path,
+    ) {
+        val names = listOf("demo/CalcTest", "demo/CalcIntegrationTest", "demo/CalcIntegrationTest\$Inner", "other/Help")
+        names.forEach { Files.createDirectories(dir.resolve(it).parent) }
+        names.forEach { Files.write(dir.resolve("$it.class"), byteArrayOf()) }
+        assertEquals(emptySet<String>(), task.testClassesLeftOut(dir))
+
+        filter("test") {
+            include("demo/**")
+            exclude("**/*IntegrationTest*")
+        }
+        val leftOut = task.testClassesLeftOut(dir)
+
+        assertEquals(setOf("demo.CalcIntegrationTest", "demo.CalcIntegrationTest\$Inner", "other.Help"), leftOut)
+        val staged = Staged(dir, emptyMap())
+        val settings = task.forkSettings(staged, staged, emptyList(), 1, leftOut)
+        assertEquals(leftOut, settings.excludeTests.toSet())
+        assertEquals(setOf("demo/**"), task.testClassIncludes.get())
     }
 }
