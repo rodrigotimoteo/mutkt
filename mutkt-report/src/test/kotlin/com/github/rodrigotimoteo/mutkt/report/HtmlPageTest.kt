@@ -33,7 +33,7 @@ class HtmlPageTest {
         assertTrue(bundle in html, "bundle")
         assertTrue("<mutation-test-report-app></mutation-test-report-app>" in html)
         assertTrue("\"demo/Calc.kt\"" in html)
-        assertTrue("Negated conditional" in html)
+        assertTrue("if_icmple -> if_icmpgt" in html)
         assertTrue("Killed by demo.CalcTest.adds() (assertion)" in html, "how the killing test failed")
     }
 

@@ -13,6 +13,7 @@ import com.github.rodrigotimoteo.mutkt.asm.AsmCoverageInstrumenter
 import com.github.rodrigotimoteo.mutkt.asm.AsmMutantGenerator
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import com.github.rodrigotimoteo.mutkt.junit.ForkSettings
 import com.github.rodrigotimoteo.mutkt.junit.ForkedTestExecutor
 import com.github.rodrigotimoteo.mutkt.junit.PROBE_REGISTRY
@@ -149,7 +150,8 @@ private fun MutKtTask.analysisConfig(source: ClassSource) =
             excludedMethods = excludedMethods.get().toSet(),
             maxMutantsPerClass = maxMutantsPerClass.orNull,
         ),
-        timeoutMs.get().milliseconds,
+        // A convention cannot tell an explicit 60000 from none, so the value decides; both mean the same deadline.
+        TimeoutSetting(timeoutMs.get().milliseconds, isDefault = timeoutMs.get() == DEFAULT_TIMEOUT_MS),
         threads.orNull ?: Runtime.getRuntime().availableProcessors(),
     )
 

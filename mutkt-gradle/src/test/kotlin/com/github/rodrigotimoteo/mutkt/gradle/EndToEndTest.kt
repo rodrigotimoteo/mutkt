@@ -12,6 +12,7 @@ import com.github.rodrigotimoteo.mutkt.domain.MutantStatus.KILLED
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus.SURVIVED
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus.TIMEOUT
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import com.github.rodrigotimoteo.mutkt.junit.JUnitTestExecutor
 import com.github.rodrigotimoteo.mutkt.junit.PROBE_REGISTRY
 import com.github.rodrigotimoteo.mutkt.report.ConsoleReportWriter
@@ -65,7 +66,7 @@ class EndToEndTest {
                 AsmCoverageInstrumenter(PROBE_REGISTRY, ::systemClass),
                 executor,
                 ConsoleReportWriter(console, FileSourceLookup(listOf(sources))),
-                AnalysisConfig(ClassFilters(), 60.seconds, parallelism = 2),
+                AnalysisConfig(ClassFilters(), TimeoutSetting(60.seconds), parallelism = 2),
             ).run()
         }
 
