@@ -42,16 +42,29 @@ class MutKtNoTestsTest {
     }
 
     @Test
-    fun `a module without test classes reports every mutant NO_COVERAGE instead of failing`() {
+    fun `a module without test classes discovers no mutant, writes no report and does not fail`() {
         val task = task(JUPITER_FIXTURE, withTests = false)
+        // An unknown operator fails as soon as mutants are discovered, and an include filter no class matches fails
+        // like the Test task: neither may happen when there is nothing to analyse.
+        task.operators.set(setOf("no-such-operator"))
+        task.testIncludePatterns.add("demo.*")
+        val reports =
+            task.reportsDir
+                .get()
+                .asFile
+                .apply { mkdirs() }
+        reports.resolve("mutkt.txt").writeText("an earlier run")
 
         task.analyse()
 
-        val reports = task.reportsDir.get().asFile
-        val json = reports.resolve("mutation-report.json").readText()
-        assertTrue("\"status\": \"NoCoverage\"" in json, json)
-        assertFalse("\"status\": \"Killed\"" in json, json)
-        assertTrue("Score: 0.0%" in reports.resolve("mutkt.txt").readText())
+        assertEquals(emptyList<String>(), reports.list().orEmpty().toList())
+        assertFalse(
+            task.historyFile
+                .get()
+                .asFile
+                .exists(),
+            "no history may be written",
+        )
     }
 
     @Test
