@@ -41,8 +41,8 @@ private const val TMPDIR = "java.io.tmpdir"
  * [runIsolated] runs on a new child, which then takes an idle one's place in the pool.
  * A child whose memory is past its limits after a run (a run's class loader stays reachable while a library thread or
  * static holds it) is replaced too. With Robolectric on the classpath no child is reused (see [hasRobolectric]).
- * A reused child that runs out of memory or time may do so from what earlier runs left behind (a leak, a stray
- * thread), so that mutant runs again on a fresh child, whose outcome counts. [MAX_START_FAILURES] failed starts or
+ * A reused child that runs out of memory may do so from what earlier runs left behind (a leak), so that mutant runs
+ * again on a fresh child, whose outcome counts. [MAX_START_FAILURES] failed starts or
  * [MAX_STALLS] runs with no Started within the preparation limit, each in a row, stop the analysis
  * ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared by all children
  * and only a run that gets past preparation resets it; failed starts do not.
@@ -96,7 +96,7 @@ public class ForkedTestExecutor(
         mutant: Mutant,
         bytes: ByteArray,
         deadline: Duration,
-        tests: List<TestId>,
+        tests: List<TestId>?,
     ): Outcome =
         onChild(deadline, "rerunning tests", fresh = true) { ForkRequest.Run(mutant, bytes, it, tests) }.outcome
 

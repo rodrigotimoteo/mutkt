@@ -89,7 +89,7 @@ public class JUnitTestExecutor(
         mutant: Mutant,
         bytes: ByteArray,
         deadline: Duration,
-        tests: List<TestId>,
+        tests: List<TestId>?,
     ): Outcome = run(mutant, bytes, deadline, tests)
 
     override fun baseline(

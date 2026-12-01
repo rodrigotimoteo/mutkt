@@ -16,6 +16,11 @@ private val TIMEOUT = 30.seconds
 private val LIMIT = TimeoutSetting(TIMEOUT, isDefault = false)
 private val SUITE = 9.seconds
 
+// The rerun deadline only ends the reason; TimeoutConfirmation decides it.
+private const val RERUN = " and after 50.0 s on a rerun"
+
+private fun Selection.reason() = timeoutReason(rerun = 50.seconds)
+
 class CoverageMapTest {
     private val add = mutant(method = "add")
     private val sub = mutant(method = "sub")
@@ -207,35 +212,35 @@ class CoverageMapTest {
     @Test
     fun `a timeout reason gives the deadline and the covering tests it came from`() =
         assertEquals(
-            "Timed out after 12.0 s (4x covering tests + 4 s)",
-            map(covered("ATest" to 1.seconds)).selection(add).timeoutReason(),
+            "Timed out twice, after 12.0 s (4x covering tests + 4 s)$RERUN",
+            map(covered("ATest" to 1.seconds)).selection(add).reason(),
         )
 
     @Test
     fun `a timeout reason names the timeout when it capped the covering tests' deadline`() {
         val selection = map(covered("ATest" to 6.seconds)).selection(add)
-        assertEquals("Timed out after 30.0 s (capped at timeoutMs = 30 s, configured)", selection.timeoutReason())
+        assertEquals("Timed out twice, after 30.0 s (capped at timeoutMs = 30 s, configured)$RERUN", selection.reason())
     }
 
     @Test
     fun `a whole-suite timeout reason names the suite, or the timeout when it capped the suite's deadline`() {
-        assertEquals("Timed out after 9.0 s (4x the whole suite + 4 s)", map(null).selection(add).timeoutReason())
+        assertEquals("Timed out twice, after 9.0 s (4x the whole suite + 4 s)$RERUN", map(null).selection(add).reason())
         val capped = CoverageMap(instrumented(), null, LIMIT, 40.seconds).selection(add)
         assertEquals(Selection(null, TIMEOUT, LIMIT), capped)
-        assertEquals("Timed out after 30.0 s (capped at timeoutMs = 30 s, configured)", capped.timeoutReason())
+        assertEquals("Timed out twice, after 30.0 s (capped at timeoutMs = 30 s, configured)$RERUN", capped.reason())
     }
 
     @Test
     fun `a capped timeout reason says when timeoutMs is the default, in whole seconds when it is whole`() {
         val default = CoverageMap(instrumented(), null, TimeoutSetting(60.seconds, isDefault = true), 90.seconds)
         assertEquals(
-            "Timed out after 60.0 s (capped at timeoutMs = 60 s, default)",
-            default.selection(add).timeoutReason(),
+            "Timed out twice, after 60.0 s (capped at timeoutMs = 60 s, default)$RERUN",
+            default.selection(add).reason(),
         )
         val odd = CoverageMap(instrumented(), null, TimeoutSetting(2500.milliseconds, isDefault = false), 9.seconds)
         assertEquals(
-            "Timed out after 2.5 s (capped at timeoutMs = 2.5 s, configured)",
-            odd.selection(add).timeoutReason(),
+            "Timed out twice, after 2.5 s (capped at timeoutMs = 2.5 s, configured)$RERUN",
+            odd.selection(add).reason(),
         )
     }
 
