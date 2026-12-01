@@ -43,7 +43,7 @@ A test that fails only in the coverage run on the instrumented classes does not 
 mutkt { excludeTags.add("flaky") }
 ```
 
-Tests that share state outside their JVM fail this way when `threads` is above 1. The child JVMs run at the same time on the same machine: each gets its own `java.io.tmpdir`, but they share the working directory, any fixed path (a storage directory hard-coded as `/tmp/<name>`), fixed ports and databases. A test that clears or counts files there fails while another child runs it, on the mutant and on its confirmation alike, so the kills of its class end as `flaky test <name>`. The `test` task runs one test JVM unless `maxParallelForks` says otherwise, so the same suite passes there. Run one child at a time with `mutkt { threads = 1 }`, or give each JVM its own location: a path under `System.getProperty("java.io.tmpdir")`, or a JUnit `@TempDir`.
+Tests that share state outside their JVM fail this way when `threads` is above 1. The child JVMs run at the same time on the same machine: each gets its own `java.io.tmpdir`, but they share the working directory, any fixed path (a storage directory hard-coded as `/tmp/<name>`), fixed ports and databases. A test that clears or counts files there fails while another child runs it. A kill is confirmed while no other mutant run is active (each confirmation waits until the longest active sibling run ends, up to its deadline or a TIMEOUT rerun, and no new mutant starts meanwhile; there is one per distinct confirmation, not per mutant), so interference of that kind does not make a real kill flaky; only a test that fails on the original classes even when it runs alone ends as `flaky test <name>`. The mutant runs themselves still overlap, so such a clash can make a mutant look killed by a test that only collided with a sibling run. The `test` task runs one test JVM unless `maxParallelForks` says otherwise, so the same suite passes there. Run one child at a time with `mutkt { threads = 1 }`, or give each JVM its own location: a path under `System.getProperty("java.io.tmpdir")`, or a JUnit `@TempDir`.
 
 ## Equivalent mutants
 
@@ -144,6 +144,10 @@ An Android module starts `excludedClasses` with globs for the classes the build 
 ## Where are the reports, and why is there no output?
 
 `build/reports/mutkt/` of the project (of each module, on Android too) holds `mutation-report.html`, `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0) and `mutkt.txt`. An up-to-date run prints nothing: the reports from the last run are still there. `reports.console = false` keeps the summary out of the build log; the files are written on every run that gets past the baseline. A run whose baseline fails writes only `baseline-failures.txt` there (see [What about flaky tests?](#what-about-flaky-tests)).
+
+## Does MutKt work with isolated projects?
+
+Yes. The plugin reads only its own project's state and hands the dependencies of the Test task to Gradle to resolve, so `org.gradle.isolated-projects=true` (`org.gradle.unsafe.isolated-projects` on Gradle 8) works with the plugin applied to any number of projects. The tasks the Test task declares with `dependsOn`, and the producers of its input files, run before `mutkt`; the Test tasks it declares do not, but a Test task that only produces an input file of the test task does.
 
 ## Why doesn't `check` run it?
 

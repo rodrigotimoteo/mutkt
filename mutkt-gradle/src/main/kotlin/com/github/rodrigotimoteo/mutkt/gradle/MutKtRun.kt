@@ -32,6 +32,7 @@ import kotlin.time.Duration.Companion.milliseconds
 internal fun MutKtTask.runAnalysis(): AnalysisResult {
     checkTestJava()
     checkThresholdRange(failBelowScore.orNull)
+    checkEnginesRegistered()
     val production = stage(classesDirs.files, File(temporaryDir, "classes"))
     val tests = stage(testClassesDirs.files, File(temporaryDir, "test-classes"))
     val projectClasses = projectClasses(production)
