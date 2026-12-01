@@ -377,12 +377,6 @@ class RunMutationAnalysisTest {
     }
 
     @Test
-    fun `a baseline without tests does not stop the run`() {
-        val report = analysis(listOf(mutant()), FakeExecutor(baseline = { Outcome.NoTests })).run()
-        assertEquals(1, report.results.size)
-    }
-
-    @Test
     fun `an empty run skips the baseline`() {
         val executor = FakeExecutor(baseline = { Outcome.Killed("red", KillKind.EXCEPTION) })
         analysis(emptyList(), executor).run()

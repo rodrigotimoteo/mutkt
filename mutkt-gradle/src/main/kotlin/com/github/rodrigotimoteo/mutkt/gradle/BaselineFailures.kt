@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
 import com.github.rodrigotimoteo.mutkt.application.BaselineFailedException
+import com.github.rodrigotimoteo.mutkt.application.NoTestsRanException
 import org.gradle.api.GradleException
 import java.io.File
 
@@ -14,3 +15,14 @@ internal fun MutKtTask.baselineFailure(e: BaselineFailedException): Exception {
     val file = File(reportsDir.get().asFile, BASELINE_FAILURES).apply { writeText(traces) }
     return GradleException("${e.message}\nStack traces: ${file.path}", e)
 }
+
+// A red or empty baseline gets the details only the task knows; anything else surfaces as it is.
+internal fun MutKtTask.analysisFailure(
+    e: IllegalStateException,
+    tests: TestClassShapes,
+): Exception =
+    when (e) {
+        is BaselineFailedException -> baselineFailure(e)
+        is NoTestsRanException -> noTestsFailure(e, tests)
+        else -> e
+    }

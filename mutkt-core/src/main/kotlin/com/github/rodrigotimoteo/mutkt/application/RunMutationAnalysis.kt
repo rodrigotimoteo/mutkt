@@ -22,7 +22,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
-import kotlin.time.Duration
 
 /**
  * Discovers mutants, runs the tests that reach each one (all of them when coverage cannot tell) and writes the report.
@@ -61,10 +60,12 @@ public class RunMutationAnalysis(
                 generator.discover(classes, targets).filter { filters.acceptsMethod(it.className, it.methodName) },
             )
         val timeout = config.timeout
-        if (mutants.isEmpty()) return MutationReport(emptyList(), omitted, timeout = timeout).also(writer::write)
+        withoutRuns(mutants, omitted, onWarning)?.let { return it.also(writer::write) }
         val instrumented = instrumenter.instrument(classes, mutants)
         // Without a green suite every failing test would count as a kill, so nothing is scored.
         val baseline = baseline(instrumented, onWarning)
+        // Zero tests is a setup problem (engines, filters), not a result: every mutant would be NO_COVERAGE.
+        if (baseline.outcome == Outcome.NoTests) throw NoTestsRanException()
         // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
         val needed = neededDeadline(baseline.elapsed)
         val cap =
@@ -80,6 +81,22 @@ public class RunMutationAnalysis(
         reuse?.let { history?.history?.write(it.next(evaluated)) }
         return MutationReport(evaluated.map { it.result }, omitted, cap, timeout).also(writer::write)
     }
+
+    // The report when nothing can run: no mutant, or no test class, which makes every mutant NO_COVERAGE.
+    private fun withoutRuns(
+        mutants: List<Mutant>,
+        omitted: Int,
+        onWarning: (String) -> Unit,
+    ): MutationReport? =
+        when {
+            mutants.isEmpty() -> MutationReport(emptyList(), omitted, timeout = config.timeout)
+            config.hasTestClasses -> null
+            else -> {
+                onWarning(NO_TEST_CLASSES)
+                val uncovered = mutants.map { MutantResult(it, MutantStatus.NO_COVERAGE, coveredBy = emptyList()) }
+                MutationReport(uncovered, omitted, timeout = config.timeout)
+            }
+        }
 
     // The green baseline, with coverage when the instrumented classes pass too. Probes must not change behavior, but if
     // they do, the original classes decide whether the suite is green.
@@ -202,7 +219,7 @@ private const val BASELINE_TIMEOUT_FACTOR = 5
 
 private const val BASELINE_FAILED = "The tests fail on the original classes, so no mutant was scored"
 
-private const val MAX_LISTED_FAILURES = 20
+private const val NO_TEST_CLASSES = "No test classes; every mutant is NO_COVERAGE"
 
 private const val COVERAGE_LOST = "running every mutant against the whole suite"
 
@@ -232,34 +249,6 @@ private fun cause(text: String): String? =
         ?.substringBefore(STDERR_MARKER)
         ?.trim()
         ?.take(MAX_CAUSE)
-
-// Why a baseline is not green, or null when it is.
-private fun problem(
-    baseline: Baseline,
-    deadline: Duration,
-): String? {
-    val failures = baseline.failures
-    val several = failures.size > 1
-    return when (val outcome = baseline.outcome) {
-        is Outcome.Killed -> if (several) failingClasses(failures) else "the first failure is ${outcome.line()}"
-        is Outcome.LoadError -> "they cannot run: ${outcome.message}"
-        Outcome.Timeout -> {
-            val before = if (failures.isEmpty()) "" else "; before that, ${failingClasses(failures)}"
-            "they did not finish within $deadline; raise timeoutMs$before"
-        }
-        Outcome.Survived, Outcome.NoTests -> null
-    }
-}
-
-// One line per failing test class, so a suite that is red for one reason (the environment) shows it at once.
-private fun failingClasses(failures: List<Outcome.Killed>): String {
-    val shown = failures.take(MAX_LISTED_FAILURES).joinToString("") { "\n  ${it.line()}" }
-    val more = (failures.size - MAX_LISTED_FAILURES).takeIf { it > 0 }?.let { "\n  ... and $it more" }.orEmpty()
-    val count = if (failures.size == 1) "1 test class fails" else "${failures.size} test classes fail"
-    return "$count, each with its first failure:$shown$more"
-}
-
-private fun Outcome.Killed.line() = by + cause?.let { ": $it" }.orEmpty()
 
 private fun Selection.covering(): List<String>? = tests?.map { it.className }?.distinct()
 

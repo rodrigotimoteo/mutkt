@@ -12,7 +12,7 @@ The other statuses:
 |---|---|---|
 | SURVIVED | Every test that ran passed | not detected |
 | TIMEOUT | The tests did not finish within the mutant's deadline | detected |
-| NO_COVERAGE | No test reaches the mutated code, so none ran against it; also when `includeTags`, `includeTests` or `engines` select no test | not detected |
+| NO_COVERAGE | No test reaches the mutated code, so none ran against it; also when `includeTags`, `includeTests` or `engines` leave no test that reaches it (when they leave no test at all in a module with test classes, the task fails, see [dsl.md](dsl.md)) | not detected |
 | ERROR | The mutant could not be loaded or run (a `VerifyError`, a child JVM that died before the tests started), or its killing test is flaky (`flaky test <name>`) | left out |
 
 Score = (KILLED + TIMEOUT) / (all mutants − ERROR).
