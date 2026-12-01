@@ -46,7 +46,7 @@ private const val TMPDIR = "java.io.tmpdir"
  * [MAX_STALLS] runs with no Started within the preparation limit, each in a row, stop the analysis
  * ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared by all children
  * and only a run that gets past preparation resets it; failed starts do not.
- * The first child's launch is passed to [log] (see [describeLaunch]).
+ * The first child's launch and the launcher extensions a baseline skipped are passed to [log] (see [describeLaunch]).
  */
 public class ForkedTestExecutor(
     private val settings: ForkSettings,
@@ -112,6 +112,7 @@ public class ForkedTestExecutor(
         try {
             val result = onChild(deadline, "running the baseline") { ForkRequest.Baseline(it, probed) }
             val elapsed = result.elapsedMillis.milliseconds
+            result.skipped.forEach(log)
             return Baseline(result.outcome, elapsed, result.coverage, result.failures, result.traces)
         } finally {
             probed?.dir?.toFile()?.deleteRecursively()
