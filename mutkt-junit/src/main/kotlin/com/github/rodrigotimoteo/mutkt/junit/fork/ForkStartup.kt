@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.junit.fork
 
+import com.github.rodrigotimoteo.mutkt.application.TestNameFilter
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.junit.ForkSettings
 import java.nio.file.Files
@@ -16,6 +17,7 @@ internal data class ForkStartup(
     val codeSources: Map<String, Path> = emptyMap(),
     val includeTests: List<String> = emptyList(),
     val excludeTests: List<String> = emptyList(),
+    val testNameFilter: TestNameFilter = TestNameFilter(),
 ) {
     companion object {
         fun parse(file: Path): ForkStartup {
@@ -44,6 +46,7 @@ internal data class ForkStartup(
                 },
                 entries["includeTest"].orEmpty(),
                 entries["excludeTest"].orEmpty(),
+                TestNameFilter(entries["includeTestPattern"].orEmpty(), entries["excludeTestPattern"].orEmpty()),
             )
         }
 
@@ -58,6 +61,8 @@ internal data class ForkStartup(
                 "codeSource",
                 "includeTest",
                 "excludeTest",
+                "includeTestPattern",
+                "excludeTestPattern",
             )
 
         private fun Map<String, List<String>>.single(key: String): String =
@@ -77,7 +82,9 @@ internal fun startupLines(
         settings.excludeTags.map { "excludeTag=$it" } +
         settings.codeSources.map { (name, location) -> "codeSource=$name=$location" } +
         settings.includeTests.map { "includeTest=$it" } +
-        settings.excludeTests.map { "excludeTest=$it" }
+        settings.excludeTests.map { "excludeTest=$it" } +
+        settings.testNameFilter.includes.map { "includeTestPattern=$it" } +
+        settings.testNameFilter.excludes.map { "excludeTestPattern=$it" }
 
 /** The tests' loader classpath: each class directory stands where [classpath] has it, first when it has not. */
 internal fun loaderClasspath(

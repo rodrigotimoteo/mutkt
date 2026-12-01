@@ -40,6 +40,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
     // Class directories reach the child through the staged copies, so only jars and resource directories remain.
     val dependencies = testRuntimeClasspath.files.filterNot { it in classDirs }.map(File::toPath)
     val testShapes = testClassShapes(DirectoryClassSource(tests.dir).classes())
+    checkTestFilterMatches(testShapes)
     // A module without tests (the plugin applied to every subproject) reports NO_COVERAGE rather than failing.
     val config =
         analysisConfig(DirectoryClassSource(production.dir)).copy(hasTestClasses = testShapes.runnable.isNotEmpty())
@@ -189,6 +190,7 @@ internal fun MutKtTask.forkSettings(
     excludeTags = excludeTags.get().toList(),
     includeTests = includeTests.get(),
     excludeTests = excludeTests.get(),
+    testNameFilter = testNameFilter(),
     // Tools that map a code source back to sources (strikt's filepeek) only know Gradle's output directories.
     // A test class named like a main class wins, as it does in the child's loader.
     codeSources = production.origins + tests.origins,

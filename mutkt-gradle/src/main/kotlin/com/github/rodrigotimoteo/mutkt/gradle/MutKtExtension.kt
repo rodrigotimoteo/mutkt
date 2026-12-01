@@ -47,7 +47,7 @@ public abstract class MutKtExtension {
     /** Skip tests matching one of these JUnit tag expressions. */
     public abstract val excludeTags: SetProperty<String>
 
-    /** Test class globs to run; empty means all. The `test` task's filter is not read. */
+    /** Test class globs to run, within what the `test` task's filter selects; empty means all. */
     public abstract val includeTests: ListProperty<String>
 
     /** Test class globs never run. */
