@@ -14,9 +14,12 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
 private const val WAIT_SECONDS = 10L
+
+private const val SIBLING_RUN_MS = 300L
 
 private val KILLER = TestId("a.FooTest")
 
@@ -171,6 +174,28 @@ class RunMutationAnalysisFlakyTest {
             MutantResult(m, MutantStatus.KILLED, killedBy = "a.FooTest.adds", killKind = KillKind.ASSERTION),
             run(FakeExecutor(behavior = { KILLED }, original = { throw IllegalStateException("child died") })),
         )
+
+    @Test
+    fun `confirms a kill while no other mutant run is active, so interference is not flakiness`() {
+        val workers = 4
+        val together = CountDownLatch(workers)
+        val active = AtomicInteger()
+        // The mutant 0 kills at once; the others are still running when it asks for its confirmation.
+        val behavior = { mutant: Mutant ->
+            active.incrementAndGet()
+            together.countDown()
+            together.await(WAIT_SECONDS, TimeUnit.SECONDS)
+            if (mutant.id.ordinal > 0) Thread.sleep(SIBLING_RUN_MS)
+            active.decrementAndGet()
+            KILLED
+        }
+        // The original classes fail only while a sibling run is active, as a test sharing a fixed port does.
+        val original = { _: List<TestId>? -> if (active.get() > 0) KILLED else Outcome.Survived }
+        val executor = FakeExecutor(behavior = behavior, original = original)
+        val mutants = (0 until workers).map { mutant(ordinal = it) }
+        val results = analysis(executor, mutants, workers).run().results
+        assertEquals(List(workers) { MutantStatus.KILLED }, results.map { it.status })
+    }
 
     @Test
     fun `workers that kill with the same class at the same time rerun it once`() {
