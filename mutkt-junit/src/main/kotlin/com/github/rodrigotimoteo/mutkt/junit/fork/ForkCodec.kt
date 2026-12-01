@@ -14,6 +14,7 @@ private const val REPLY_READY: Int = 1
 private const val REPLY_RESULT: Int = 2
 private const val REPLY_STARTED: Int = 3
 private const val REPLY_HELLO: Int = 4
+private const val REPLY_FAILED: Int = 5
 
 internal fun writeRequest(
     out: DataOutputStream,
@@ -79,6 +80,10 @@ private fun DataOutputStream.writeReplyBody(reply: ForkReply) {
             writeInt(reply.protocolVersion)
         }
         ForkReply.Started -> writeByte(REPLY_STARTED)
+        is ForkReply.Failed -> {
+            writeByte(REPLY_FAILED)
+            writeString(reply.summary)
+        }
         is ForkReply.Result -> {
             writeByte(REPLY_RESULT)
             writeOutcome(reply.outcome)
@@ -107,6 +112,7 @@ internal fun readReply(input: DataInputStream): ForkReply? =
             REPLY_RESULT -> readResult()
             REPLY_STARTED -> ForkReply.Started
             REPLY_HELLO -> ForkReply.Hello(readString())
+            REPLY_FAILED -> ForkReply.Failed(readString())
             else -> throw ForkProtocolException("Unknown reply tag $tag")
         }
     }

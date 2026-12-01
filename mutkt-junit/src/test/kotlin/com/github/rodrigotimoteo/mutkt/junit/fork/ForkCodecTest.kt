@@ -190,6 +190,12 @@ class ForkCodecTest {
     }
 
     @Test
+    fun `failed round-trips with its summary`() {
+        val failed = ForkReply.Failed("IllegalStateException: x")
+        assertEquals(failed, roundTrip(failed))
+    }
+
+    @Test
     fun `every outcome round-trips`() {
         listOf(
             Outcome.Killed("a.CalcTest.adds", KillKind.EXCEPTION),
