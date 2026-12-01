@@ -47,15 +47,16 @@ internal fun isMutable(method: MethodNode): Boolean =
  * class, the members javac or kotlinc generates for an enum class, the forwarders of an interface implemented `by` a
  * delegate, the kotlinx.serialization plugin's serializer accessors, the kotlin-parcelize plugin's Parcelable members
  * the static wrappers that convert a function value to a Java SAM interface and the forwarders of callable references
- * converted to a Java SAM, and none of a SAM adapter, a callable-reference class or a plugin-generated serializer or
- * Parcelable creator. kotlinc (K2, and K1 with the JVM IR backend) writes no line number into data members and
- * forwarders; a member the user declares has its own. Without debug info every method lacks lines, so neither is
- * recognised. Enum members (javac gives them the declaration's line), serializer accessors, SAM wrappers and
- * reference forwarders (which have the call's line) are recognised by their bodies, the last three only in a class
- * with `@kotlin.Metadata`. Parcelable members are recognised by the class's `@Parcelize` (kept in bytecode).
+ * converted to a Java SAM, and none of a SAM adapter, a callable-reference class, a plugin-generated serializer or
+ * Parcelable creator, or a class declared in an inline function ([InlineTemplates]). kotlinc (K2, and K1 with the JVM
+ * IR backend) writes no line number into data members and forwarders; a member the user declares has its own.
+ * Without debug info every method lacks lines, so neither is recognised. Enum members (javac gives them the
+ * declaration's line), serializer accessors, SAM wrappers and reference forwarders (which have the call's line) are
+ * recognised by their bodies, the last three only in a class with `@kotlin.Metadata`. Parcelable members are
+ * recognised by the class's `@Parcelize` (kept in bytecode).
  */
-internal fun ClassNode.mutableMethods(): List<MethodNode> {
-    if (isFunctionWrapper() || isGeneratedSerializer() || isParcelizeCreator()) return emptyList()
+internal fun ClassNode.mutableMethods(templates: InlineTemplates): List<MethodNode> {
+    if (isGeneratedClass() || templates.isTemplate(this)) return emptyList()
     val kotlin = info().isKotlin
     val recognises = kotlin && methods.any { it.hasLines() }
     return methods.filter {
@@ -100,7 +101,8 @@ private fun AbstractInsnNode.readsPluginSerializer(own: String) =
 private fun ClassNode.isSamAdapter() =
     access and ACC_SYNTHETIC != 0 && "kotlin/jvm/internal/FunctionAdapter" in interfaces.orEmpty()
 
-private fun ClassNode.isFunctionWrapper() = isSamAdapter() || isCallableReference()
+private fun ClassNode.isGeneratedClass() =
+    isSamAdapter() || isCallableReference() || isGeneratedSerializer() || isParcelizeCreator()
 
 private fun ClassNode.isGeneratedMember(method: MethodNode) =
     !method.hasLines() && (DATA_MEMBER.matches(method.name + method.desc) || isDelegationForwarder(name, method))

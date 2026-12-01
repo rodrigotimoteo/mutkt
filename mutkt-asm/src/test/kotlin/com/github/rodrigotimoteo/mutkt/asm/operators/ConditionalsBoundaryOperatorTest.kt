@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.asm.operators
 
+import com.github.rodrigotimoteo.mutkt.asm.NoClasses
 import com.github.rodrigotimoteo.mutkt.asm.discover
 import com.github.rodrigotimoteo.mutkt.asm.mutate
 import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
@@ -65,7 +66,7 @@ class ConditionalsBoundaryOperatorTest {
         vararg args: Any?,
     ): Any? {
         val site = discover(source, op).single { it.methodName == method }
-        val mutant = mutate(source, op, site) { null }
+        val mutant = mutate(source, op, site, NoClasses)
         return loadAndInvoke(classes + ("SourceKt" to mutant), "SourceKt", method, *args)
     }
 
@@ -122,7 +123,7 @@ class ConditionalsBoundaryOperatorTest {
             ordinal: Int,
             vararg args: Any?,
         ): Any? {
-            val mutant = mutate(source, op, found[ordinal]) { null }
+            val mutant = mutate(source, op, found[ordinal], NoClasses)
             return loadAndInvoke(classes + ("SourceKt" to mutant), "SourceKt", "twoSites", *args)
         }
 

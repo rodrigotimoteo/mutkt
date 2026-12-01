@@ -40,11 +40,14 @@ public class AsmCoverageInstrumenter(
     ): Instrumented {
         val byName = classes.associate { it.name to it.bytes }
         val hierarchy = hierarchyOf(byName, classpath)
+        val templates = InlineTemplates(hierarchy)
         val once = inLazyInitialiser(byName)
         val sited = mutants.groupBy { it.className }
         for ((name, inClass) in sited) require(name in byName) { "No class $name for mutant ${inClass.first().id}" }
         val probed =
-            byName.toSortedMap().mapValues { (name, bytes) -> probed(name, bytes, sited[name].orEmpty(), hierarchy) }
+            byName.toSortedMap().mapValues { (name, bytes) ->
+                probed(name, bytes, sited[name].orEmpty(), hierarchy, templates)
+            }
         val done = probed.values.filterNotNull()
         val probes = done.flatMap { it.second.entries }.associate { it.key to it.value }
         return Instrumented(
@@ -63,9 +66,10 @@ public class AsmCoverageInstrumenter(
         bytes: ByteArray,
         mutants: List<Mutant>,
         hierarchy: Hierarchy,
+        templates: InlineTemplates,
     ): Pair<ClassFile, Map<MutantId, Probe>>? =
         try {
-            rewrite(name, parse(bytes), mutants, hierarchy)
+            rewrite(name, parse(bytes), mutants, hierarchy, templates)
         } catch (e: Exception) {
             if (mutants.isEmpty() || e.isProbeLimit()) null else throw e
         }
@@ -75,10 +79,11 @@ public class AsmCoverageInstrumenter(
         node: ClassNode,
         mutants: List<Mutant>,
         hierarchy: Hierarchy,
+        templates: InlineTemplates,
     ): Pair<ClassFile, Map<MutantId, Probe>>? {
         val entries = node.methods.filter { it.instructions.size() > 0 }
         if (entries.isEmpty() || !node.canHoldProbes()) return null
-        val (probes, sites) = siteProbes(name, node, mutants, hierarchy)
+        val (probes, sites) = siteProbes(name, node, mutants, hierarchy, templates)
         // Every method sets the one last slot, after the site probes: reach is per class, and a mutant's probe does not
         // depend on how many methods its class has.
         entries.forEach { it.insertEntryProbe(node, sites) }
@@ -92,6 +97,7 @@ public class AsmCoverageInstrumenter(
         node: ClassNode,
         mutants: List<Mutant>,
         hierarchy: Hierarchy,
+        templates: InlineTemplates,
     ): Pair<Map<MutantId, Probe>, Int> {
         if (mutants.isEmpty()) return emptyMap<MutantId, Probe>() to 0
         val cls = node.info(hierarchy)
@@ -100,7 +106,15 @@ public class AsmCoverageInstrumenter(
         val probes =
             mutants.associate { mutant ->
                 val id = mutant.id
-                val located = node.locate(operatorOf(mutant), cls, id.methodName, id.methodDescriptor, id.ordinal)
+                val located =
+                    node.locate(
+                        operatorOf(mutant),
+                        cls,
+                        templates,
+                        id.methodName,
+                        id.methodDescriptor,
+                        id.ordinal,
+                    )
                 val spot = located.method to located.sites.map { it.instruction }
                 mutant.id to Probe(name, spots.getOrPut(spot) { spots.size })
             }

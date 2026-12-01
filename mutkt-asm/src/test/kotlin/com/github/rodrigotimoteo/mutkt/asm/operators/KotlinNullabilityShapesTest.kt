@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.asm.operators
 
+import com.github.rodrigotimoteo.mutkt.asm.NoClasses
 import com.github.rodrigotimoteo.mutkt.asm.discover
 import com.github.rodrigotimoteo.mutkt.asm.mutate
 import com.github.rodrigotimoteo.mutkt.asm.parse
@@ -110,7 +111,7 @@ class KotlinNullabilityShapesTest {
         val found = discover(java, NullReturnsOperator).single()
 
         assertEquals(emptyList<Any>(), discover(java, EmptyReturnsOperator))
-        val changed = mutate(java, NullReturnsOperator, found) { null }
+        val changed = mutate(java, NullReturnsOperator, found, NoClasses)
 
         assertEquals("j", loadAndInvoke(mapOf("JavaNotNull" to java), "JavaNotNull", "name"))
         assertNull(loadAndInvoke(mapOf("JavaNotNull" to changed), "JavaNotNull", "name"))

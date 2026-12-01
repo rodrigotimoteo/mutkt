@@ -43,7 +43,7 @@ internal class OperatorUniquenessTest {
         corpus.values.flatMap { bytes ->
             val node = parse(bytes)
             val cls = node.info(hierarchy)
-            node.mutableMethods().flatMap { method ->
+            node.mutableMethods(InlineTemplates(NoClasses)).flatMap { method ->
                 val claims =
                     operators.flatMap { op ->
                         op

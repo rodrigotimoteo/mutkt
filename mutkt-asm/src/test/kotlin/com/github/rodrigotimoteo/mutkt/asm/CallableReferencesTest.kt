@@ -77,7 +77,14 @@ class CallableReferencesTest {
 
         assertEquals(REFERENCE_BASES, references.values.map { it.superName.removePrefix(INTERNAL) }.toSet())
         assertTrue(references.values.all { node -> node.methods.any(::isMutable) })
-        assertEquals(emptyList<String>(), references.filterValues { it.mutableMethods().isNotEmpty() }.keys.toList())
+        assertEquals(
+            emptyList<String>(),
+            references
+                .filterValues {
+                    it.mutableMethods(InlineTemplates(NoClasses)).isNotEmpty()
+                }.keys
+                .toList(),
+        )
     }
 
     @Test
@@ -101,13 +108,13 @@ class CallableReferencesTest {
             parse(compileKotlin(source, kotlincArguments = listOfNotNull(lambdas.ifEmpty { null })).getValue("Sam"))
 
         assertTrue(keys(node.methods.filter(::isMutable)).containsAll(FORWARDERS))
-        assertEquals(emptySet<String>(), keys(node.mutableMethods()) intersect FORWARDERS)
+        assertEquals(emptySet<String>(), keys(node.mutableMethods(InlineTemplates(NoClasses))) intersect FORWARDERS)
     }
 
     // The lambda and the local function have a forwarder's body, but not its name.
     @Test
     fun `a lambda and a local function that only call another function stay mutable`() {
-        val mutable = keys(parse(classes.getValue("Sam")).mutableMethods())
+        val mutable = keys(parse(classes.getValue("Sam")).mutableMethods(InlineTemplates(NoClasses)))
 
         assertTrue(mutable.containsAll(listOf("lambda\$lambda\$0(I)I", "local\$twice(I)I")), mutable.toString())
     }
@@ -121,7 +128,10 @@ class CallableReferencesTest {
             m.instructions.filterIsInstance<LineNumberNode>().forEach(m.instructions::remove)
         }
 
-        assertEquals(emptySet<String>(), keys(parse(node.toBytes()).mutableMethods()) intersect FORWARDERS)
+        assertEquals(
+            emptySet<String>(),
+            keys(parse(node.toBytes()).mutableMethods(InlineTemplates(NoClasses))) intersect FORWARDERS,
+        )
     }
 
     private companion object {

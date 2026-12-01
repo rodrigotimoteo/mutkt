@@ -11,15 +11,17 @@ internal class Located(
 )
 
 /** Finds site [ordinal] of [op] in the mutable method [methodName][descriptor] of this class ([cls]). */
+@Suppress("LongParameterList")
 internal fun ClassNode.locate(
     op: Operator,
     cls: ClassInfo,
+    templates: InlineTemplates,
     methodName: String,
     descriptor: String,
     ordinal: Int,
 ): Located {
     val method =
-        checkNotNull(mutableMethods().singleOrNull { it.name == methodName && it.desc == descriptor }) {
+        checkNotNull(mutableMethods(templates).singleOrNull { it.name == methodName && it.desc == descriptor }) {
             "No mutable method $name.$methodName$descriptor"
         }
     val sites = sitesOf(op, cls, method, SourceMap(this))

@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.asm.filters
 
 import com.github.rodrigotimoteo.mutkt.asm.Found
+import com.github.rodrigotimoteo.mutkt.asm.NoClasses
 import com.github.rodrigotimoteo.mutkt.asm.Operators
 import com.github.rodrigotimoteo.mutkt.asm.discover
 import com.github.rodrigotimoteo.mutkt.asm.mutate
@@ -154,7 +155,7 @@ class CoroutineFiltersTest {
     @Test
     fun `ordinals index the filtered sites in discover and mutate`() {
         val site = discover(file, NegateConditionalsOperator).single { it.methodName == "twice" }
-        val bytes = mutate(file, NegateConditionalsOperator, site) { null }
+        val bytes = mutate(file, NegateConditionalsOperator, site, NoClasses)
 
         assertEquals(0, site.ordinal)
         // leaf(5) = 6 > 3, so 6 + leaf(6); the mutant takes the else branch.

@@ -48,16 +48,17 @@ class SourceMapShapesTest {
     fun `only regenerated classes lose sites to the map`(
         @TempDir dir: Path,
     ) {
-        // A class, not a top-level function: compileKotlin keeps no .kotlin_module to find a file facade by.
+        // A class, not a top-level function: compileKotlin keeps no .kotlin_module to find a file facade by. Its let
+        // lambda, copied into the user's lambda of the flow copy, is left to the map: the filters keep lambda bodies.
         val other =
             compileKotlin(
-                "object Lib { inline fun bump(x: Int, f: (Int) -> Int): Int = f(x) + 1 }",
+                "object Lib { inline fun bump(x: Int, f: (Int) -> Int): Int = f(x).let { it + 1 } }",
                 fileName = "Other.kt",
             )
         other.forEach { (name, bytes) -> Files.write(dir.resolve("$name.class"), bytes) }
         val classes =
             compileKotlin(
-                body + "\nfun bumped(n: Int) = Lib.bump(n) { it * 2 }\n",
+                body + "\nfun bumped(f: Flow<Int>) = f.map { n -> Lib.bump(n) { it * 2 } }\n",
                 inheritClassPath = true,
                 classpath = listOf(dir),
             )
