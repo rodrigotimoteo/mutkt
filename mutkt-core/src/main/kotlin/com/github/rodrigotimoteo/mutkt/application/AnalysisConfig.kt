@@ -1,6 +1,8 @@
 package com.github.rodrigotimoteo.mutkt.application
 
 import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /** Settings of one analysis run; [timeout] bounds the per-mutant deadline. */
 public data class AnalysisConfig(
@@ -13,3 +15,20 @@ public data class AnalysisConfig(
         require(parallelism >= 1) { "parallelism must be at least 1: $parallelism" }
     }
 }
+
+/** A configured timeoutMs is a hard bound; the default only a floor that grows with the tests, up to 10 minutes. */
+internal fun TimeoutSetting.ceiling(): TimeoutSetting =
+    if (isDefault) copy(limit = maxOf(limit, DEFAULT_CEILING)) else this
+
+/**
+ * The baseline runs the whole suite on a cold JVM: 5 times an explicit timeoutMs. A default timeoutMs says nothing
+ * about the suite's length, so the baseline gets a generous fixed deadline instead of 5 times the default floor.
+ */
+internal fun TimeoutSetting.baselineDeadline(): Duration =
+    if (isDefault) DEFAULT_BASELINE_DEADLINE else limit * BASELINE_TIMEOUT_FACTOR
+
+private val DEFAULT_CEILING = 10.minutes
+
+private val DEFAULT_BASELINE_DEADLINE = 30.minutes
+
+private const val BASELINE_TIMEOUT_FACTOR = 5

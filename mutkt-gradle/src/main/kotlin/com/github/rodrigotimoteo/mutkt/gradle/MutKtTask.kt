@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
+import com.github.rodrigotimoteo.mutkt.report.cappedFailure
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
@@ -84,6 +85,7 @@ public abstract class MutKtTask : DefaultTask() {
 
     /** See [MutKtExtension.timeoutMs]. */
     @get:Input
+    @get:Optional
     public abstract val timeoutMs: Property<Long>
 
     /** See [MutKtExtension.maxMutantsPerClass]. */
@@ -248,7 +250,8 @@ public abstract class MutKtTask : DefaultTask() {
     ): String? {
         // Every error is a mutant the tests never ran against: not a clean build.
         if (result.mutants > 0 && result.errors == result.mutants) {
-            return "All ${result.mutants} mutants ended in ERROR: none loaded or ran, see the report"
+            return result.cappedBelowTests?.let(::cappedFailure)
+                ?: "All ${result.mutants} mutants ended in ERROR: none loaded or ran, see the report"
         }
         if (result.score == null) {
             val note = if (failBelowScore.isPresent) "; failBelowScore is not applied" else ""

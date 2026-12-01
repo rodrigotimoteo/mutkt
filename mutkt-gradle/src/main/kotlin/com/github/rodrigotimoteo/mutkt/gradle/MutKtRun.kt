@@ -12,7 +12,6 @@ import com.github.rodrigotimoteo.mutkt.asm.AsmCoverageInstrumenter
 import com.github.rodrigotimoteo.mutkt.asm.AsmMutantGenerator
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
-import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import com.github.rodrigotimoteo.mutkt.junit.ForkSettings
 import com.github.rodrigotimoteo.mutkt.junit.ForkedTestExecutor
 import com.github.rodrigotimoteo.mutkt.junit.PROBE_REGISTRY
@@ -21,13 +20,11 @@ import com.github.rodrigotimoteo.mutkt.report.FileSourceLookup
 import com.github.rodrigotimoteo.mutkt.report.GithubAnnotationWriter
 import com.github.rodrigotimoteo.mutkt.report.SarifReportWriter
 import com.github.rodrigotimoteo.mutkt.report.StrykerReportWriter
-import com.github.rodrigotimoteo.mutkt.report.deadlineWarning
 import org.gradle.api.GradleException
 import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlin.time.Duration.Companion.milliseconds
 
 internal fun MutKtTask.runAnalysis(): AnalysisResult {
     checkTestJava()
@@ -62,8 +59,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
             ForkedTestExecutor(settings, infoLog).use { executor ->
                 try {
                     RunMutationAnalysis(source, generator, instrumenter, executor, writer, config, history)
-                        // Logged as soon as the baseline ends so a long run shows the hint before its mutants.
-                        .run(onDeadlineCap = { logger.warn(deadlineWarning(it)) }, onWarning = { logger.warn(it) })
+                        .runLogged(logger)
                 } catch (e: TestExecutionStopped) {
                     throw GradleException(e.message.orEmpty(), e)
                 } catch (e: IllegalStateException) {
@@ -109,6 +105,7 @@ private class ReportTexts {
         report.score,
         report.results.size,
         report.results.count { it.status == MutantStatus.ERROR },
+        report.cappedBelowTests(),
         json.toString(),
         html.toString(),
         sarif.toString(),
@@ -155,8 +152,7 @@ private fun MutKtTask.analysisConfig(source: ClassSource) =
             excludedMethods = excludedMethods.get().toSet(),
             maxMutantsPerClass = maxMutantsPerClass.orNull,
         ),
-        // A convention cannot tell an explicit 60000 from none, so the value decides; both mean the same deadline.
-        TimeoutSetting(timeoutMs.get().milliseconds, isDefault = timeoutMs.get() == DEFAULT_TIMEOUT_MS),
+        timeoutSetting(),
         threads.orNull ?: Runtime.getRuntime().availableProcessors(),
     )
 

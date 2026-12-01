@@ -21,7 +21,7 @@ import com.github.rodrigotimoteo.mutkt.domain.OperatorId
 import java.util.Collections
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 private val OPERATOR = OperatorId("op")
 
@@ -90,7 +90,7 @@ internal class FakeInstrumenter(
 @Suppress("LongParameterList")
 internal class FakeExecutor(
     private val baseline: () -> Outcome = { Outcome.Survived },
-    private val baselineElapsed: Duration = 1.minutes,
+    private val baselineElapsed: Duration = 1.seconds,
     private val coverage: Coverage? = null,
     private val instrumentedBaseline: () -> Outcome = baseline,
     private val original: (List<TestId>?) -> Outcome = { Outcome.Survived },

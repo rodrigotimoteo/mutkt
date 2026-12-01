@@ -26,7 +26,8 @@ class MutKtPluginTest {
         val mutkt = project.mutkt()
 
         assertFalse(mutkt.threads.isPresent)
-        assertEquals(60_000L, mutkt.timeoutMs.get())
+        // Unset, so a task can tell the default from an explicit 60000.
+        assertFalse(mutkt.timeoutMs.isPresent)
         assertEquals(setOf("junit-jupiter"), mutkt.engines.get())
         assertTrue(mutkt.targetClasses.get().isEmpty())
         // The generated-class globs are Android only; generated sources are skipped everywhere.

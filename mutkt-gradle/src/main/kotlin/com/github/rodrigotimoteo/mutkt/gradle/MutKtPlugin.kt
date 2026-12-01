@@ -4,14 +4,14 @@ import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 
-/** The `timeoutMs` a build that does not set it gets. */
+/** The `timeoutMs` a build that does not set it gets: a floor that grows with the tests, see the DSL docs. */
 internal const val DEFAULT_TIMEOUT_MS = 60_000L
 
 /** Registers the `mutkt` extension and the `mutkt` task, for the java plugin or for one Android variant. */
 public class MutKtPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val mutkt = project.extensions.create("mutkt", MutKtExtension::class.java)
-        mutkt.timeoutMs.convention(DEFAULT_TIMEOUT_MS)
+        // No convention: an unset timeoutMs is a default that follows the tests, an explicit 60000 a hard bound.
         mutkt.engines.convention(DEFAULT_ENGINES)
         mutkt.reports.console.convention(true)
         mutkt.variant.convention("debug")

@@ -29,7 +29,7 @@ public abstract class MutKtExtension {
     /** Parallel test runs; unset means the available processors, resolved at run time. */
     public abstract val threads: Property<Int>
 
-    /** Per-mutant deadline in milliseconds. */
+    /** Per-mutant deadline in milliseconds; unset, 60000 as a floor that grows with the tests. */
     public abstract val timeoutMs: Property<Long>
 
     /** Cap on mutants per class; unset means unlimited. */
