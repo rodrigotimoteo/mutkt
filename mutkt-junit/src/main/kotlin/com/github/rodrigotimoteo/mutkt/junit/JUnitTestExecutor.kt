@@ -17,7 +17,6 @@ import org.junit.platform.launcher.TagFilter
 import org.junit.platform.launcher.core.LauncherConfig
 import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder.request
 import org.junit.platform.launcher.core.LauncherFactory
-import java.lang.reflect.Modifier
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -77,6 +76,7 @@ public class JUnitTestExecutor(
 
     private val classpath = classpath.toList()
     private val codeSources = codeSources.toMap()
+    private val drivers = JdbcDrivers(this.classpath, classes.keys)
 
     @Volatile private var closed = false
 
@@ -101,21 +101,24 @@ public class JUnitTestExecutor(
     ): Baseline = baseline(deadline, instrumented) {}
 
     // [onExecuting] runs once on the worker when the tests are discovered and the deadline is about to start; it is
-    // skipped when the mutant or a test class fails to link. The fork protocol reports it as Started.
+    // skipped when the mutant or a test class fails to link. The fork protocol reports it as Started. [onSkipped] gets
+    // a JDBC driver that cannot load (see [JdbcDrivers]).
     internal fun run(
         mutant: Mutant,
         bytes: ByteArray,
         deadline: Duration,
         tests: List<TestId>?,
+        onSkipped: (String) -> Unit = {},
         onExecuting: () -> Unit,
     ): TimedOutcome {
         tests?.forEach { require(it.className in testNameSet) { "No test class ${it.className}" } }
         if (mutant.className in testNameSet) return TimedOutcome(Outcome.NoTests, Duration.ZERO)
-        val request = Request(mutant.id.toString(), classes + (mutant.className to bytes), mutant.className, tests)
+        val loaded = classes + (mutant.className to bytes)
+        val request = Request(mutant.id.toString(), loaded, mutant.className, tests, onDriverFailed = onSkipped)
         return launch(request, deadline, onExecuting).let { TimedOutcome(it.outcome, it.elapsed) }
     }
 
-    // [onSkipped] gets each launcher extension that cannot load.
+    // [onSkipped] gets each launcher extension and JDBC driver that cannot load.
     internal fun baseline(
         deadline: Duration,
         instrumented: Instrumented?,
@@ -125,7 +128,14 @@ public class JUnitTestExecutor(
         val probed = instrumented?.classes?.filterNot { it.name in testNameSet }
         val loaded = classes + probed.orEmpty().associate { it.name to it.bytes }
         val request =
-            Request("the baseline", loaded, probed = probed?.map { it.name }, everyClass = true, onSkipped = onSkipped)
+            Request(
+                "the baseline",
+                loaded,
+                probed = probed?.map { it.name },
+                everyClass = true,
+                onSkipped = onSkipped,
+                onDriverFailed = onSkipped,
+            )
         return launch(request, deadline, onExecuting)
     }
 
@@ -136,7 +146,8 @@ public class JUnitTestExecutor(
     ): Baseline {
         require(deadline.isPositive()) { "Deadline must be positive, was $deadline" }
         check(!closed) { "JUnitTestExecutor is closed, cannot run ${request.label}" }
-        val (label, loaded) = request
+        val label = request.label
+        val loaded = request.loaded + drivers.forRun()
         return projectLoader(classpath, JUnitTestExecutor::class.java.classLoader, loaded, codeSources).use { loader ->
             val started = CountDownLatch(1)
             val task =
@@ -199,7 +210,7 @@ public class JUnitTestExecutor(
                 return Executed(Outcome.LoadError(e.toString()))
             }
         val coverage = request.probed?.let { CoverageListener(ProbeReader(it)) }
-        val outcome = runTests(types, executing, coverage, request)
+        val outcome = drivers.open(loader, request.onDriverFailed).use { runTests(types, executing, coverage, request) }
         return Executed(outcome, coverage?.coverage(), request.failures.toList(), request.traces.toMap())
     }
 
@@ -235,7 +246,7 @@ public class JUnitTestExecutor(
     // [linked] is the mutated class, linked before the tests run; null when nothing is replaced. [tests] are the tests
     // to run, in order (all when null); the probes of [probed] are read, and only when it is not null. [everyClass]
     // goes on past a failing test class; [failures] collects the first failure of each, read on timeout too, and
-    // [traces] their stack traces by test class.
+    // [traces] their stack traces by test class. [onSkipped] gets launcher extensions, [onDriverFailed] JDBC drivers.
     private data class Request(
         val label: String,
         val loaded: Map<String, ByteArray>,
@@ -246,6 +257,7 @@ public class JUnitTestExecutor(
         val failures: MutableList<Outcome.Killed> = CopyOnWriteArrayList(),
         val traces: MutableMap<String, String> = ConcurrentHashMap(),
         val onSkipped: (String) -> Unit = {},
+        val onDriverFailed: (String) -> Unit = {},
     )
 
     private data class Executed(
@@ -276,18 +288,6 @@ public class JUnitTestExecutor(
             .configurationParameter("junit.jupiter.execution.parallel.enabled", "false")
             .build()
 }
-
-// @Nested classes run through their enclosing class; selecting them too would run them twice.
-private fun isRunnableRoot(type: Class<*>) =
-    !type.isSynthetic &&
-        !type.isAnonymousClass &&
-        (type.enclosingClass == null || Modifier.isStatic(type.modifiers))
-
-// A class that any entry names whole runs whole, else only its listed methods; classes keep their first position.
-private fun methodsByClass(tests: List<TestId>): Map<String, List<String>> =
-    tests.groupBy { it.className }.mapValues { (_, tests) ->
-        if (tests.any { it.isClass }) emptyList() else tests.mapNotNull { it.method }
-    }
 
 // A Platform before 1.8 lacks the extension API launcherConfig uses (NoClassDefFoundError, NoSuchMethodError): it
 // registers its extensions itself, failing on one that cannot load, as before. Kept out of LauncherExtensions.kt so

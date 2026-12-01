@@ -101,6 +101,8 @@ Known issue: on some Android apps, Robolectric tests that load Android resources
 
 Yes. Each run loads the dependency jars again in its own class loader, so a library's JVM-wide statics start empty in every run: a Koin `GlobalContext` started by `startKoin` with no `stopKoin`, or Spring's test context cache, never hands a later mutant the classes of an earlier one. Plain JVM statics outside that loader (system properties, security providers) do carry over within a child JVM; Robolectric is the known case and gets a fresh JVM per run (above).
 
+JDBC drivers are one such JDK static that MutKt handles: `java.sql.DriverManager` reads the drivers' `META-INF/services/java.sql.Driver` files once per JVM and gives a caller only the drivers its class loader can see, so a later run's `DriverManager.getDriver` or `getConnection` (as connection pools such as HikariCP call it with just a `jdbcUrl`) would fail with `No suitable driver`. The first run in a child JVM leaves the lookup to DriverManager; each later run loads the drivers its classpath declares in service files before its tests and deregisters them after. A driver that cannot load is named in the `--info` log. A driver named only in the `jdbc.drivers` system property, without a service file, is not found; load it with `Class.forName` or set the pool's `driverClassName`.
+
 `@QuarkusTest` is not supported: Quarkus starts the application in its own class loader, built from the build's class directories, so those tests run the original classes rather than the mutant and every mutant they reach would survive. Tag them and leave them out with `excludeTags`; plain unit tests in a Quarkus project run as usual.
 
 ## Why was a class skipped?

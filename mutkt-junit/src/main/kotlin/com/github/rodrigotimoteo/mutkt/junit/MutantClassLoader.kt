@@ -27,6 +27,8 @@ internal class MutantClassLoader(
 
     @Volatile private var closed = false
 
+    fun defines(name: String): Boolean = name in mutatedClasses
+
     // Not registered parallel-capable, so getClassLoadingLock is loader-wide.
     override fun loadClass(
         name: String,
