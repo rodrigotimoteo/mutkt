@@ -107,8 +107,13 @@ private fun MutKtTask.readTestSettings(test: Provider<Test>) {
     // mocking library's, stay because the tests may not run without them.
     testJvmArgs.set(test.map { it.allJvmArgs.filterNot(::isCoverageAgent) })
     testWorkingDir.set(test.map { it.workingDir.absolutePath })
-    // The task passes each value as its string.
-    testEnvironment.set(test.map { tests -> tests.environment.mapValues { (_, value) -> "$value" } })
+    testEnvironment.set(
+        test.map { tests ->
+            // Not System.getenv: Gradle tracks each variable read through it as a configuration-cache input.
+            val daemon = ProcessBuilder().environment()
+            taskEnvironment(tests.environment, daemon::get)
+        },
+    )
     testIncludePatterns.set(test.map { it.filter.includePatterns })
     testExcludePatterns.set(test.map { it.filter.excludePatterns })
     testFailOnNoMatchingTests.set(test.map { it.filter.isFailOnNoMatchingTests })
@@ -138,6 +143,18 @@ private fun MutKtTask.readTestSettings(test: Provider<Test>) {
         },
     )
 }
+
+/**
+ * What [environment] (the test task's, a copy of the configuring daemon's plus its own entries) sets or changes
+ * against the [daemon]'s variables, each value as the task passes it: its string. The children inherit the rest when
+ * they start, so a configuration-cache entry holds neither the daemon's variables (secrets among them) nor an old
+ * daemon's values. A variable the task removes stays set.
+ */
+internal fun taskEnvironment(
+    environment: Map<String, Any?>,
+    daemon: (String) -> String?,
+): Map<String, String> =
+    environment.mapValues { (_, value) -> "$value" }.filter { (name, value) -> daemon(name) != value }
 
 // JaCoCo's jacocoagent.jar, Kover's kover-jvm-agent and the IntelliJ coverage agent Kover used.
 private val COVERAGE_AGENT = Regex("jacoco|kover|intellij-coverage", RegexOption.IGNORE_CASE)

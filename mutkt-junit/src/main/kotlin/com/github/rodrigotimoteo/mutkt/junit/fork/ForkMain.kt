@@ -100,7 +100,7 @@ private fun serve(
         startup.codeSources,
         ClassFilters(startup.includeTests.map(::Glob), startup.excludeTests.map(::Glob)),
         startup.testNameFilter,
-    ).use { runForkLoop(input, output, it, classPath = classPath) }
+    ).use { runForkLoop(input, output, it, classPath::expose) }
 }
 
 // The parent learns from the channel why this child ends: its output tail may be cut, and exit code 3 alone reads as a
@@ -133,13 +133,13 @@ private fun report(e: Throwable) = e.printStackTrace()
 
 /**
  * Announces readiness, then answers each run request until shutdown or a clean end of input; a result asks the parent
- * to retire this child when [retire] says so after the run. [classPath], in a child only, shows each run's mutant.
+ * to retire this child when [retire] says so after the run. [exposeMutant] gets each run's mutated class, then null.
  */
 internal fun runForkLoop(
     input: DataInputStream,
     output: DataOutputStream,
     executor: JUnitTestExecutor,
-    classPath: ChildClassPath? = null,
+    exposeMutant: (ClassFile?) -> Unit,
     retire: () -> Boolean = ::needsRetirement,
 ) {
     writeReply(output, ForkReply.Ready())
@@ -149,12 +149,12 @@ internal fun runForkLoop(
                 val deadline = request.timeoutMillis.milliseconds
                 val started = { writeReply(output, ForkReply.Started) }
                 val skipped = CopyOnWriteArrayList<String>()
-                classPath?.expose(ClassFile(request.mutant.className, request.bytes))
+                exposeMutant(ClassFile(request.mutant.className, request.bytes))
                 val result =
                     try {
                         executor.run(request.mutant, request.bytes, deadline, request.tests, skipped::add, started)
                     } finally {
-                        classPath?.expose(null)
+                        exposeMutant(null)
                     }
                 val elapsed = result.elapsed.inWholeMilliseconds
                 writeReply(output, ForkReply.Result(result.outcome, elapsed, retire(), skipped = skipped))

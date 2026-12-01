@@ -24,23 +24,41 @@ class MutKtTestEnvironmentTest {
     }
 
     @Test
-    fun `the entries the test task sets or changes are forwarded, the daemon's own are not repeated`() {
-        val inherited = System.getenv().keys.first()
-        project.tasks.named("test", GradleTest::class.java).configure {
-            it.environment("MUTKT_ONLY_ON_TASK", "secret")
-            // A non-string value reaches the JVM as its string, as the test task passes it.
-            it.environment("MUTKT_NUMBER", 42)
-            it.environment(inherited, System.getenv(inherited) + "-changed")
-        }
+    fun `only what the task sets or changes is kept, each value as a string`() {
+        val daemon = mapOf("PATH" to "/bin", "HOME" to "/home/a")
+        val environment = mapOf("PATH" to "/bin", "HOME" to "/elsewhere", "ON_TASK" to "secret", "NUMBER" to 42)
 
         assertEquals(
-            mapOf(
-                "MUTKT_ONLY_ON_TASK" to "secret",
-                "MUTKT_NUMBER" to "42",
-                inherited to System.getenv(inherited) + "-changed",
-            ),
-            forkEnvironment(),
+            mapOf("HOME" to "/elsewhere", "ON_TASK" to "secret", "NUMBER" to "42"),
+            taskEnvironment(environment, daemon::get),
         )
+    }
+
+    // A configuration-cache entry stores this map; a variable the task did not touch must not be in it, or a later
+    // daemon's own value would be overridden by the one the entry was stored with.
+    @Test
+    fun `a variable the task left alone is not stored, so a later daemon's value stands`() {
+        val configuring = mapOf("TOKEN" to "old-daemon", "MODE" to "a")
+        val stored = taskEnvironment(configuring + ("ON_TASK" to "x"), configuring::get)
+
+        assertEquals(mapOf("ON_TASK" to "x"), stored)
+    }
+
+    @Test
+    fun `the stored entries are forwarded as they are`() {
+        // Equal to the daemon's value now, as after a reuse under another daemon: still forwarded, the task set it.
+        val name = System.getenv().keys.first()
+        val stored = mapOf("MUTKT_STORED" to "v", name to System.getenv(name))
+        task.testEnvironment.set(stored)
+
+        assertEquals(stored, forkEnvironment())
+    }
+
+    @Test
+    fun `the test task's own entries reach the fork settings`() {
+        project.tasks.named("test", GradleTest::class.java).configure { it.environment("MUTKT_ONLY_ON_TASK", "v") }
+
+        assertEquals(mapOf("MUTKT_ONLY_ON_TASK" to "v"), forkEnvironment())
     }
 
     @Test

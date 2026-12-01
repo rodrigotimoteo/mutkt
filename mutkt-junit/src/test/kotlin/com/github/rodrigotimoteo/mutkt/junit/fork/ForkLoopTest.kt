@@ -48,7 +48,7 @@ class ForkLoopTest {
         retire: Boolean = false,
     ): List<ForkReply> {
         val buffer = ByteArrayOutputStream()
-        runForkLoop(input(*requests), DataOutputStream(buffer), executor()) { retire }
+        runForkLoop(input(*requests), DataOutputStream(buffer), executor(), exposeMutant = {}) { retire }
         val stream = DataInputStream(ByteArrayInputStream(buffer.toByteArray()))
         // Elapsed times vary; the baseline's own is checked through the executor.
         return generateSequence { readReply(stream) }
@@ -114,7 +114,7 @@ class ForkLoopTest {
     fun `a truncated frame is a protocol error`() {
         val truncated = DataInputStream(ByteArrayInputStream(byteArrayOf(0, 0, 0, 9, 1)))
         assertThrows<ForkProtocolException> {
-            runForkLoop(truncated, DataOutputStream(ByteArrayOutputStream()), executor())
+            runForkLoop(truncated, DataOutputStream(ByteArrayOutputStream()), executor(), exposeMutant = {})
         }
     }
 }

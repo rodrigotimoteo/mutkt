@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
 import com.github.rodrigotimoteo.mutkt.application.TestNameFilter
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -29,6 +30,14 @@ class ForkSettingsTest {
         includeTests = includeTests,
         excludeTests = excludeTests,
     )
+
+    @Test
+    fun `the text form names the environment variables but hides their values`() {
+        val text = settings().copy(environment = mapOf("API_TOKEN" to "s3cret")).toString()
+
+        assertTrue("API_TOKEN" in text, text)
+        assertFalse("s3cret" in text, text)
+    }
 
     private fun message(block: () -> Unit) = assertThrows<IllegalArgumentException> { block() }.message.orEmpty()
 
