@@ -5,11 +5,7 @@ import com.github.rodrigotimoteo.mutkt.asm.Operator
 import com.github.rodrigotimoteo.mutkt.asm.Site
 import com.github.rodrigotimoteo.mutkt.domain.OperatorId
 import org.objectweb.asm.Opcodes.INVOKESTATIC
-import org.objectweb.asm.Opcodes.POP
-import org.objectweb.asm.Opcodes.POP2
 import org.objectweb.asm.Type
-import org.objectweb.asm.tree.InsnList
-import org.objectweb.asm.tree.InsnNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
 
@@ -40,8 +36,7 @@ internal object DataClassCopyOperator : Operator {
     ) {
         val call = site.instruction as MethodInsnNode
         val arguments = Type.getArgumentTypes(call.desc).drop(if (call.opcode == INVOKESTATIC) 1 else 0)
-        val pops = InsnList().apply { arguments.reversed().forEach { add(InsnNode(if (it.size == 2) POP2 else POP)) } }
-        method.instructions.insertBefore(call, pops)
+        method.instructions.insertBefore(call, pops(arguments))
         method.instructions.remove(call)
     }
 }
