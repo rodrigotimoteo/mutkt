@@ -22,6 +22,9 @@ class DataClassMembersTest {
             }
             data object Single
             @JvmInline value class Meters(val v: Int)
+            @JvmInline value class Span(val v: Long) {
+                constructor(a: Int, b: Int) : this(a.toLong() + b)
+            }
             @JvmInline value class Named(val s: String) {
                 init { require(s.isNotEmpty()) }
                 override fun toString() = "Named " + s.length
@@ -80,15 +83,26 @@ class DataClassMembersTest {
 
     private val valueClassGenerated =
         setOf("toString", "hashCode", "equals") +
-            setOf("toString", "hashCode", "equals", "box", "unbox").map { "$it-impl" } + "equals-impl0"
+            setOf("toString", "hashCode", "equals", "box", "unbox", "constructor").map { "$it-impl" } + "equals-impl0"
 
-    // The wrappers and the -impl statics they delegate to carry no line numbers; constructor-impl is kept.
+    // The wrappers, the -impl statics they delegate to and a constructor-impl without init blocks carry no lines.
     @Test
     fun `generated value class members have no sites`() {
         val sites = sitesIn("Meters")
 
         assertEquals(emptySet<String>(), sites intersect valueClassGenerated)
         assertEquals(true, "getV" in sites)
+    }
+
+    // The primary constructor-impl only returns its argument; the secondary one holds the user's expression.
+    @Test
+    fun `only a value class constructor-impl with lines keeps its sites`() {
+        val constructors =
+            Operators.all
+                .flatMap { discover(classes.getValue("Span"), it) }
+                .filter { it.methodName == "constructor-impl" }
+
+        assertEquals(setOf("(II)J"), constructors.map { it.descriptor }.toSet())
     }
 
     // scaled takes a value class, so kotlinc mangles its name to "scaled-<hash>".
@@ -98,7 +112,10 @@ class DataClassMembersTest {
 
         assertEquals(true, sites.containsAll(listOf("toString-impl", "constructor-impl")))
         assertEquals(true, sites.any { it.startsWith("scaled-") })
-        assertEquals(emptySet<String>(), sites intersect (valueClassGenerated - "toString" - "toString-impl"))
+        assertEquals(
+            emptySet<String>(),
+            sites intersect (valueClassGenerated - "toString" - "toString-impl" - "constructor-impl"),
+        )
     }
 
     // A value class in the signature mangles a name to "<name>-<hash>" (component2-..., copy-..., getSize-...).
