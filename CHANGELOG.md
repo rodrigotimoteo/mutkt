@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 ### Fixed
 
 - Applying the plugin no longer puts JUnit jars (`junit-platform-launcher`, `-engine`, `-commons`, `junit-vintage-engine`, `opentest4j`, `junit:junit`, `hamcrest-core`) on the build's buildscript classpath, so a build that locks that classpath no longer fails at configuration with "not part of the dependency lock state". The Platform and vintage engine the test JVMs fall back to now ship inside the plugin jar; which Platform runs is unchanged.
+- A JUnit Platform launcher extension on the test runtime classpath (a `LauncherSessionListener`, `LauncherDiscoveryListener`, `PostDiscoveryFilter` or `TestExecutionListener` registered in `META-INF/services`) that cannot be instantiated, such as one written for another test runner whose classes are absent, no longer fails the baseline with a `ServiceConfigurationError`. A default launcher fails on such a provider; MutKt skips it, names it with its cause in the `--info` log, and registers the extensions that load, leaving out the test execution listeners that `junit.platform.execution.listeners.deactivate` matches (before instantiating them). A JUnit Platform older than 1.8 registers its extensions as before.
 
 ## [0.6.0] - 2026-11-30
 

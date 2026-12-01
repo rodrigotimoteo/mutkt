@@ -107,14 +107,17 @@ public class JUnitTestExecutor(
         return launch(request, deadline, onExecuting).let { TimedOutcome(it.outcome, it.elapsed) }
     }
 
+    // [onSkipped] gets each launcher extension that cannot load.
     internal fun baseline(
         deadline: Duration,
         instrumented: Instrumented?,
+        onSkipped: (String) -> Unit = {},
         onExecuting: () -> Unit,
     ): Baseline {
         val probed = instrumented?.classes?.filterNot { it.name in testNameSet }
         val loaded = classes + probed.orEmpty().associate { it.name to it.bytes }
-        val request = Request("the baseline", loaded, probed = probed?.map { it.name }, everyClass = true)
+        val request =
+            Request("the baseline", loaded, probed = probed?.map { it.name }, everyClass = true, onSkipped = onSkipped)
         return launch(request, deadline, onExecuting)
     }
 
@@ -205,7 +208,7 @@ public class JUnitTestExecutor(
         request: Request,
     ): Outcome {
         // A new launcher per run: nothing is cached between runs, and engines must be found via this loader.
-        val launcher = LauncherFactory.create(LauncherConfig.builder().enableTestEngineAutoRegistration(true).build())
+        val launcher = LauncherFactory.create(launcherConfigOrDefault(request.onSkipped))
         // Discovery runs project code (display name generators, orderers): a stall there is not a detection.
         val plans = types.map { launcher.discover(request(it)) }
         executing()
@@ -240,6 +243,7 @@ public class JUnitTestExecutor(
         val everyClass: Boolean = false,
         val failures: MutableList<Outcome.Killed> = CopyOnWriteArrayList(),
         val traces: MutableMap<String, String> = ConcurrentHashMap(),
+        val onSkipped: (String) -> Unit = {},
     )
 
     private data class Executed(
@@ -275,4 +279,14 @@ public class JUnitTestExecutor(
 private fun methodsByClass(tests: List<TestId>): Map<String, List<String>> =
     tests.groupBy { it.className }.mapValues { (_, tests) ->
         if (tests.any { it.isClass }) emptyList() else tests.mapNotNull { it.method }
+    }
+
+// A Platform before 1.8 lacks the extension API launcherConfig uses (NoClassDefFoundError, NoSuchMethodError): it
+// registers its extensions itself, failing on one that cannot load, as before. Kept out of LauncherExtensions.kt so
+// that its class failing to link is caught here.
+private fun launcherConfigOrDefault(onSkipped: (String) -> Unit): LauncherConfig =
+    try {
+        launcherConfig(Thread.currentThread().contextClassLoader, onSkipped)
+    } catch (_: LinkageError) {
+        LauncherConfig.builder().enableTestEngineAutoRegistration(true).build()
     }

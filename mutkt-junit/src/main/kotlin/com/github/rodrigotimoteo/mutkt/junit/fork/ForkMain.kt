@@ -11,6 +11,7 @@ import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.milliseconds
@@ -111,7 +112,8 @@ internal fun runForkLoop(
                 val started = { writeReply(output, ForkReply.Started) }
                 // The parent locates each probe already; the child only reads the arrays.
                 val probed = request.probed?.let { Instrumented(readClassFiles(it.dir), emptyMap()) }
-                val result = executor.baseline(request.timeoutMillis.milliseconds, probed, started)
+                val skipped = CopyOnWriteArrayList<String>()
+                val result = executor.baseline(request.timeoutMillis.milliseconds, probed, skipped::add, started)
                 val elapsed = result.elapsed.inWholeMilliseconds
                 // A red baseline's coverage is never used, and the failures need the frame's room.
                 val coverage = result.coverage?.takeIf { result.failures.isEmpty() }?.fitting()
@@ -123,6 +125,7 @@ internal fun runForkLoop(
                         coverage,
                         result.failures,
                         result.traces,
+                        skipped,
                     )
                 writeReply(output, reply)
             }
