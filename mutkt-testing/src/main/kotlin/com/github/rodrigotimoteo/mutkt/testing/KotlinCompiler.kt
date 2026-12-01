@@ -4,8 +4,10 @@ import androidx.compose.compiler.plugins.kotlin.ComposePluginRegistrar
 import androidx.compose.runtime.Composer
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
+import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.KSerializer
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
+import org.jetbrains.kotlin.parcelize.ParcelizeComponentRegistrar
 import org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationComponentRegistrar
 import java.nio.file.Files
 import java.nio.file.Path
@@ -54,6 +56,18 @@ fun compileSerializable(source: String): Map<String, ByteArray> =
         classpaths = listOf(codeSourceOf(KSerializer::class.java).toFile())
         compilerPluginRegistrars = listOf(SerializationComponentRegistrar())
     }
+
+/**
+ * Compiles [source] like [compileKotlin], through the kotlin-parcelize plugin, against its runtime and stubs of
+ * `android.os.Parcel`/`Parcelable` (left out of the result).
+ */
+@OptIn(ExperimentalCompilerApi::class)
+fun compileParcelize(source: String): Map<String, ByteArray> =
+    compile(SourceFile.kotlin("Source.kt", source)) {
+        sources = sources + androidOsStubs
+        classpaths = listOf(codeSourceOf(Parcelize::class.java).toFile())
+        compilerPluginRegistrars = listOf(ParcelizeComponentRegistrar())
+    }.filterKeys { !it.startsWith("android.") }
 
 /** Compiles the Java [source] (as file [fileName], named after its public class) with javac, like [compileKotlin]. */
 @OptIn(ExperimentalCompilerApi::class)

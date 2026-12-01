@@ -82,13 +82,17 @@ internal class FakeInstrumenter(
 
 // The default baseline time is longer than any configured timeout, so mutants get the timeout unless a test sets it.
 // A baseline on instrumented classes answers [instrumentedBaseline] (else [baseline]) with [coverage]. A run that gets
-// the original bytes of the mutant's class (see [classFile]) answers [original].
+// the original bytes of the mutant's class (see [classFile]) answers [original]. The instrumented baseline's failures
+// are [probedFailures], else its outcome when that is a kill, with [probedTraces].
+@Suppress("LongParameterList")
 internal class FakeExecutor(
     private val baseline: () -> Outcome = { Outcome.Survived },
     private val baselineElapsed: Duration = 1.minutes,
     private val coverage: Coverage? = null,
     private val instrumentedBaseline: () -> Outcome = baseline,
     private val original: (List<TestId>?) -> Outcome = { Outcome.Survived },
+    private val probedFailures: List<Outcome.Killed> = emptyList(),
+    private val probedTraces: Map<String, String> = emptyMap(),
     private val behavior: (Mutant) -> Outcome = { Outcome.Survived },
 ) : TestExecutor {
     val baselines = ConcurrentLinkedQueue<Duration>()
@@ -127,7 +131,9 @@ internal class FakeExecutor(
         baselines += deadline
         baselineInputs += instrumented
         if (instrumented == null) return Baseline(baseline(), baselineElapsed)
-        return Baseline(instrumentedBaseline(), baselineElapsed, coverage)
+        val outcome = instrumentedBaseline()
+        val failures = probedFailures.ifEmpty { listOfNotNull(outcome as? Outcome.Killed) }
+        return Baseline(outcome, baselineElapsed, coverage, failures, probedTraces)
     }
 }
 

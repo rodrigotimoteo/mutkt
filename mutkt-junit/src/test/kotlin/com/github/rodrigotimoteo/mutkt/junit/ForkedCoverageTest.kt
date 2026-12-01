@@ -61,6 +61,20 @@ class ForkedCoverageTest {
     }
 
     @Test
+    fun `a red forked baseline on the probed classes brings back the coverage of the classes that passed`() {
+        val red =
+            coverageFixture(
+                "class ATest { @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } }\n" +
+                    "class BTest { @Test fun fails() { Calc().sub(3, 2); fail<Unit>(\"slow\") } }",
+            )
+        val baseline = executor(classes = red).baseline(LONG, red.instrumented)
+        assertEquals(listOf(TestId("BTest")), baseline.failures.map { it.test })
+        val hits = baseline.coverage!!.tests.associate { it.test to it.hits }
+        assertEquals(setOf(ADD), hits[method("ATest", "adds")])
+        assertEquals(setOf(SUB), hits[method("BTest", "fails")])
+    }
+
+    @Test
     fun `a forked baseline that exits its JVM names the probed classes`() {
         val exiting = coverageFixture("class ATest { @Test fun exits() { System.exit(7) } }")
         val pool = executor(classes = exiting)
