@@ -147,7 +147,7 @@ An Android module starts `excludedClasses` with globs for the classes the build 
 
 ## Does MutKt work with isolated projects?
 
-Yes. The plugin reads only its own project's state and hands the dependencies of the Test task to Gradle to resolve, so `org.gradle.isolated-projects=true` (`org.gradle.unsafe.isolated-projects` before Gradle 9) works with the plugin applied to any number of projects. The tasks the Test task depends on run before `mutkt`; the Test tasks among them do not.
+Yes. The plugin reads only its own project's state and hands the dependencies of the Test task to Gradle to resolve, so `org.gradle.isolated-projects=true` (`org.gradle.unsafe.isolated-projects` on Gradle 8) works with the plugin applied to any number of projects. The tasks the Test task declares with `dependsOn`, and the producers of its input files, run before `mutkt`; the Test tasks it declares do not, but a Test task that only produces an input file of the test task does.
 
 ## Why doesn't `check` run it?
 

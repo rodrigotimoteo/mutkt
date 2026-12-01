@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.gradle
 import org.gradle.api.Project
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.TaskCollection
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.testing.Test
 import java.nio.file.Paths
@@ -89,8 +90,8 @@ private fun <T : MutKtTask> Project.configureMutkt(
     task.failBelowScore.set(extension.failBelowScore)
     task.consoleReport.set(extension.reports.console)
     task.readTestSettings(test)
-    // What the tests need (generated resources, a local repository) is built first; Test tasks among those
-    // dependencies would run tests, which mutkt replaces.
+    // What the tests need (generated resources, a local repository) is built first; Test tasks among the
+    // declared dependencies would run tests, which mutkt replaces.
     task.dependsOn(test.map { tests -> listOf(tests.inputs.files, withoutTestTasks(tests.dependsOn)) })
     task.historyFile.set(extension.historyFile)
     task.generatedSourcesDir.set(layout.buildDirectory.dir("generated"))
@@ -102,12 +103,30 @@ private fun <T : MutKtTask> Project.configureMutkt(
 }
 
 // Reading Test.taskDependencies from the build logic is not allowed with isolated projects, so what it holds is
-// handed to Gradle to resolve: the declared dependencies and the producers of the task's inputs.
-private fun Project.withoutTestTasks(declared: Set<Any>): List<Any> {
+// handed to Gradle to resolve: the declared dependencies and the producers of the task's inputs. Only declared
+// dependencies are filtered, without reading another project: a Test task is dropped when it is a Test, a provider
+// or a name or path (':lib:test', by its last segment) of one of this project's Test tasks, also in nested lists. A
+// TaskCollection, a Callable or a Closure is kept whole, and so is a Test task that only produces an input.
+private fun Project.withoutTestTasks(declared: Collection<*>): List<Any> {
     val testTasks = tasks.withType(Test::class.java).names
-    return declared.filterNot {
-        it is Test || (it is TaskProvider<*> && it.name in testTasks) || (it is String && it in testTasks)
-    }
+
+    fun isTest(item: Any) =
+        when (item) {
+            is Test -> true
+            is TaskProvider<*> -> item.name in testTasks
+            is String -> item.substringAfterLast(':') in testTasks
+            else -> false
+        }
+
+    fun keep(items: Collection<*>): List<Any> =
+        items.filterNotNull().mapNotNull {
+            when {
+                isTest(it) -> null
+                it is Collection<*> && it !is TaskCollection<*> -> keep(it)
+                else -> it
+            }
+        }
+    return keep(declared)
 }
 
 // The test task's JVM settings, read lazily.
