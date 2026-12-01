@@ -10,6 +10,8 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.net.InetAddress
+import java.net.Socket
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
@@ -29,18 +31,23 @@ private const val PARENT_POLL_MILLIS = 1_000L
 internal const val EXIT_OUT_OF_MEMORY: Int = 4
 
 /**
- * Child JVM entry point; `args[0]` is the startup file. Exit 0: shutdown or EOF, 2: protocol, 3: failure,
- * 4: out of memory, 5: the parent is gone.
+ * Child JVM entry point; `args` are the startup file and the host and port the parent listens on for the frames.
+ * Exit 0: shutdown or EOF, 2: protocol, 3: failure, 4: out of memory, 5: the parent is gone.
  */
 @Suppress("TooGenericExceptionCaught")
 internal fun main(args: Array<String>) {
-    // Frames own the real stdout; System.out goes to stderr. FileDescriptor.out writes bypass this (known limit).
-    val protocol = DataOutputStream(BufferedOutputStream(System.out))
-    System.setOut(System.err)
     exitWithParent()
     val status =
         try {
-            serve(Path.of(args.single()), DataInputStream(BufferedInputStream(System.`in`)), protocol)
+            val (startupFile, host, port) = args
+            val startup = ForkStartup.parse(Path.of(startupFile))
+            // A socket, not stdout: native code writes to file descriptor 1 past System.setOut.
+            Socket(InetAddress.getByName(host), port.toInt()).use { socket ->
+                socket.tcpNoDelay = true
+                val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
+                writeReply(output, ForkReply.Hello(startup.token))
+                serve(startup, DataInputStream(BufferedInputStream(socket.getInputStream())), output)
+            }
             0
         } catch (e: ForkProtocolException) {
             report(e)
@@ -56,7 +63,7 @@ internal fun main(args: Array<String>) {
     exitProcess(status)
 }
 
-// A child busy running tests reads no frames, so it would not see stdin end when the parent dies.
+// A child busy running tests reads no frames, so it would not see the channel end when the parent dies.
 // It halts, as the parent's kill would: a shutdown hook a test or mutant left behind must not keep it alive.
 private fun exitWithParent() =
     ProcessHandle.current().parent().ifPresent { parent ->
@@ -67,11 +74,10 @@ private fun exitWithParent() =
     }
 
 private fun serve(
-    startupFile: Path,
+    startup: ForkStartup,
     input: DataInputStream,
     output: DataOutputStream,
 ) {
-    val startup = ForkStartup.parse(startupFile)
     JUnitTestExecutor(
         readClassFiles(startup.projectClassDir),
         readClassFiles(startup.testClassDir),

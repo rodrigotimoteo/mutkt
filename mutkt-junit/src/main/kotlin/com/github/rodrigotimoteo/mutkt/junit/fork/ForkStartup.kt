@@ -16,6 +16,7 @@ internal data class ForkStartup(
     val codeSources: Map<String, Path> = emptyMap(),
     val includeTests: List<String> = emptyList(),
     val excludeTests: List<String> = emptyList(),
+    val token: String = "",
 ) {
     companion object {
         fun parse(file: Path): ForkStartup {
@@ -44,6 +45,7 @@ internal data class ForkStartup(
                 },
                 entries["includeTest"].orEmpty(),
                 entries["excludeTest"].orEmpty(),
+                entries.single("token"),
             )
         }
 
@@ -58,6 +60,7 @@ internal data class ForkStartup(
                 "codeSource",
                 "includeTest",
                 "excludeTest",
+                "token",
             )
 
         private fun Map<String, List<String>>.single(key: String): String =
@@ -65,10 +68,14 @@ internal data class ForkStartup(
     }
 }
 
-/** The startup file's lines for [settings] and the project's [classpath], in the format [ForkStartup.parse] reads. */
+/**
+ * The startup file's lines for [settings], the project's [classpath] and the children's [token], in the format
+ * [ForkStartup.parse] reads.
+ */
 internal fun startupLines(
     settings: ForkSettings,
     classpath: List<Path>,
+    token: String,
 ): List<String> =
     listOf("projectClassDir=${settings.projectClassDir}", "testClassDir=${settings.testClassDir}") +
         classpath.map { "classpath=$it" } +
@@ -77,7 +84,8 @@ internal fun startupLines(
         settings.excludeTags.map { "excludeTag=$it" } +
         settings.codeSources.map { (name, location) -> "codeSource=$name=$location" } +
         settings.includeTests.map { "includeTest=$it" } +
-        settings.excludeTests.map { "excludeTest=$it" }
+        settings.excludeTests.map { "excludeTest=$it" } +
+        "token=$token"
 
 /** The tests' loader classpath: each class directory stands where [classpath] has it, first when it has not. */
 internal fun loaderClasspath(

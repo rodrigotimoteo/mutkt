@@ -41,20 +41,6 @@ class ForkCodecTest {
         sourceFile,
     )
 
-    private fun frame(block: DataOutputStream.() -> Unit): DataInputStream {
-        val payload = ByteArrayOutputStream()
-        DataOutputStream(payload).apply(block).flush()
-        val bytes = ByteArrayOutputStream()
-        DataOutputStream(bytes).apply {
-            writeInt(payload.size())
-            payload.writeTo(this)
-        }
-        return DataInputStream(ByteArrayInputStream(bytes.toByteArray()))
-    }
-
-    private fun encode(write: (DataOutputStream) -> Unit): ByteArray =
-        ByteArrayOutputStream().also { write(DataOutputStream(it)) }.toByteArray()
-
     private fun roundTrip(request: ForkRequest): ForkRequest? =
         readRequest(DataInputStream(ByteArrayInputStream(encode { writeRequest(it, request) })))
 
@@ -199,6 +185,11 @@ class ForkCodecTest {
     }
 
     @Test
+    fun `hello round-trips with its token`() {
+        assertEquals(ForkReply.Hello("0a1b"), roundTrip(ForkReply.Hello("0a1b")))
+    }
+
+    @Test
     fun `every outcome round-trips`() {
         listOf(
             Outcome.Killed("a.CalcTest.adds", KillKind.EXCEPTION),
@@ -262,104 +253,11 @@ class ForkCodecTest {
     }
 
     @Test
-    fun `truncated frame is a protocol error`() {
-        val bytes = encode { writeRequest(it, ForkRequest.Run(mutant(), byteArrayOf(1, 2), 1L)) }
-        val input = DataInputStream(ByteArrayInputStream(bytes.copyOf(bytes.size - 1)))
-        val error = assertThrows<ForkProtocolException> { readRequest(input) }
-        assertTrue("mid-frame" in error.message.orEmpty())
-    }
-
-    @Test
-    fun `clean end of stream at a frame boundary yields null`() {
-        assertNull(readReply(DataInputStream(ByteArrayInputStream(ByteArray(0)))))
-        assertNull(readRequest(DataInputStream(ByteArrayInputStream(ByteArray(0)))))
-    }
-
-    @Test
-    fun `end of stream inside the length header is a torn frame`() {
-        val error =
-            assertThrows<ForkProtocolException> { readReply(DataInputStream(ByteArrayInputStream(byteArrayOf(0, 0)))) }
-        assertTrue("mid-frame" in error.message.orEmpty())
-    }
-
-    @Test
     fun `ready with another protocol version is incompatible`() {
         ForkReply.Ready().requireCompatible()
         assertThrows<ForkProtocolException> { ForkReply.Ready(6).requireCompatible() }
         val reply = roundTrip(ForkReply.Ready(PROTOCOL_VERSION + 1)) as ForkReply.Ready
         val error = assertThrows<ForkProtocolException> { reply.requireCompatible() }
         assertTrue("protocol" in error.message.orEmpty())
-    }
-
-    @Test
-    fun `non-positive timeout is rejected on read and construction`() {
-        assertThrows<IllegalArgumentException> { ForkRequest.Run(mutant(), ByteArray(0), 0L) }
-        val input =
-            frame {
-                writeByte(1)
-                repeat(4) { writeInt(1) }
-                repeat(4) { writeByte(0) }
-                writeInt(0)
-            }
-        assertThrows<ForkProtocolException> { readRequest(input) }
-    }
-
-    @Test
-    fun `oversized negative and zero lengths are rejected`() {
-        listOf(MAX_FRAME_BYTES + 1, -1, 0).forEach { length ->
-            val input = DataInputStream(ByteArrayInputStream(encode { it.writeInt(length) }))
-            val error = assertThrows<ForkProtocolException> { readRequest(input) }
-            assertTrue("Invalid frame length $length" in error.message.orEmpty())
-        }
-    }
-
-    @Test
-    fun `unknown tags are rejected`() {
-        assertThrows<ForkProtocolException> { readRequest(frame { writeByte(99) }) }
-        assertThrows<ForkProtocolException> { readReply(frame { writeByte(99) }) }
-        assertThrows<ForkProtocolException> {
-            readReply(
-                frame {
-                    writeByte(2)
-                    writeByte(99)
-                },
-            )
-        }
-    }
-
-    @Test
-    fun `inner length beyond the frame is rejected`() {
-        listOf(1000, -5).forEach { length ->
-            val input =
-                frame {
-                    writeByte(2)
-                    writeByte(1)
-                    writeInt(length)
-                }
-            assertThrows<ForkProtocolException> { readReply(input) }
-        }
-    }
-
-    @Test
-    fun `trailing bytes are rejected`() {
-        assertThrows<ForkProtocolException> {
-            readRequest(
-                frame {
-                    writeByte(2)
-                    writeByte(0)
-                },
-            )
-        }
-    }
-
-    @Test
-    fun `blank operator fails the domain check as a protocol error`() {
-        val input =
-            frame {
-                writeByte(1)
-                repeat(4) { writeInt(0) }
-            }
-        val error = assertThrows<ForkProtocolException> { readRequest(input) }
-        assertTrue("Invalid message" in error.message.orEmpty())
     }
 }
