@@ -61,6 +61,9 @@ class RunMutationAnalysisHistoryTest {
     private val history = MemoryHistory()
     private var unprobed = emptySet<String>()
 
+    // Failures of the baseline on the probed classes only.
+    private var probedFailures = emptyList<Outcome.Killed>()
+
     private fun behavior(mutant: Mutant): Outcome =
         when (mutant) {
             foo -> Outcome.Killed("ATest.adds", KillKind.ASSERTION)
@@ -83,7 +86,14 @@ class RunMutationAnalysisHistoryTest {
         coverage: Coverage = this.coverage,
         behavior: (Mutant) -> Outcome = ::behavior,
     ): Run {
-        val executor = FakeExecutor(baselineElapsed = 1.seconds, coverage = coverage, behavior = behavior)
+        val executor =
+            FakeExecutor(
+                baselineElapsed = 1.seconds,
+                coverage = coverage,
+                instrumentedBaseline = { probedFailures.firstOrNull() ?: Outcome.Survived },
+                probedFailures = probedFailures,
+                behavior = behavior,
+            )
         val report =
             RunMutationAnalysis(
                 FakeClassSource(main),
@@ -301,6 +311,20 @@ class RunMutationAnalysisHistoryTest {
         assertEquals(1, first.executor.received.count { it.second == foo.className })
         assertEquals(MutantStatus.KILLED, second.report.results[0].status)
         assertTrue(second.executor.received.isEmpty())
+    }
+
+    @Test
+    fun `a whole-suite mutant keeps its key when a test class is left out after failing on the probed classes`() {
+        run()
+        val failure = Outcome.Killed("BTest.t", KillKind.ASSERTION, "AssertionError: slow", TestId("BTest"))
+        probedFailures = listOf(failure)
+        val second = run()
+        assertTrue(whole !in second.ran)
+        assertTrue(
+            second.report.results
+                .single { it.mutant == whole }
+                .reused,
+        )
     }
 }
 

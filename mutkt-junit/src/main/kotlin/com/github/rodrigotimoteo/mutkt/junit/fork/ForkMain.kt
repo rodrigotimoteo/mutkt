@@ -115,19 +115,12 @@ internal fun runForkLoop(
                 val skipped = CopyOnWriteArrayList<String>()
                 val result = executor.baseline(request.timeoutMillis.milliseconds, probed, skipped::add, started)
                 val elapsed = result.elapsed.inWholeMilliseconds
-                // A red baseline's coverage is never used, and the failures need the frame's room.
-                val coverage = result.coverage?.takeIf { result.failures.isEmpty() }?.fitting()
                 val reply =
-                    ForkReply.Result(
-                        result.outcome,
-                        elapsed,
-                        retire(),
-                        coverage,
-                        result.failures,
-                        result.traces,
-                        skipped,
-                    )
-                writeReply(output, reply)
+                    ForkReply.Result(result.outcome, elapsed, retire(), null, result.failures, result.traces, skipped)
+                // A red probed baseline's coverage still serves the test classes that passed; the failures and their
+                // traces take their room in the frame first.
+                val coverage = result.coverage?.fitting(MAX_FRAME_BYTES - encodedSize(reply))
+                writeReply(output, reply.copy(coverage = coverage))
             }
             ForkRequest.Shutdown, null -> return
         }
