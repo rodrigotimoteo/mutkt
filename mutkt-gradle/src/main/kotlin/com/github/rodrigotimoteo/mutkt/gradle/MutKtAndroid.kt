@@ -8,15 +8,16 @@ import com.android.build.api.variant.UnitTest
 import com.android.build.api.variant.Variant
 import org.gradle.api.GradleException
 import org.gradle.api.Project
-import org.gradle.api.tasks.testing.Test
 
 /**
  * Registers the MutKt tasks for the variant the `variant` DSL names, reading the classes from AGP and the tests from
- * the variant's unit-test task; fails the build, once AGP created its variants, unless that variant has unit tests.
+ * `testTask`, by default the variant's unit-test task; fails the build, once AGP created its variants, unless that
+ * variant has unit tests.
  */
 internal fun Project.wireAndroid(extension: MutKtExtension) {
     // A value rather than a convention, so add() extends the defaults and set() replaces them.
     extension.excludedClasses.addAll(ANDROID_GENERATED_CLASSES)
+    extension.testTask.convention(extension.variant.map(::unitTestTaskName))
     val components = extensions.getByType(AndroidComponentsExtension::class.java)
     // Variant name to whether it has a unit-test component.
     val variants = mutableMapOf<String, Boolean>()
@@ -34,10 +35,16 @@ internal fun Project.wireAndroid(extension: MutKtExtension) {
             when (variants[wanted]) {
                 null -> "MutKt cannot find variant '$wanted'"
                 false -> "MutKt variant '$wanted' has no unit tests"
-                true -> return@afterEvaluate
+                true -> null
             }
         val choices = variants.filterValues { hasUnitTest -> hasUnitTest }.keys.sorted()
-        throw GradleException("$problem; variants with unit tests: ${choices.joinToString().ifEmpty { "none" }}")
+        if (problem != null) {
+            throw GradleException("$problem; variants with unit tests: ${choices.joinToString().ifEmpty { "none" }}")
+        }
+        // Another variant's tests would run against classes they were not compiled with.
+        otherVariantTestTask(extension.testTask.get(), wanted, variants.keys)?.let { message ->
+            throw GradleException(message)
+        }
     }
 }
 
@@ -46,9 +53,7 @@ private fun Project.registerAndroidMutkt(
     variant: Variant,
     unitTest: UnitTest,
 ) {
-    // AGP's name for the unit-test task (computeTaskName("test") on the unit-test component): a convention, not API.
-    val testTask = "test${variant.name.replaceFirstChar(Char::uppercaseChar)}UnitTest"
-    val test = providers.provider { unitTestTask(testTask, variant.name) }
+    val test = providers.provider { testTask(extension.testTask.get()) }
     val sources = listOfNotNull(variant.sources.java?.all, variant.sources.kotlin?.all)
     val tasks =
         registerMutkt(MutKtAndroidTask::class.java, extension, test) { task ->
@@ -67,12 +72,4 @@ private fun Project.registerAndroidMutkt(
             .use(task)
             .toGet(ScopedArtifact.CLASSES, MutKtAndroidTask::classJars, MutKtAndroidTask::classDirectories)
     }
-}
-
-private fun Project.unitTestTask(
-    name: String,
-    variant: String,
-): Test {
-    if (name in tasks.names) return tasks.named(name, Test::class.java).get()
-    throw GradleException("MutKt cannot find task '$name' for the unit tests of variant '$variant'")
 }

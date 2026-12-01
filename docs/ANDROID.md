@@ -4,7 +4,7 @@ MutKt on Android: local unit tests on AGP 8.4 through 9.x, with JUnit 4 and Robo
 
 MutKt runs on Android application and library modules (`com.android.application`, `com.android.library`) with AGP 8.4 through 9.x and Gradle 8.11 or later, including 9.x (AGP 9 itself needs Gradle 9.1 or later). CI tests AGP 8.4.2, 8.13.2 and 9.5.3.
 
-It mutates the classes of one variant (Kotlin and Java, as AGP compiled them) and runs that variant's local unit tests (`src/test`) against each mutant. The test classes, classpath (Android library modules and AAR dependencies included) and JVM settings (`unitTests.all { }`) come from the variant's unit-test task, `test<Variant>UnitTest`; MutKt reads them without running that task.
+It mutates the classes of one variant (Kotlin and Java, as AGP compiled them) and runs that variant's local unit tests (`src/test`) against each mutant. The test classes, classpath (Android library modules and AAR dependencies included) and JVM settings (`unitTests.all { }`) come from the variant's unit-test task, `test<Variant>UnitTest`, or from the Test task `testTask` names ([dsl](dsl.md#test-task)); MutKt reads them without running that task.
 
 AGP 8.x, with the Kotlin Android plugin (`build.gradle.kts` of the module):
 

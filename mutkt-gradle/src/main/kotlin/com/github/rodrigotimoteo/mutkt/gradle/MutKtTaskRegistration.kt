@@ -7,10 +7,11 @@ import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.testing.Test
 import java.nio.file.Paths
 
-/** Registers the MutKt tasks for a project with the java plugin, reading the JVM settings of its `test` task. */
+/** Registers the MutKt tasks for a project with the java plugin, reading the JVM settings of its `testTask`. */
 internal fun Project.registerMutktTask(extension: MutKtExtension) {
     val model = checkNotNull(mutktModel()) { "The MutKt model exists once the java plugin is applied" }
-    val test = providers.provider { tasks.named("test", Test::class.java).get() }
+    // A plain provider rather than a mapped task provider, which would make mutkt depend on (and run) the tests.
+    val test = providers.provider { testTask(extension.testTask.get()) }
     registerMutkt(MutKtTask::class.java, extension, test) { task ->
         task.classesDirs.from(model.mainClasses)
         task.testClassesDirs.from(model.testClasses)

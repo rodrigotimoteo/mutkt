@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `testTask`: the name of the Test task whose JVM arguments, system properties, working directory, Java launcher, classpath and test classes the mutants' test runs use (default `test`, on Android the `variant`'s unit-test task). A build whose `test` task only depends on other Test tasks, such as one per database that sets system properties and adds a JDBC driver, failed the baseline because MutKt read `test`'s settings; `mutkt { testTask = "testH2" }` reads that task's instead. A name that is missing or not a Test task of the project fails the build with the names of its Test tasks ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#test-task)).
+
 ### Fixed
 
 - Tests that read the project's classes or resources through the system class loader (`ClassLoader.getSystemResourceAsStream`, ASM's `ClassReader(String)`) no longer fail in the test JVMs with `IOException: Class not found` or a null stream while they pass under the `test` task. Those JVMs' classpath holds only MutKt's jars; their system class loader now finds resources in the current run's project classes and classpath first, a mutated class as its mutated bytes. Service files (`META-INF/services`) stay hidden from it and project classes still do not load through it. A `-Djava.system.class.loader` on the `test` task now fails the task, and the test JVMs send JVM log output, the build's `-Xlog` to stdout included, to stderr ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md), [faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-do-tests-pass-with-the-test-task-but-fail-in-mutkt)).
