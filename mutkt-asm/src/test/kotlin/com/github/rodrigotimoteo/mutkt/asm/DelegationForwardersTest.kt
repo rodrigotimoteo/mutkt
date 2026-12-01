@@ -55,13 +55,14 @@ class DelegationForwardersTest {
         assertEquals(setOf("getName", "greet"), sitesIn("Own"))
     }
 
-// getSize forwards to List.size, so the callee name is not compared. What stays are the stubs kotlinc adds to a
-    // read-only collection (mutators that throw, toArray through CollectionToArray): they forward nothing.
+    // getSize forwards to List.size, so the callee name is not compared. What stays are the stubs kotlinc adds to a
+    // read-only collection (mutators that throw, toArray through CollectionToArray): they forward nothing. The
+    // SequencedCollection stubs exist only when the compiling JDK is 21 or newer.
     @Test
     fun `collection forwarders have no sites and read-only stubs keep theirs`() {
         val stubs = setOf("add", "addAll", "remove", "removeAll", "retainAll", "clear", "set", "replaceAll", "sort")
         val sequencedStubs = setOf("addFirst", "addLast", "removeFirst", "removeLast")
-        assertEquals(stubs + sequencedStubs + "toArray", sitesIn("Names"))
+        assertEquals(stubs + "toArray", sitesIn("Names") - sequencedStubs)
     }
 
     // removeAt forwards to List.remove.
