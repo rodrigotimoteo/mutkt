@@ -45,6 +45,8 @@ run_repo() {
     git -C "$dir" apply "$(dirname "$corpus")/$patch" >>"$log" 2>&1 || { echo "FAIL patch $patch does not apply"; return; }
   fi
   json entry "$corpus" "$name" >"$cache/logs/$name.entry.json"
+  # The cache does not track the entry file the init script reads, so a reused cache keeps the previous settings.
+  rm -rf "$dir/.gradle/configuration-cache"
   local task=${module%:}:mutkt
   local java_home gradle_args=() arg args_text
   args_text=$(json gradle-args "$corpus" "$name" 2>&1) || { echo "FAIL $args_text"; return; }
