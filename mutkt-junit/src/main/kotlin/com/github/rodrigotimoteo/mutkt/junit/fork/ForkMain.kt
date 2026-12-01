@@ -4,6 +4,7 @@ package com.github.rodrigotimoteo.mutkt.junit.fork
 
 import com.github.rodrigotimoteo.mutkt.application.ClassFilters
 import com.github.rodrigotimoteo.mutkt.application.Glob
+import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.Instrumented
 import com.github.rodrigotimoteo.mutkt.junit.JUnitTestExecutor
 import java.io.BufferedInputStream
@@ -13,6 +14,7 @@ import java.io.DataOutputStream
 import java.io.IOException
 import java.net.InetAddress
 import java.net.Socket
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
@@ -50,7 +52,9 @@ internal fun main(args: Array<String>) {
             val socket = Socket(InetAddress.getByName(host), port.toInt()).apply { tcpNoDelay = true }
             val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream())).also { frames = it }
             writeReply(output, ForkReply.Hello(startup.token))
-            serve(startup, DataInputStream(BufferedInputStream(socket.getInputStream())), output)
+            // In the startup file's directory, which the parent deletes when it closes.
+            val mutantDir = Files.createTempDirectory(Path.of(startupFile).parent, "mutant-")
+            serve(startup, mutantDir, DataInputStream(BufferedInputStream(socket.getInputStream())), output)
             0
         } catch (e: ForkProtocolException) {
             report(e)
@@ -79,21 +83,24 @@ private fun exitWithParent() =
 
 private fun serve(
     startup: ForkStartup,
+    mutantDir: Path,
     input: DataInputStream,
     output: DataOutputStream,
 ) {
+    val classpath = loaderClasspath(startup.projectClassDir, startup.testClassDir, startup.classpath)
+    val classPath = ChildClassPath(classpath, mutantDir)
     JUnitTestExecutor(
         readClassFiles(startup.projectClassDir),
         readClassFiles(startup.testClassDir),
         // The class directories answer package scans (getResources("a/b/")); their classes still come from memory.
-        loaderClasspath(startup.projectClassDir, startup.testClassDir, startup.classpath),
+        classpath,
         startup.engines,
         startup.includeTags,
         startup.excludeTags,
         startup.codeSources,
         ClassFilters(startup.includeTests.map(::Glob), startup.excludeTests.map(::Glob)),
         startup.testNameFilter,
-    ).use { runForkLoop(input, output, it) }
+    ).use { runForkLoop(input, output, it, classPath::expose) }
 }
 
 // The parent learns from the channel why this child ends: its output tail may be cut, and exit code 3 alone reads as a
@@ -126,12 +133,13 @@ private fun report(e: Throwable) = e.printStackTrace()
 
 /**
  * Announces readiness, then answers each run request until shutdown or a clean end of input; a result asks the parent
- * to retire this child when [retire] says so after the run.
+ * to retire this child when [retire] says so after the run. [exposeMutant] gets each run's mutated class, then null.
  */
 internal fun runForkLoop(
     input: DataInputStream,
     output: DataOutputStream,
     executor: JUnitTestExecutor,
+    exposeMutant: (ClassFile?) -> Unit,
     retire: () -> Boolean = ::needsRetirement,
 ) {
     writeReply(output, ForkReply.Ready())
@@ -141,7 +149,13 @@ internal fun runForkLoop(
                 val deadline = request.timeoutMillis.milliseconds
                 val started = { writeReply(output, ForkReply.Started) }
                 val skipped = CopyOnWriteArrayList<String>()
-                val result = executor.run(request.mutant, request.bytes, deadline, request.tests, skipped::add, started)
+                exposeMutant(ClassFile(request.mutant.className, request.bytes))
+                val result =
+                    try {
+                        executor.run(request.mutant, request.bytes, deadline, request.tests, skipped::add, started)
+                    } finally {
+                        exposeMutant(null)
+                    }
                 val elapsed = result.elapsed.inWholeMilliseconds
                 writeReply(output, ForkReply.Result(result.outcome, elapsed, retire(), skipped = skipped))
             }

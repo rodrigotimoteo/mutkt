@@ -66,6 +66,12 @@ public data class ForkSettings(
         require(broken.isEmpty()) { "Startup file paths must not contain line breaks: $broken" }
     }
 
+    // The generated one would print the environment's values, which may be secrets.
+    override fun toString(): String =
+        "ForkSettings(javaExecutable=$javaExecutable, workingDir=$workingDir, " +
+            "environment=${environment.keys.sorted()} (values hidden), projectClassDir=$projectClassDir, " +
+            "testClassDir=$testClassDir, classpath=$classpath, parallelism=$parallelism, engines=$engines)"
+
     private companion object {
         const val DEFAULT_GRACE_MILLIS: Long = 5000
         const val DEFAULT_PREPARE_MILLIS: Long = 60_000

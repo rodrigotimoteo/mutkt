@@ -57,16 +57,19 @@ internal class TestKitProject(
     /** Whether the `test` task wrote a result for [testClass], that is, it ran its tests. */
     fun ranTests(testClass: String): Boolean = dir.resolve("build/test-results/test/TEST-$testClass.xml").isFile
 
+    /** Runs [task]; [environment] adds variables to the build's environment. */
     fun build(
         task: String = "mutkt",
         configurationCache: Boolean = true,
-    ): BuildResult = runner(task, configurationCache).build()
+        environment: Map<String, String> = emptyMap(),
+    ): BuildResult = runner(task, configurationCache, environment).build()
 
     fun buildAndFail(): BuildResult = runner("mutkt").buildAndFail()
 
     private fun runner(
         task: String,
         configurationCache: Boolean = true,
+        environment: Map<String, String> = emptyMap(),
     ) = GradleRunner
         .create()
         .withProjectDir(dir)
@@ -82,7 +85,11 @@ internal class TestKitProject(
             "--offline",
             "--stacktrace",
             "--warning-mode=fail",
-        ).also { runner -> version?.let(runner::withGradleVersion) }
+        ).also { runner ->
+            version?.let(runner::withGradleVersion)
+            // TestKit replaces the whole environment, so the current one is kept.
+            if (environment.isNotEmpty()) runner.withEnvironment(System.getenv() + environment)
+        }
 
     /** The jars of this JVM's classpath whose file name matches [pattern], as quoted Groovy strings. */
     fun jars(pattern: Regex): String =

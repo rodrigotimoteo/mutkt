@@ -181,8 +181,8 @@ internal fun MutKtTask.forkSettings(
 ) = ForkSettings(
     javaExecutable = Path.of(testJavaExecutable.get()),
     jvmArgs = testJvmArgs.get(),
-    // The child inherits the daemon's environment; the test task's own entries are deliberately not forwarded.
-    environment = emptyMap(),
+    // Only what the test task sets or changes (see taskEnvironment): a child starts from the daemon's environment.
+    environment = testEnvironment.get(),
     workingDir = Path.of(testWorkingDir.get()),
     projectClassDir = production.dir,
     testClassDir = tests.dir,
