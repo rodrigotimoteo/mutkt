@@ -40,7 +40,8 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
     // Class directories reach the child through the staged copies, so only jars and resource directories remain.
     val dependencies = testRuntimeClasspath.files.filterNot { it in classDirs }.map(File::toPath)
     val testShapes = testClassShapes(DirectoryClassSource(tests.dir).classes())
-    checkTestFilterMatches(testShapes)
+    val leftOut = testClassesLeftOut(tests.dir)
+    checkTestFilterMatches(testShapes, leftOut)
     // A module without tests (the plugin applied to every subproject) reports NO_COVERAGE rather than failing.
     val config =
         analysisConfig(DirectoryClassSource(production.dir)).copy(hasTestClasses = testShapes.runnable.isNotEmpty())
@@ -58,7 +59,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
             val instrumenter = AsmCoverageInstrumenter(PROBE_REGISTRY) { name -> loader.classBytes(name) }
             val source = DirectoryClassSource(production.dir)
             val classpath = testClasspath(production, projectClasses, tests)
-            val settings = forkSettings(projectClasses, tests, classpath, config.parallelism)
+            val settings = forkSettings(projectClasses, tests, classpath, config.parallelism, leftOut)
             ForkedTestExecutor(settings) { logger.info(it) }.use { executor ->
                 try {
                     RunMutationAnalysis(source, generator, instrumenter, executor, writer, config, history)
@@ -174,6 +175,8 @@ internal fun MutKtTask.forkSettings(
     tests: Staged,
     classpath: List<Path>,
     parallelism: Int,
+    // Test classes the Test task's class-file patterns leave out; each is excluded by its exact name.
+    leftOut: Set<String>,
 ) = ForkSettings(
     javaExecutable = Path.of(testJavaExecutable.get()),
     jvmArgs = testJvmArgs.get(),
@@ -189,7 +192,7 @@ internal fun MutKtTask.forkSettings(
     includeTags = includeTags.get().toList(),
     excludeTags = excludeTags.get().toList(),
     includeTests = includeTests.get(),
-    excludeTests = excludeTests.get(),
+    excludeTests = excludeTests.get() + leftOut.sorted(),
     testNameFilter = testNameFilter(),
     // Tools that map a code source back to sources (strikt's filepeek) only know Gradle's output directories.
     // A test class named like a main class wins, as it does in the child's loader.
