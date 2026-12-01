@@ -78,4 +78,6 @@ mutkt {
 
 The mutants then run with the unit-test task's classpath, which holds Robolectric's resource config when `isIncludeAndroidResources` is on. The [Android sample](https://github.com/rodrigotimoteo/mutkt/tree/master/samples/android) is a working build with Robolectric tests on AGP 8 and 9.
 
+**Troubleshooting.** When the baseline fails under Robolectric but the unit-test task passes, run `./gradlew mutkt --info`: with Robolectric on the test classpath, the first test JVM's launch log (`MutKt test JVM:`) ends with its `robolectric.*` system properties and the `robolectric.properties` files its class loader finds first for each package, each with its path and content, to compare with the unit-test task's.
+
 **Not supported:** instrumented tests (`src/androidTest`, `connectedAndroidTest`, devices and emulators), more than one variant per run, test fixtures, screenshot tests, and `com.android.dynamic-feature`, `com.android.test` and Kotlin Multiplatform Android modules.
