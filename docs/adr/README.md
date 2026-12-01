@@ -17,3 +17,4 @@ One file per decision: `NNNN-title.md` with Context, Decision, Consequences. Sou
 | 0011 | Result history: reuse unchanged mutants' results between runs | ROD-267 | accepted (autopilot, owner to confirm) |
 | 0012 | Android instrumented tests: out of scope for 0.6.0 | ROD-256 | accepted |
 | 0013 | Survivor baseline: accepted survivors keyed by id and method code | ROD-133 | accepted (autopilot, owner to confirm) |
+| 0014 | Child JVM system class loader: project resources, current-run loader field | MUTKT-232 | accepted (owner delegated) |
