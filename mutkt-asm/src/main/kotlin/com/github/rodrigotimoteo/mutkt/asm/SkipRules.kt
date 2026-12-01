@@ -45,13 +45,13 @@ internal fun isMutable(method: MethodNode): Boolean =
 /**
  * The [isMutable] methods of this class, minus the members kotlinc generates for a data class, data object, value
  * class, the members javac or kotlinc generates for an enum class, the forwarders of an interface implemented `by` a
- * delegate, the kotlinx.serialization plugin's serializer accessors and the kotlin-parcelize plugin's Parcelable
- * members, and none of a SAM adapter or of a plugin-generated serializer or Parcelable creator. kotlinc (K2, and K1
- * with the JVM IR backend) writes no line number into data members and forwarders; a member the user declares has
- * its own. Without debug info every method lacks lines, so neither is recognised. Enum members and serializer
- * accessors need neither lines nor `@kotlin.Metadata`: javac gives enum members the declaration's line, and these
- * and the accessors are recognised by their bodies. Parcelable members are recognised by the class's `@Parcelize`
- * (kept in bytecode).
+ * delegate, the kotlinx.serialization plugin's serializer accessors, the kotlin-parcelize plugin's Parcelable members
+ * and the static wrappers that convert a function value to a Java SAM interface, and none of a SAM adapter or of a
+ * plugin-generated serializer or Parcelable creator. kotlinc (K2, and K1 with the JVM IR backend) writes no line
+ * number into data members and forwarders; a member the user declares has its own. Without debug info every method
+ * lacks lines, so neither is recognised. Enum members (javac gives them the declaration's line), serializer accessors
+ * and SAM wrappers (which have the call's line) are recognised by their bodies, the last two only in a class with
+ * `@kotlin.Metadata`. Parcelable members are recognised by the class's `@Parcelize` (kept in bytecode).
  */
 internal fun ClassNode.mutableMethods(): List<MethodNode> {
     if (isSamAdapter() || isGeneratedSerializer() || isParcelizeCreator()) return emptyList()
@@ -61,7 +61,7 @@ internal fun ClassNode.mutableMethods(): List<MethodNode> {
         isMutable(it) &&
             !(recognises && isGeneratedMember(it)) &&
             !isGeneratedEnumMember(it) &&
-            !(kotlin && (isGeneratedSerializerAccessor(it) || isParcelizeMember(it)))
+            !(kotlin && (isGeneratedSerializerAccessor(it) || isParcelizeMember(it) || isSamWrapper(it)))
     }
 }
 

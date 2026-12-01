@@ -1,0 +1,105 @@
+package com.github.rodrigotimoteo.mutkt.asm
+
+import com.github.rodrigotimoteo.mutkt.asm.operators.ReturnValsOperator
+import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+
+class SamWrappersTest {
+    private val source =
+        """
+        import java.util.Comparator
+        import java.util.function.*
+        class V(val major: Int, val minor: Long, val d: Double)
+        fun byMajor(): Comparator<V> = Comparator.comparingInt { it.major }
+        fun byMinor(): Comparator<V> = Comparator.comparingLong { it.minor }
+        fun byD(): Comparator<V> = Comparator.comparingDouble { it.d }
+        fun empties(s: List<String>) = s.stream().filter { it.isEmpty() }.count()
+        fun each(s: List<String>, out: MutableList<String>) = s.stream().forEach { out.add(it) }
+        fun merge(m: HashMap<String, Int>) = m.merge("a", 1) { a, b -> a + b }
+        fun inc(f: (Long) -> Long): LongUnaryOperator = LongUnaryOperator(f)
+        fun sum(f: (Double, Double) -> Double): DoubleBinaryOperator = DoubleBinaryOperator(f)
+        fun supply(f: () -> Int): IntSupplier = IntSupplier(f)
+        fun run(f: () -> Unit): Runnable = Runnable(f)
+        fun forward(): ((Int) -> Int, Int) -> Int = { f, x -> f(x) }
+        class Holder(val k: Int) {
+            fun cmp(): Comparator<V> = Comparator.comparingInt { it.major + k }
+        }
+        """.trimIndent()
+
+    // What kotlinc writes for each SAM conversion above: Function0 to Function2, boxed long/double parameters, and
+    // returns of every kind (unboxed, cast only, popped for void).
+    private val wrappers =
+        setOf(
+            "(Lkotlin/jvm/functions/Function1;Ljava/lang/Object;)I",
+            "(Lkotlin/jvm/functions/Function1;Ljava/lang/Object;)J",
+            "(Lkotlin/jvm/functions/Function1;Ljava/lang/Object;)D",
+            "(Lkotlin/jvm/functions/Function1;Ljava/lang/Object;)Z",
+            "(Lkotlin/jvm/functions/Function1;Ljava/lang/Object;)V",
+            "(Lkotlin/jvm/functions/Function2;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Integer;",
+            "(Lkotlin/jvm/functions/Function1;J)J",
+            "(Lkotlin/jvm/functions/Function2;DD)D",
+            "(Lkotlin/jvm/functions/Function0;)I",
+            "(Lkotlin/jvm/functions/Function0;)V",
+        )
+
+    private fun compiled(lambdas: String) =
+        compileKotlin(source, kotlincArguments = listOfNotNull(lambdas.takeIf { it.isNotEmpty() }))
+
+    private fun lambdaDescs(
+        bytes: ByteArray,
+        mutable: Boolean,
+    ): Set<String> {
+        val node = parse(bytes)
+        val methods = if (mutable) node.mutableMethods() else node.methods
+        return methods.filter { "\$lambda\$" in it.name }.map { it.desc }.toSet()
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "-Xlambdas=class"])
+    fun `SAM wrappers around a function value are not mutable`(lambdas: String) {
+        val bytes = compiled(lambdas).getValue("SourceKt")
+
+        val generated = lambdaDescs(bytes, mutable = false).filter { "functions/Function" in it }.toSet() - FORWARD
+        assertEquals(wrappers, generated)
+        assertEquals(emptySet<String>(), lambdaDescs(bytes, mutable = true) intersect wrappers)
+    }
+
+    // The user's forwarding lambda has the wrapper's instructions after the null check of its function parameter.
+    @Test
+    fun `lambda bodies stay mutable, also one that only calls its function parameter`() {
+        val mutable = lambdaDescs(compiled("").getValue("SourceKt"), mutable = true)
+
+        val bodies =
+            setOf(
+                "(LV;)I",
+                "(LV;)J",
+                "(LV;)D",
+                "(Ljava/lang/String;)Z",
+                "(Ljava/util/List;Ljava/lang/String;)Lkotlin/Unit;",
+                "(Ljava/lang/Integer;Ljava/lang/Integer;)Ljava/lang/Integer;",
+                FORWARD,
+            )
+        assertEquals(bodies, mutable)
+    }
+
+    @Test
+    fun `return-vals finds a primitive SAM lambda once, in its body`() {
+        val classes = compiled("")
+        val sites =
+            listOf("SourceKt", "Holder").flatMap { name ->
+                discover(classes.getValue(name), ReturnValsOperator).filter { "\$lambda\$" in it.methodName }
+            }
+
+        assertEquals(
+            listOf("(LV;)I", "(LV;)J", "(LV;)D", FORWARD, "(LHolder;LV;)I"),
+            sites.map { it.descriptor },
+        )
+    }
+
+    private companion object {
+        const val FORWARD = "(Lkotlin/jvm/functions/Function1;I)I"
+    }
+}
