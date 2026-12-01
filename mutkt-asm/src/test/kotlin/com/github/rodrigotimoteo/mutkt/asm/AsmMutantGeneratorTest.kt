@@ -291,4 +291,9 @@ class AsmMutantGeneratorTest {
 
         assertEquals(1, AsmMutantGenerator(listOf(ToyOperator), ::error) { internal[it] }.discover(onlyPick).size)
     }
+
+    @Test
+    fun `a target's source file is the one it was compiled from, so a target without mutants can be placed`() {
+        assertEquals(setOf("Source.kt"), files.map { generator().sourceFile(it) }.toSet())
+    }
 }

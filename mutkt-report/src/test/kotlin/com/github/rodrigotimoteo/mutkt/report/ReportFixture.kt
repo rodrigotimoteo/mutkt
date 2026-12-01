@@ -7,6 +7,7 @@ import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
 import com.github.rodrigotimoteo.mutkt.domain.OperatorId
+import com.github.rodrigotimoteo.mutkt.domain.UnmutatedClass
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -21,10 +22,29 @@ class Calc {
 }
 """
 
-/** Writes the demo source under [root] and returns a report that uses every status once. */
+private const val SHAPES = """package demo
+
+class Square(val side: Int)
+
+fun unit(): Nothing = throw UnsupportedOperationException()
+"""
+
+private val UNMUTATED =
+    listOf(
+        UnmutatedClass("demo.Bare", null),
+        UnmutatedClass("demo.Calc\$Companion", "Calc.kt"),
+        UnmutatedClass("demo.ShapesKt", "Shapes.kt"),
+        UnmutatedClass("demo.Square", "Shapes.kt"),
+    )
+
+/**
+ * Writes the demo sources under [root] and returns a report that uses every status once, with classes without mutants
+ * in a file that has some, in a file that has none and without a source file.
+ */
 internal fun fixtureReport(root: Path): MutationReport {
     Files.createDirectories(root.resolve("demo"))
     Files.writeString(root.resolve("demo/Calc.kt"), CALC)
+    Files.writeString(root.resolve("demo/Shapes.kt"), SHAPES)
     return MutationReport(
         listOf(
             result(MutantStatus.KILLED, "arithmetic", "add", 4, "Replaced + with -", killedBy = "demo.CalcTest.adds()")
@@ -56,6 +76,7 @@ internal fun fixtureReport(root: Path): MutationReport {
             result(MutantStatus.SURVIVED, "arithmetic", "gone", 99, "Line past the end of the source"),
         ),
         omitted = 2,
+        unmutated = UNMUTATED,
     )
 }
 

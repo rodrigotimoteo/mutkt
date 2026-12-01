@@ -21,13 +21,7 @@ internal fun strykerReport(
         // The schema leaves config free-form; this keeps the status counts, the cap omission, timeoutMs, a capped
         // deadline and the results reused from history visible outside the console summary.
         put("config", config(report))
-        put(
-            "files",
-            report.results
-                .groupBy(::filePath)
-                .toSortedMap()
-                .mapValues { fileResult(it.value, sources) },
-        )
+        put("files", files(report, sources))
         testFiles(report).takeIf { it.isNotEmpty() }?.let { put("testFiles", it) }
     }
 
@@ -66,24 +60,47 @@ private fun config(report: MutationReport): Map<String, Any> =
         }
     }
 
-// A class without a SourceFile attribute has no file to show; its path is the class name so it still gets an entry.
-internal fun filePath(result: MutantResult): String {
-    val mutant = result.mutant
-    val directory = mutant.className.substringBeforeLast('.', "").replace('.', '/')
-    return mutant.sourceFile?.let { if (directory.isEmpty()) it else "$directory/$it" }
-        ?: mutant.className.replace('.', '/')
+// A file of analysed classes without mutants is listed with none, so it reads apart from a file that was not analysed.
+private fun files(
+    report: MutationReport,
+    sources: SourceLookup,
+): Map<String, Any?> {
+    val mutated =
+        report.results
+            .groupBy { filePath(it.mutant.className, it.mutant.sourceFile) }
+            .mapValues { (_, results) ->
+                results.first().mutant.let { fileEntry(it.className, it.sourceFile, results, sources) }
+            }
+    val unmutated =
+        report.unmutated
+            .groupBy { filePath(it.className, it.sourceFile) }
+            .filterKeys { it !in mutated }
+            .mapValues { (_, classes) ->
+                classes.first().let { fileEntry(it.className, it.sourceFile, emptyList(), sources) }
+            }
+    return (mutated + unmutated).toSortedMap()
 }
 
-private fun fileResult(
+// A class without a SourceFile attribute has no file to show; its path is the class name so it still gets an entry.
+internal fun filePath(
+    className: String,
+    sourceFile: String?,
+): String {
+    val directory = className.substringBeforeLast('.', "").replace('.', '/')
+    return sourceFile?.let { if (directory.isEmpty()) it else "$directory/$it" } ?: className.replace('.', '/')
+}
+
+private fun fileEntry(
+    className: String,
+    sourceFile: String?,
     results: List<MutantResult>,
     sources: SourceLookup,
 ): Map<String, Any?> {
-    val first = results.first().mutant
-    val source = sources.sourceText(first.className, first.sourceFile).orEmpty()
+    val source = sources.sourceText(className, sourceFile).orEmpty()
     val lines = source.split('\n')
     val sorted = results.sortedWith(MUTANT_ORDER)
     return mapOf(
-        "language" to if (first.sourceFile?.endsWith(".java") == true) "java" else "kotlin",
+        "language" to if (sourceFile?.endsWith(".java") == true) "java" else "kotlin",
         "source" to source,
         "mutants" to sorted.zip(occurrences(sorted)) { result, occurrence -> mutant(result, lines, occurrence) },
     )

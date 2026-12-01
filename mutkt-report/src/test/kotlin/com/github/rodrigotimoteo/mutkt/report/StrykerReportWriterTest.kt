@@ -34,6 +34,20 @@ class StrykerReportWriterTest {
     }
 
     @Test
+    fun `a file whose analysed classes have no mutant is listed once, with its source and no mutants`() {
+        val files = ObjectMapper().readTree(render(fixtureReport(dir))).get("files")
+
+        assertEquals(
+            listOf("demo/Bare", "demo/Calc.kt", "demo/Other", "demo/Shapes.kt"),
+            files.fieldNames().asSequence().toList(),
+        )
+        val shapes = files.get("demo/Shapes.kt")
+        assertEquals(0, shapes.get("mutants").size())
+        assertTrue(shapes.get("source").asText().startsWith("package demo\n\nclass Square"), shapes.toString())
+        assertEquals(7, files.get("demo/Calc.kt").get("mutants").size() + files.get("demo/Other").get("mutants").size())
+    }
+
+    @Test
     fun `the fixture report validates against the published schema`() {
         assertEquals(emptyList<String>(), SchemaValidator(schemaText()).validate(render(fixtureReport(dir))))
     }
@@ -280,7 +294,7 @@ class StrykerReportWriterTest {
 
         StrykerReportWriter(json, html, counting).write(fixtureReport(dir))
 
-        assertEquals(listOf("demo.Calc", "demo.Other"), reads)
+        assertEquals(listOf("demo.Calc", "demo.Other", "demo.Bare", "demo.ShapesKt"), reads)
         assertTrue(json.toString().trimEnd().replace("<", "\\" + "u003c") in html.toString())
     }
 

@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.application
 
+import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.ClassSource
 import com.github.rodrigotimoteo.mutkt.application.port.CoverageInstrumenter
 import com.github.rodrigotimoteo.mutkt.application.port.HistoryEntry
@@ -13,6 +14,7 @@ import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
+import com.github.rodrigotimoteo.mutkt.domain.UnmutatedClass
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorCompletionService
@@ -60,7 +62,8 @@ public class RunMutationAnalysis(
                 generator.discover(classes, targets).filter { filters.acceptsMethod(it.className, it.methodName) },
             )
         val timeout = config.timeout
-        withoutRuns(mutants, omitted, onWarning)?.let { return it.also(writer::write) }
+        val unmutated = unmutated(targets, mutants)
+        withoutRuns(mutants, omitted, unmutated, onWarning)?.let { return it.also(writer::write) }
         val instrumented = instrumenter.instrument(classes, mutants)
         val baseline = BaselineRun(executor, timeout.limit).green(instrumented, onWarning)
         // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
@@ -75,24 +78,38 @@ public class RunMutationAnalysis(
         val confirmation = KillConfirmation(executor, classes.associate { it.name to it.bytes })
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
-        return MutationReport(evaluated.map { it.result }, omitted, cap, timeout).also(writer::write)
+        return MutationReport(evaluated.map { it.result }, omitted, cap, timeout, unmutated).also(writer::write)
     }
 
     // The report when nothing can run: no mutant, or no test class, which makes every mutant NO_COVERAGE.
     private fun withoutRuns(
         mutants: List<Mutant>,
         omitted: Int,
+        unmutated: List<UnmutatedClass>,
         onWarning: (String) -> Unit,
     ): MutationReport? =
         when {
-            mutants.isEmpty() -> MutationReport(emptyList(), omitted, timeout = config.timeout)
+            mutants.isEmpty() -> MutationReport(emptyList(), omitted, timeout = config.timeout, unmutated = unmutated)
             config.hasTestClasses -> null
             else -> {
                 onWarning(NO_TEST_CLASSES)
                 val uncovered = mutants.map { MutantResult(it, MutantStatus.NO_COVERAGE, coveredBy = emptyList()) }
-                MutationReport(uncovered, omitted, timeout = config.timeout)
+                MutationReport(uncovered, omitted, timeout = config.timeout, unmutated = unmutated)
             }
         }
+
+    // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
+    // run never analysed.
+    private fun unmutated(
+        targets: List<ClassFile>,
+        mutants: List<Mutant>,
+    ): List<UnmutatedClass> {
+        val mutated = mutants.mapTo(HashSet()) { it.className }
+        return targets
+            .filter { it.name !in mutated }
+            .sortedBy { it.name }
+            .map { UnmutatedClass(it.name, generator.sourceFile(it)) }
+    }
 
     // Results are keyed by discovery index so completion order never leaks into the report.
     private fun analyse(

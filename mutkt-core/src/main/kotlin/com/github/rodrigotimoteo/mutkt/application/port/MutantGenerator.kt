@@ -18,4 +18,7 @@ public interface MutantGenerator {
      * Valid only for mutants this instance returned from [discover] (one generator per run).
      */
     public fun materialize(mutant: Mutant): ByteArray
+
+    /** The `SourceFile` name compiled into [target], null when it has none. */
+    public fun sourceFile(target: ClassFile): String?
 }
