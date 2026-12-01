@@ -61,7 +61,8 @@ private fun Project.registerAndroidMutkt(
             task.testClassesDirs.from(test.map { it.testClassesDirs })
             task.testRuntimeClasspath.from(
                 test.map { it.classpath },
-                missingPlatformLauncher(providers.provider { unitTest.runtimeConfiguration }, extension.engines),
+                // Through the Test task, so it is created (and may add test dependencies) before the lookup resolves.
+                missingPlatformLauncher(test.map { unitTest.runtimeConfiguration }, extension.engines),
             )
             task.compileClasspath.from(variant.compileClasspath)
             task.sourceDirs.from(sources)

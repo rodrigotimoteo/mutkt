@@ -19,7 +19,7 @@ internal fun Project.registerMutktTask(extension: MutKtExtension) {
         task.testRuntimeClasspath.from(
             model.testRuntimeClasspath,
             missingPlatformLauncher(
-                configurations.named(JavaPlugin.TEST_RUNTIME_CLASSPATH_CONFIGURATION_NAME),
+                test.map { configurations.getByName(JavaPlugin.TEST_RUNTIME_CLASSPATH_CONFIGURATION_NAME) },
                 extension.engines,
             ),
         )
@@ -89,6 +89,9 @@ private fun <T : MutKtTask> Project.configureMutkt(
     task.failBelowScore.set(extension.failBelowScore)
     task.consoleReport.set(extension.reports.console)
     task.readTestSettings(test)
+    // What the tests need (generated resources, a local repository) is built first; Test tasks among those
+    // dependencies would run tests, which mutkt replaces.
+    task.dependsOn(test.map { tests -> tests.taskDependencies.getDependencies(tests).filterNot { it is Test } })
     task.historyFile.set(extension.historyFile)
     task.generatedSourcesDir.set(layout.buildDirectory.dir("generated"))
     task.reportsDir.set(layout.buildDirectory.dir("reports/mutkt"))

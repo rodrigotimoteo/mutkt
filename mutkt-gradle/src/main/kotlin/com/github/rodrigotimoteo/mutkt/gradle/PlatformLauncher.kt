@@ -12,8 +12,9 @@ private const val PLATFORM = "org.junit.platform"
 /**
  * `junit-platform-launcher` at the version of `junit-platform-engine` when [configuration] has the engine API and no
  * launcher, so the child JVMs run the project's Platform rather than the bundled one. Gradle 9 adds no launcher to a
- * build and Gradle 8 adds it to the `test` task only. Resolved lazily, only when `mutkt` runs; one that cannot be
- * resolved leaves the bundled Platform, with a warning.
+ * build and Gradle 8 adds it to the `test` task only. Resolved lazily, when Gradle computes the dependencies of a task
+ * that reads it; one that cannot be resolved leaves the bundled Platform, with a warning. [configuration] must realise
+ * the Test task first: its configure actions may still add test dependencies, which resolution would forbid.
  */
 internal fun Project.missingPlatformLauncher(
     configuration: Provider<Configuration>,
