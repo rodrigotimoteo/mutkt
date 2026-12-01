@@ -34,6 +34,8 @@ class FakeMutantGenerator(
     ): List<Mutant> = mutants
 
     override fun materialize(mutant: Mutant): ByteArray = bytes[mutant] ?: error("No bytes registered for $mutant")
+
+    override fun sourceFile(target: ClassFile): String? = null
 }
 
 /**

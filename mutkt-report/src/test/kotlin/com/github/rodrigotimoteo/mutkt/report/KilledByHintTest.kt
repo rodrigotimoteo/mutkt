@@ -63,6 +63,14 @@ class KilledByHintTest {
     }
 
     @Test
+    fun `a kill that is not a test, such as a JVM exit, adds nothing`() {
+        val covered = listOf("demo.MaxTest", "demo.CalcTest")
+
+        assertEquals("Killed by JVM exit 7 (assertion)", reason("JVM exit 7", covered))
+        assertEquals("Killed by OutOfMemoryError (assertion)", reason("OutOfMemoryError", covered))
+    }
+
+    @Test
     fun `a kill by a class whose name only starts with the own test class's name still gets the hint`() {
         assertEquals(
             "Killed by demo.CalcTestSlow.adds() (assertion); also covered by demo.CalcTest",

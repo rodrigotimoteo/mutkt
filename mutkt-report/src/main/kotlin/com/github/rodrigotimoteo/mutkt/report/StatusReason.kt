@@ -42,7 +42,8 @@ private fun passed(coveredBy: List<String>?): String =
 
 // killedBy is the first failure in run order, often a test of another class that happens to run first; the mutated
 // class's own test class (FooTest, FooTests or FooSpec for Foo or its facade FooKt), when it reached the mutant too, is
-// where a reader looks for the test that checks this code.
+// where a reader looks for the test that checks this code. A kill that names no covering test class (a JVM exit) is
+// not a test, so there is nothing to point away from.
 private fun alsoCovered(
     result: MutantResult,
     killedBy: String,
@@ -54,9 +55,14 @@ private fun alsoCovered(
             .map { it.substringBefore('$') }
             .distinct()
             .filter { simpleName(it) in TEST_SUFFIXES.map { suffix -> subject + suffix } }
-    val killedByOwn = own.any { killedBy == it || killedBy.startsWith("$it.") || killedBy.startsWith("$it$") }
-    return if (own.isEmpty() || killedByOwn) "" else "; also covered by ${passed(own)}"
+    val byTest = result.coveredBy.orEmpty().any { names(killedBy, it) }
+    return if (own.isEmpty() || !byTest || own.any { names(killedBy, it) }) "" else "; also covered by ${passed(own)}"
 }
+
+private fun names(
+    killedBy: String,
+    testClass: String,
+): Boolean = killedBy == testClass || killedBy.startsWith("$testClass.") || killedBy.startsWith("$testClass$")
 
 private fun simpleName(className: String): String = className.substringBefore('$').substringAfterLast('.')
 
