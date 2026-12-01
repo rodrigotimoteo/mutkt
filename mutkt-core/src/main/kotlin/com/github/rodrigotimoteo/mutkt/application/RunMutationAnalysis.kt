@@ -57,24 +57,24 @@ public class RunMutationAnalysis(
             filters.limit(
                 generator.discover(classes, targets).filter { filters.acceptsMethod(it.className, it.methodName) },
             )
-        if (mutants.isEmpty()) return MutationReport(emptyList(), omitted).also(writer::write)
+        val timeout = config.timeout
+        if (mutants.isEmpty()) return MutationReport(emptyList(), omitted, timeout = timeout).also(writer::write)
         val instrumented = instrumenter.instrument(classes, mutants)
-        val baseline = BaselineRun(executor, config.timeout).green(instrumented, onWarning)
+        val baseline = BaselineRun(executor, timeout.limit).green(instrumented, onWarning)
         // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
         val needed = neededDeadline(baseline.elapsed)
         val cap =
-            DeadlineCap(config.timeout, baseline.elapsed, needed)
-                .takeIf { needed > config.timeout }
+            DeadlineCap(timeout.limit, baseline.elapsed, needed)
+                .takeIf { needed > timeout.limit }
                 ?.also(onDeadlineCap)
         val probed = instrumented.classes.mapTo(HashSet()) { it.name }
-        val map =
-            CoverageMap(instrumented.probes, baseline.coverage, probed, config.timeout, needed, baseline.excluded)
+        val map = CoverageMap(instrumented.probes, baseline.coverage, probed, timeout, needed, baseline.excluded)
         val reuse =
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
         val confirmation = KillConfirmation(executor, classes.associate { it.name to it.bytes })
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
-        return MutationReport(evaluated.map { it.result }, omitted, cap).also(writer::write)
+        return MutationReport(evaluated.map { it.result }, omitted, cap, timeout).also(writer::write)
     }
 
     // Results are keyed by discovery index so completion order never leaks into the report.

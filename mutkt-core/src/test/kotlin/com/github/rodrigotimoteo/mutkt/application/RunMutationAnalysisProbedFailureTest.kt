@@ -9,6 +9,7 @@ import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -68,7 +69,7 @@ class RunMutationAnalysisProbedFailureTest {
             FakeInstrumenter(probes, probed = listOf("a.Foo", "a.Qux")),
             executor,
             RecordingWriter(),
-            AnalysisConfig(ClassFilters(), 20.seconds, 2),
+            AnalysisConfig(ClassFilters(), TimeoutSetting(20.seconds), 2),
         ).run(onWarning = { warnings += it })
 
     private fun FakeExecutor.selectionOf(mutant: Mutant) = selections.single { it.first == mutant }.second

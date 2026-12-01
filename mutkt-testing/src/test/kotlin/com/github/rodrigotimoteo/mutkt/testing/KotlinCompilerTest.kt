@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.testing
 
 import org.jetbrains.kotlin.config.KotlinCompilerVersion
+import org.jetbrains.kotlin.parcelize.ParcelizeComponentRegistrar
 import org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationComponentRegistrar
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -26,6 +27,12 @@ private const val SERIALIZABLE_SOURCE = """
 package p
 import kotlinx.serialization.Serializable
 @Serializable class User(val name: String)
+"""
+
+private const val PARCELIZE_SOURCE = """
+package p
+@kotlinx.parcelize.Parcelize
+class Point(val x: Int) : android.os.Parcelable
 """
 
 class KotlinCompilerTest {
@@ -108,6 +115,20 @@ class KotlinCompilerTest {
     @Test
     fun `serialization plugin matches the embedded compiler`() {
         val plugin = SerializationComponentRegistrar::class.java.`package`.implementationVersion
+
+        assertEquals(KotlinCompilerVersion.VERSION, plugin)
+    }
+
+    @Test
+    fun `parcelize source goes through the kotlin-parcelize plugin without the android stubs`() {
+        val classes = compileParcelize(PARCELIZE_SOURCE)
+
+        assertEquals(setOf("p.Point", "p.Point\$Creator"), classes.keys)
+    }
+
+    @Test
+    fun `parcelize plugin matches the embedded compiler`() {
+        val plugin = ParcelizeComponentRegistrar::class.java.`package`.implementationVersion
 
         assertEquals(KotlinCompilerVersion.VERSION, plugin)
     }

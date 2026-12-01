@@ -7,6 +7,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.asm.AsmCoverageInstrumenter
 import com.github.rodrigotimoteo.mutkt.asm.AsmMutantGenerator
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import com.github.rodrigotimoteo.mutkt.junit.JUnitTestExecutor
 import com.github.rodrigotimoteo.mutkt.junit.PROBE_REGISTRY
 import com.github.rodrigotimoteo.mutkt.report.ConsoleReportWriter
@@ -33,7 +34,7 @@ class ProbedBaselineFailureTest {
                     AsmCoverageInstrumenter(PROBE_REGISTRY, ::systemClass),
                     executor,
                     ConsoleReportWriter(StringBuilder(), FileSourceLookup(emptyList())),
-                    AnalysisConfig(ClassFilters(), 60.seconds, parallelism = 2),
+                    AnalysisConfig(ClassFilters(), TimeoutSetting(60.seconds), parallelism = 2),
                 ).run(onWarning = { warnings += it })
             }
 

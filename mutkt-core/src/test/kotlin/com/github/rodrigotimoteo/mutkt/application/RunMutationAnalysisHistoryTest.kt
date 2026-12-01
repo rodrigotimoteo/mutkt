@@ -12,6 +12,7 @@ import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -101,7 +102,7 @@ class RunMutationAnalysisHistoryTest {
                 FakeInstrumenter(probes, unprobed),
                 executor,
                 RecordingWriter(),
-                AnalysisConfig(ClassFilters(), 20.seconds, 2),
+                AnalysisConfig(ClassFilters(), TimeoutSetting(20.seconds), 2),
                 fingerprint?.let { HistoryReuse(history, it, FakeClassSource(tests), supertypes) },
             ).run()
         return Run(report, executor)
