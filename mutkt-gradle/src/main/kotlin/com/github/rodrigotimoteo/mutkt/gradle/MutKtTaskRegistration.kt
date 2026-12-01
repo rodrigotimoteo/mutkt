@@ -107,6 +107,9 @@ private fun MutKtTask.readTestSettings(test: Provider<Test>) {
     // mocking library's, stay because the tests may not run without them.
     testJvmArgs.set(test.map { it.allJvmArgs.filterNot(::isCoverageAgent) })
     testWorkingDir.set(test.map { it.workingDir.absolutePath })
+    testIncludePatterns.set(test.map { it.filter.includePatterns })
+    testExcludePatterns.set(test.map { it.filter.excludePatterns })
+    testFailOnNoMatchingTests.set(test.map { it.filter.isFailOnNoMatchingTests })
     testJavaExecutable.set(
         test.map {
             it.javaLauncher.orNull

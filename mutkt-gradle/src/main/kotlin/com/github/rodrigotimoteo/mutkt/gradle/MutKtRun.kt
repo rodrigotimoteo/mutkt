@@ -1,7 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
 import com.github.rodrigotimoteo.mutkt.application.AnalysisConfig
-import com.github.rodrigotimoteo.mutkt.application.BaselineFailedException
 import com.github.rodrigotimoteo.mutkt.application.ClassFilters
 import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.RunMutationAnalysis
@@ -40,8 +39,11 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
     val classDirs = classesDirs.files + testClassesDirs.files + projectSupportClassesDirs.files
     // Class directories reach the child through the staged copies, so only jars and resource directories remain.
     val dependencies = testRuntimeClasspath.files.filterNot { it in classDirs }.map(File::toPath)
-    val config = analysisConfig(DirectoryClassSource(production.dir))
     val testShapes = testClassShapes(DirectoryClassSource(tests.dir).classes())
+    checkTestFilterMatches(testShapes)
+    // A module without tests (the plugin applied to every subproject) reports NO_COVERAGE rather than failing.
+    val config =
+        analysisConfig(DirectoryClassSource(production.dir)).copy(hasTestClasses = testShapes.runnable.isNotEmpty())
     val history = historyReuse(production, projectClasses, testShapes, dependencies, config)
     val texts = ReportTexts()
     val writer = reportWriter(texts, testShapes)
@@ -64,8 +66,8 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
                         .run(onDeadlineCap = { logger.warn(deadlineWarning(it)) }, onWarning = { logger.warn(it) })
                 } catch (e: TestExecutionStopped) {
                     throw GradleException(e.message.orEmpty(), e)
-                } catch (e: BaselineFailedException) {
-                    throw baselineFailure(e)
+                } catch (e: IllegalStateException) {
+                    throw analysisFailure(e, testShapes)
                 }
             }
         }
@@ -188,6 +190,7 @@ internal fun MutKtTask.forkSettings(
     excludeTags = excludeTags.get().toList(),
     includeTests = includeTests.get(),
     excludeTests = excludeTests.get(),
+    testNameFilter = testNameFilter(),
     // Tools that map a code source back to sources (strikt's filepeek) only know Gradle's output directories.
     // A test class named like a main class wins, as it does in the child's loader.
     codeSources = production.origins + tests.origins,

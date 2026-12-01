@@ -99,6 +99,44 @@ class RunMutationAnalysisProbedFailureTest {
     }
 
     @Test
+    fun `a run-once mutant only a left-out class ran is ERROR, one nothing ran is NO_COVERAGE`() {
+        val ran = mutant(method = "ran")
+        val unran = mutant(method = "unran")
+        // Both bodies run once per JVM; ATest enters a.Foo, and only BTest, which fails when probed, runs ran's.
+        val hits =
+            Coverage(
+                listOf(
+                    TestCoverage(TestId("ATest"), emptySet(), 1.seconds, setOf("a.Foo")),
+                    TestCoverage(TestId("BTest"), setOf(Probe("a.Foo", 2)), 1.seconds, setOf("a.Foo")),
+                ),
+                emptySet(),
+            )
+        val executor =
+            FakeExecutor(
+                coverage = hits,
+                instrumentedBaseline = { fails("BTest") },
+                probedFailures = listOf(fails("BTest")),
+            )
+        val instrumenter =
+            FakeInstrumenter(
+                mapOf(ran.id to Probe("a.Foo", 2), unran.id to Probe("a.Foo", 3)),
+                probed = listOf("a.Foo"),
+                runOnce = setOf(ran.id, unran.id),
+            )
+        val report =
+            RunMutationAnalysis(
+                FakeClassSource(listOf(classFile("a.Foo"))),
+                FakeGenerator(listOf(ran, unran)),
+                instrumenter,
+                executor,
+                RecordingWriter(),
+                AnalysisConfig(ClassFilters(), TimeoutSetting(20.seconds), 2),
+            ).run()
+        assertEquals(listOf(MutantStatus.ERROR, MutantStatus.NO_COVERAGE), report.results.map { it.status })
+        assertTrue(executor.received.isEmpty())
+    }
+
+    @Test
     fun `it warns once, naming each failing class with its first failure`() {
         val warnings = mutableListOf<String>()
         run(executor(listOf(fails("BTest"), fails("CTest"))), warnings)

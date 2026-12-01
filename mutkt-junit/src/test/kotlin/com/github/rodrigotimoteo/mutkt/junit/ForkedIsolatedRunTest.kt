@@ -60,6 +60,14 @@ class ForkedIsolatedRunTest {
     }
 
     @Test
+    fun `an isolated run without a test list runs every test class on a new child`() {
+        val pool = ForkedTestExecutor(forkSettingsFor(dir, CLAIM_TEST, calc = RELEASING)).also { executor = it }
+        assertKilledBy("ClaimTest.releases", pool.run(mutantOf(), mutantBytes(SKIPPING), LONG, tests))
+        assertEquals(Outcome.Survived, pool.runIsolated(mutantOf(), mutantBytes(RELEASING), LONG, null))
+        assertEquals(2, pool.startedChildren)
+    }
+
+    @Test
     fun `an isolated run whose new child cannot start fails as a rerun that cannot run, not as a stopped executor`() {
         // A launcher the test removes once the mutant ran, so only the isolated run's new child fails to start.
         val java = dir.resolve("java")

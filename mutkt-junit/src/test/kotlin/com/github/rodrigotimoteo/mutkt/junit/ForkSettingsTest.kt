@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
+import com.github.rodrigotimoteo.mutkt.application.TestNameFilter
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -42,6 +43,12 @@ class ForkSettingsTest {
         assertTrue("includeTests" in message { settings(includeTests = listOf("a\nb")) })
         assertTrue("excludeTests" in message { settings(excludeTests = listOf("a\rb")) })
         assertTrue("blank" in message { settings(excludeTests = listOf(" ")) })
+    }
+
+    @Test
+    fun `test filter patterns with line breaks fail`() {
+        val filter = TestNameFilter(excludes = listOf("a\nb"))
+        assertTrue("test filter" in message { settings().copy(testNameFilter = filter) })
     }
 
     @Test

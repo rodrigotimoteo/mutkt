@@ -76,7 +76,7 @@ internal sealed interface ForkReply {
      * A run's outcome and how long its tests ran, in milliseconds since Started; [retire]: do not reuse the child.
      * A baseline on probed classes carries their [coverage]; a baseline carries the first failure of each failing test
      * class in [failures], and their stack traces by test class in [traces], which travel only with failures; [skipped]
-     * names the launcher extensions a baseline could not load.
+     * names the launcher extensions a baseline and the JDBC drivers a run could not load.
      */
     data class Result(
         val outcome: Outcome,
@@ -94,6 +94,9 @@ internal data class ProbedClasses(
     val dir: Path,
 )
 
-/** True when a reused child may have failed this way from what earlier runs left behind (a leak, a stray thread). */
+/**
+ * True when a reused child may have failed this way from what earlier runs left behind (a leak). A timeout is not
+ * retried here: the use case reruns every TIMEOUT on a new child with a longer deadline.
+ */
 internal fun ForkReply.Result.mayBeLeftover(): Boolean =
-    outcome == Outcome.Timeout || (outcome is Outcome.Killed && outcome.by == OUT_OF_MEMORY && outcome.cause == null)
+    outcome is Outcome.Killed && outcome.by == OUT_OF_MEMORY && outcome.cause == null

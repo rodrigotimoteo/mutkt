@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
+import com.github.rodrigotimoteo.mutkt.application.TestNameFilter
 import java.nio.file.Path
 import java.nio.file.Paths
 
@@ -13,7 +14,7 @@ import java.nio.file.Paths
  * [engines] are JUnit Platform engine ids (`junit-jupiter`, `junit-vintage`); `junit-vintage` moves the vintage
  * engine of [engineClasspath] to [classpath] when it has none. [includeTags] and [excludeTags] are
  * JUnit tag expressions, applied to every run (no include tags means all tests); [includeTests] and [excludeTests] are
- * test class globs (Glob), applied the same way.
+ * test class globs (Glob), applied the same way, and so is [testNameFilter], the Test task's filter.
  * A child gets [prepareMillis] to load and link classes and discover all test classes (their plans are held
  * until the run ends); silence for longer fails the run
  * (not a timeout, so it earns no detection credit). Once it reports the start, a reply is awaited for the
@@ -39,6 +40,7 @@ public data class ForkSettings(
     val codeSources: Map<String, Path> = emptyMap(),
     val includeTests: List<String> = emptyList(),
     val excludeTests: List<String> = emptyList(),
+    val testNameFilter: TestNameFilter = TestNameFilter(),
 ) {
     init {
         require(parallelism >= 1) { "parallelism must be at least 1: $parallelism" }
@@ -50,6 +52,9 @@ public data class ForkSettings(
         // Checked here rather than in the child, where a bad glob would stop every run.
         require(includeTests.none(String::isBlank)) { "includeTests must not contain blank globs: $includeTests" }
         require(excludeTests.none(String::isBlank)) { "excludeTests must not contain blank globs: $excludeTests" }
+        require((testNameFilter.includes + testNameFilter.excludes).none(::hasLineBreak)) {
+            "The test filter patterns must not contain line breaks: $testNameFilter"
+        }
         require(graceMillis >= 0) { "graceMillis must not be negative: $graceMillis" }
         require(prepareMillis > 0) { "prepareMillis must be positive: $prepareMillis" }
         require(jvmArgs.none { it.startsWith("-D$SYSTEM_LOADER=") }) {

@@ -156,6 +156,18 @@ public abstract class MutKtTask : DefaultTask() {
     @get:Input
     public abstract val testJavaVersion: Property<Int>
 
+    /** Include patterns of the `test` task's `filter` (`includeTestsMatching`). */
+    @get:Input
+    public abstract val testIncludePatterns: SetProperty<String>
+
+    /** Exclude patterns of the `test` task's `filter` (`excludeTestsMatching`). */
+    @get:Input
+    public abstract val testExcludePatterns: SetProperty<String>
+
+    /** The `test` task's `filter.failOnNoMatchingTests`. */
+    @get:Input
+    public abstract val testFailOnNoMatchingTests: Property<Boolean>
+
     /** See [MutKtExtension.historyFile]. Local state rather than an output, so no build cache ever restores it. */
     @get:LocalState
     public abstract val historyFile: RegularFileProperty

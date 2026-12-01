@@ -88,6 +88,7 @@ private fun serve(
         startup.excludeTags,
         startup.codeSources,
         ClassFilters(startup.includeTests.map(::Glob), startup.excludeTests.map(::Glob)),
+        startup.testNameFilter,
     ).use { runForkLoop(input, output, it) }
 }
 
@@ -111,8 +112,10 @@ internal fun runForkLoop(
             is ForkRequest.Run -> {
                 val deadline = request.timeoutMillis.milliseconds
                 val started = { writeReply(output, ForkReply.Started) }
-                val result = executor.run(request.mutant, request.bytes, deadline, request.tests, started)
-                writeReply(output, ForkReply.Result(result.outcome, result.elapsed.inWholeMilliseconds, retire()))
+                val skipped = CopyOnWriteArrayList<String>()
+                val result = executor.run(request.mutant, request.bytes, deadline, request.tests, skipped::add, started)
+                val elapsed = result.elapsed.inWholeMilliseconds
+                writeReply(output, ForkReply.Result(result.outcome, elapsed, retire(), skipped = skipped))
             }
             is ForkRequest.Baseline -> {
                 val started = { writeReply(output, ForkReply.Started) }

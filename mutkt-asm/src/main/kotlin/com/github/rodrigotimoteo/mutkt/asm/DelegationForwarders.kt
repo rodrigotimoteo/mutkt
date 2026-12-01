@@ -41,7 +41,7 @@ internal fun isDelegationForwarder(
         code.subList(call + 1, code.size - 1).all(::isConversion)
 }
 
-private tailrec fun withoutNullChecks(code: List<AbstractInsnNode>): List<AbstractInsnNode> =
+internal tailrec fun withoutNullChecks(code: List<AbstractInsnNode>): List<AbstractInsnNode> =
     if (code.size > NULL_CHECK_LENGTH && isNullCheck(code[0], code[1], code[2])) {
         withoutNullChecks(code.drop(NULL_CHECK_LENGTH))
     } else {
