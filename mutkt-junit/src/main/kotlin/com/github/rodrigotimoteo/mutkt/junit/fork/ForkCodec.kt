@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.file.Path
 
@@ -70,7 +71,13 @@ internal fun readRequest(input: DataInputStream): ForkRequest? =
 internal fun writeReply(
     out: DataOutputStream,
     reply: ForkReply,
-) = writeFrame(out) {
+) = writeFrame(out) { writeReplyBody(reply) }
+
+/** The bytes [reply] takes in its frame. */
+internal fun encodedSize(reply: ForkReply): Int =
+    DataOutputStream(OutputStream.nullOutputStream()).apply { writeReplyBody(reply) }.size()
+
+private fun DataOutputStream.writeReplyBody(reply: ForkReply) {
     when (reply) {
         is ForkReply.Hello -> {
             writeByte(REPLY_HELLO)

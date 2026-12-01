@@ -12,16 +12,20 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The tests to run against one mutant, in order, within [deadline]: null runs the whole suite, empty none. [cap] is
- * the timeoutMs that cut the deadline those tests' baseline time asked for, null when it did not.
+ * the timeoutMs that cut the deadline those tests' baseline time asked for, null when it did not; [whole] when [tests]
+ * stand for the whole suite, as they do when some test classes are left out of it; [leftOut] names the left-out test
+ * classes that reached a mutant no other test does.
  */
 internal data class Selection(
     val tests: List<TestId>?,
     val deadline: Duration,
     val cap: TimeoutSetting?,
+    val whole: Boolean = tests == null,
+    val leftOut: List<String> = emptyList(),
 ) {
     // A TIMEOUT tells a real hang from a tight deadline only when it names the deadline and where it came from.
     fun timeoutReason(): String {
-        val basis = if (tests == null) "the whole suite" else "covering tests"
+        val basis = if (whole) "the whole suite" else "covering tests"
         val constant = MUTANT_DEADLINE_CONSTANT.inWholeSeconds
         val source =
             cap?.let { "capped at timeoutMs = ${seconds(it.limit)}, ${if (it.isDefault) "default" else "configured"}" }
@@ -44,7 +48,7 @@ private fun seconds(duration: Duration): String {
 /**
  * Picks each mutant's tests from the probes the baseline reached on the instrumented classes, the [probed] ones;
  * without [coverage] every mutant runs the whole suite within [suiteNeeded], the deadline the whole baseline asks for,
- * at most [timeout].
+ * at most [timeout]. No mutant runs the [excluded] test classes, so the whole suite is then the list of the others.
  */
 internal class CoverageMap(
     private val probes: Map<MutantId, Probe>,
@@ -52,27 +56,34 @@ internal class CoverageMap(
     private val probed: Set<String>,
     private val timeout: TimeoutSetting,
     private val suiteNeeded: Duration,
+    excluded: Set<String> = emptySet(),
 ) {
+    private val tests = coverage?.tests.orEmpty().filterNot { it.test.className in excluded }
+
+    private val suite = tests.filter { it.test.isClass }.map { it.test }.takeIf { excluded.isNotEmpty() }
+
+    private val leftOut = coverage?.tests.orEmpty().filter { it.test.className in excluded }
+
     // In baseline order: an order-dependent suite then sees its classes as in a full run, and killedBy is stable.
     private val reaching = HashMap<Probe, MutableList<TestCoverage>>()
 
     // Each run's fresh loader pays class loading and shared set-up again, in whichever class runs first, and under
     // parallel load like the tests themselves. The baseline paid it once, in the class that first needed it (a Spring
     // context is cached per JVM, so only one class shows it), so the longest class bounds it.
-    private val warmUp = coverage?.tests?.maxOfOrNull { it.elapsed } ?: Duration.ZERO
+    private val warmUp = tests.maxOfOrNull { it.elapsed } ?: Duration.ZERO
 
     // A class's time outside its methods (engine and class set-up), which a run of only some of its methods pays too.
     private val setUp: Map<String, Duration> =
-        coverage?.tests.orEmpty().groupBy { it.test.className }.mapValues { (_, tests) ->
+        tests.groupBy { it.test.className }.mapValues { (_, tests) ->
             val (classes, methods) = tests.partition { it.test.isClass }
             (classes.time() - methods.time()).coerceAtLeast(Duration.ZERO)
         }
 
     private val entered: Set<String> =
-        coverage?.let { it.globalReach + it.tests.flatMap(TestCoverage::reached) }.orEmpty()
+        coverage?.let { it.globalReach + tests.flatMap(TestCoverage::reached) }.orEmpty()
 
     init {
-        for (test in coverage?.tests.orEmpty()) {
+        for (test in tests) {
             for (probe in test.hits) reaching.getOrPut(probe) { mutableListOf() } += test
         }
     }
@@ -82,7 +93,8 @@ internal class CoverageMap(
         val tests = narrowest(reaching[probe].orEmpty())
         val narrowed = tests.filterNot { it.test.isClass }.mapTo(LinkedHashSet()) { it.test.className }
         val elapsed = narrowed.fold(tests.time()) { sum, name -> sum + setUp.getValue(name) }
-        return bounded(tests.map { it.test }, neededDeadline(elapsed + warmUp))
+        val selection = bounded(tests.map { it.test }, neededDeadline(elapsed + warmUp))
+        return if (tests.isEmpty()) selection.copy(leftOut = leftOutReaching { probe in it.hits }) else selection
     }
 
     // A class that reached the probe outside its methods (a @BeforeAll) runs whole: any of its methods may depend on
@@ -93,12 +105,21 @@ internal class CoverageMap(
     }
 
     // The whole suite, or none when the mutant's class was never entered.
-    private fun whole(mutant: Mutant) = bounded(emptyList<TestId>().takeIf { unreached(mutant) }, suiteNeeded)
+    private fun whole(mutant: Mutant) =
+        if (unreached(mutant)) {
+            bounded(emptyList(), suiteNeeded).copy(leftOut = leftOutReaching { mutant.className in it.reached })
+        } else {
+            bounded(suite, suiteNeeded, whole = true)
+        }
+
+    private fun leftOutReaching(reached: (TestCoverage) -> Boolean) =
+        leftOut.filter(reached).map { it.test.className }.distinct()
 
     private fun bounded(
         tests: List<TestId>?,
         needed: Duration,
-    ) = Selection(tests, minOf(timeout.limit, needed), timeout.takeIf { needed > it.limit })
+        whole: Boolean = false,
+    ) = Selection(tests, minOf(timeout.limit, needed), timeout.takeIf { needed > it.limit }, whole)
 
     // Every method of a probed class marks it entered, so the baseline ran none of the code of a class nothing entered:
     // a mutant there needs no test even when its site has no telling probe.
