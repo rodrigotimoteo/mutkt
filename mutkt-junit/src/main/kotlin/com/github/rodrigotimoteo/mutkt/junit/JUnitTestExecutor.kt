@@ -187,11 +187,11 @@ public class JUnitTestExecutor(
         executing: () -> Unit,
     ): Executed {
         // A mutant or test class that cannot link is a broken input, not a kill.
-        // declaredMethods links the mutant, which is what surfaces VerifyError before any test touches it.
+        // Linking the mutant surfaces VerifyError before any test touches it.
         val selected = request.tests?.let(::methodsByClass) ?: testNames.associateWith { emptyList() }
         val types =
             try {
-                request.linked?.let { loader.loadClass(it).declaredMethods }
+                request.linked?.let { link(loader.loadClass(it)) }
                 selected.mapNotNull { (name, methods) ->
                     loader.loadClass(name).takeIf(::isRunnableRoot)?.let { Selected(it, methods) }
                 }

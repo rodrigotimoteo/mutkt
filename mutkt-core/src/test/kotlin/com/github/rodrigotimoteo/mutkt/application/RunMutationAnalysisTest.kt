@@ -7,6 +7,7 @@ import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -46,7 +47,7 @@ class RunMutationAnalysisTest {
         FakeInstrumenter(),
         executor,
         writer,
-        AnalysisConfig(filters, 7.seconds, parallelism),
+        AnalysisConfig(filters, TimeoutSetting(7.seconds), parallelism),
     )
 
     private fun statuses(vararg outcomes: Outcome): List<MutantStatus> {

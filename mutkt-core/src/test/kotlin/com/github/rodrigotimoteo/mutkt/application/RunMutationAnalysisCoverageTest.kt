@@ -9,6 +9,7 @@ import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -51,7 +52,7 @@ class RunMutationAnalysisCoverageTest {
         instrumenter,
         executor,
         writer,
-        AnalysisConfig(ClassFilters(), TIMEOUT, 2),
+        AnalysisConfig(ClassFilters(), TimeoutSetting(TIMEOUT), 2),
     ).run(onWarning = { warnings += it })
 
     private fun FakeExecutor.selectionOf(mutant: Mutant) = selections.single { it.first == mutant }.second
@@ -93,6 +94,21 @@ class RunMutationAnalysisCoverageTest {
     }
 
     @Test
+    fun `the report names timeoutMs and whether it is the default`() {
+        assertEquals(TimeoutSetting(TIMEOUT, isDefault = false), run(FakeExecutor(coverage = coverage)).timeout)
+        val default =
+            RunMutationAnalysis(
+                FakeClassSource(listOf(classFile("a.Foo"))),
+                FakeGenerator(emptyList()),
+                instrumenter,
+                FakeExecutor(),
+                writer,
+                AnalysisConfig(ClassFilters(), TimeoutSetting(TIMEOUT, isDefault = true), 1),
+            ).run()
+        assertEquals(TimeoutSetting(TIMEOUT, isDefault = true), default.timeout)
+    }
+
+    @Test
     fun `a TIMEOUT names the deadline it ran under and where that came from`() {
         val executor = FakeExecutor(baselineElapsed = 3.seconds, coverage = coverage) { Outcome.Timeout }
         val report = run(executor)
@@ -122,7 +138,7 @@ class RunMutationAnalysisCoverageTest {
                 instrumenter,
                 executor,
                 writer,
-                AnalysisConfig(ClassFilters(), TIMEOUT, 2),
+                AnalysisConfig(ClassFilters(), TimeoutSetting(TIMEOUT), 2),
             ).run(progress = { events += it })
         assertEquals(MutantResult(sub, MutantStatus.NO_COVERAGE, coveredBy = emptyList()), report.results[1])
         assertTrue(executor.selections.none { it.first == sub })
@@ -140,7 +156,7 @@ class RunMutationAnalysisCoverageTest {
                 FakeInstrumenter(probes, probed = listOf("a.Foo", "a.Bar")),
                 executor,
                 writer,
-                AnalysisConfig(ClassFilters(), TIMEOUT, 2),
+                AnalysisConfig(ClassFilters(), TimeoutSetting(TIMEOUT), 2),
             ).run()
         assertEquals(MutantResult(other, MutantStatus.NO_COVERAGE, coveredBy = emptyList()), report.results[2])
         assertTrue(executor.selections.none { it.first == other })
