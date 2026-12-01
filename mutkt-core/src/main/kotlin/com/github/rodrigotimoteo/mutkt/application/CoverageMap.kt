@@ -14,24 +14,33 @@ import kotlin.time.Duration.Companion.seconds
  * The tests to run against one mutant, in order, within [deadline]: null runs the whole suite, empty none. [cap] is
  * the timeoutMs that cut the deadline those tests' baseline time asked for, null when it did not; [whole] when [tests]
  * stand for the whole suite, as they do when some test classes are left out of it; [leftOut] names the left-out test
- * classes that reached a mutant no other test does.
+ * classes that reached a mutant no other test does. [elapsed] is the time those tests took on the original classes,
+ * with the set-up and warm-up each run pays again, which the [deadline] derives from.
  */
 internal data class Selection(
     val tests: List<TestId>?,
     val deadline: Duration,
     val cap: TimeoutSetting?,
+    val elapsed: Duration,
     val whole: Boolean = tests == null,
     val leftOut: List<String> = emptyList(),
 ) {
     // A TIMEOUT tells a real hang from a tight deadline only when it names the deadlines and where they came from.
     fun timeoutReason(rerun: Duration): String {
-        val basis = if (whole) "the whole suite" else "covering tests"
+        val basis = if (whole) "the whole suite" else "covering tests, set-up and warm-up"
         val constant = MUTANT_DEADLINE_CONSTANT.inWholeSeconds
         val source =
             cap?.let { "capped at timeoutMs = ${seconds(it.limit)}, ${if (it.isDefault) "default" else "configured"}" }
-                ?: "${MUTANT_DEADLINE_FACTOR}x $basis + $constant s"
+                ?: "${MUTANT_DEADLINE_FACTOR} x ${tenths(elapsed)} s of $basis + $constant s"
         return "Timed out twice, after ${tenths(deadline)} s ($source) and after ${tenths(rerun)} s on a rerun"
     }
+
+    // Tests that take the cap or longer on the original classes time out against any mutant, so the run says nothing.
+    fun cappedBelowBaseline(): String? =
+        cap?.takeIf { elapsed >= it.limit }?.let {
+            "deadline capped below the tests' baseline time (timeoutMs = ${seconds(it.limit)}, " +
+                "tests need about ${seconds(elapsed)})"
+        }
 }
 
 private fun tenths(duration: Duration): String {
@@ -47,15 +56,16 @@ private fun seconds(duration: Duration): String {
 
 /**
  * Picks each mutant's tests from the probes the baseline reached on the classes [instrumented] probed;
- * without [coverage] every mutant runs the whole suite within [suiteNeeded], the deadline the whole baseline asks for,
- * at most [timeout]. No mutant runs the [excluded] test classes, so the whole suite is then the list of the others.
+ * without [coverage] every mutant runs the whole suite, whose baseline time is [suiteElapsed], within the deadline that
+ * time asks for, at most [timeout]. No mutant runs the [excluded] test classes, so the whole suite is then the list
+ * of the others.
  * The probes of its run-once mutants tell only whether the baseline ran their site.
  */
 internal class CoverageMap(
     instrumented: Instrumented,
     private val coverage: Coverage?,
     private val timeout: TimeoutSetting,
-    private val suiteNeeded: Duration,
+    private val suiteElapsed: Duration,
     excluded: Set<String> = emptySet(),
 ) {
     private val probes = instrumented.probes
@@ -99,7 +109,7 @@ internal class CoverageMap(
         val tests = narrowest(reaching[probe].orEmpty())
         val narrowed = tests.filterNot { it.test.isClass }.mapTo(LinkedHashSet()) { it.test.className }
         val elapsed = narrowed.fold(tests.time()) { sum, name -> sum + setUp.getValue(name) }
-        val selection = bounded(tests.map { it.test }, neededDeadline(elapsed + warmUp))
+        val selection = bounded(tests.map { it.test }, elapsed + warmUp)
         return if (tests.isEmpty()) selection.copy(leftOut = leftOutReaching { probe in it.hits }) else selection
     }
 
@@ -116,10 +126,10 @@ internal class CoverageMap(
         val probe = probes[mutant.id]
         return when {
             unreached(mutant) ->
-                bounded(emptyList(), suiteNeeded).copy(leftOut = leftOutReaching { mutant.className in it.reached })
+                bounded(emptyList(), suiteElapsed).copy(leftOut = leftOutReaching { mutant.className in it.reached })
             probe != null && unhit(probe) ->
-                bounded(emptyList(), suiteNeeded).copy(leftOut = leftOutReaching { probe in it.hits })
-            else -> bounded(suite, suiteNeeded, whole = true)
+                bounded(emptyList(), suiteElapsed).copy(leftOut = leftOutReaching { probe in it.hits })
+            else -> bounded(suite, suiteElapsed, whole = true)
         }
     }
 
@@ -128,9 +138,12 @@ internal class CoverageMap(
 
     private fun bounded(
         tests: List<TestId>?,
-        needed: Duration,
+        elapsed: Duration,
         whole: Boolean = false,
-    ) = Selection(tests, minOf(timeout.limit, needed), timeout.takeIf { needed > it.limit }, whole)
+    ): Selection {
+        val needed = neededDeadline(elapsed)
+        return Selection(tests, minOf(timeout.limit, needed), timeout.takeIf { needed > it.limit }, elapsed, whole)
+    }
 
     // Every method of a probed class marks it entered, so the baseline ran none of the code of a class nothing entered:
     // a mutant there needs no test even when its site has no telling probe.

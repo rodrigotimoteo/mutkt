@@ -130,7 +130,9 @@ class RunMutationAnalysisHistoryTest {
     fun `a reused timeout says it was reused and gives the deadlines it gets in this run`() {
         run()
         val reused = run().report.results.single { it.mutant == bar }
-        val reason = "Reused: timed out twice, after 12.0 s (4x covering tests + 4 s) and after 20.0 s on a rerun"
+        val reason =
+            "Reused: timed out twice, after 12.0 s (4 x 2.0 s of covering tests, set-up and warm-up + 4 s) " +
+                "and after 20.0 s on a rerun"
         assertEquals(MutantStatus.TIMEOUT to reason, reused.status to reused.detail)
     }
 
