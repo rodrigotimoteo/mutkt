@@ -114,6 +114,21 @@ class JUnitTestExecutorTest {
     }
 
     @Test
+    fun `a mutant whose signatures name a type absent at runtime still runs`() {
+        // Range stands in for a compileOnly dependency: in signatures and a field, never loaded by the tests.
+        val calc =
+            "class Range(val v: Int)\n" +
+                "class Calc(private val last: Range? = null) { fun add(a: Int, b: Int) = a + b\n" +
+                "fun describe(r: Range?): String = if (r == null) \"none\" else \"r\" + r.v }"
+        val (project, tests) = splitClasses("$IMPORTS$calc\n$addsTest", setOf("Calc", "Range"))
+        val executor =
+            JUnitTestExecutor(project.filter { it.name == "Calc" }, tests, runtimeJars()).also { executors += it }
+
+        assertKilledBy("CalcTest.adds", executor.runMutant(mutantBytes(calc.replace("a + b", "a - b"))))
+        assertEquals(Outcome.Survived, executor.runMutant(mutantBytes(calc)))
+    }
+
+    @Test
     fun `truncated bytes are a load error`() {
         val outcome = executor(addsTest).runMutant(mutantBytes().copyOf(10))
         assertTrue(outcome is Outcome.LoadError && "ClassFormatError" in outcome.message, outcome.toString())
