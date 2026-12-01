@@ -200,7 +200,10 @@ public abstract class MutKtTask : DefaultTask() {
     @get:OutputDirectory
     public abstract val reportsDir: DirectoryProperty
 
-    /** Runs the analysis, writes and logs the summary, then applies the score threshold and the survivor baseline. */
+    /**
+     * Runs the analysis, writes and logs the summary, then applies the score threshold and the survivor baseline; a
+     * module without test classes gets none of it.
+     */
     @TaskAction
     public fun analyse() {
         // Read first so a corrupt baseline fails before the run.
@@ -212,6 +215,11 @@ public abstract class MutKtTask : DefaultTask() {
         // A run that fails before writing (a red baseline) must not leave the last run's reports looking current.
         reports.forEach(File::delete)
         File(dir, BASELINE_FAILURES).delete()
+        // As the Test task skips such a module, so the plugin can be applied to every subproject.
+        if (testClassesDirs.asFileTree.matching { it.include("**/*.class") }.isEmpty) {
+            logger.lifecycle("No test classes, nothing to analyse")
+            return
+        }
         val result = runAnalysis()
         val texts = listOf(result.summary, result.json, result.html, result.sarif)
         reports.zip(texts).forEach { (file, text) -> file.writeText(text) }

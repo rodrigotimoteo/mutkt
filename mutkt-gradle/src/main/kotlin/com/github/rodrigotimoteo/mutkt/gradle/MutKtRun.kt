@@ -42,9 +42,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
     val testShapes = testClassShapes(DirectoryClassSource(tests.dir).classes())
     val leftOut = testClassesLeftOut(tests.dir)
     checkTestFilterMatches(testShapes, leftOut)
-    // A module without tests (the plugin applied to every subproject) reports NO_COVERAGE rather than failing.
-    val config =
-        analysisConfig(DirectoryClassSource(production.dir)).copy(hasTestClasses = testShapes.runnable.isNotEmpty())
+    val config = analysisConfig(DirectoryClassSource(production.dir))
     val history = historyReuse(production, projectClasses, testShapes, dependencies, config)
     val texts = ReportTexts()
     val writer = reportWriter(texts, testShapes)
