@@ -41,6 +41,26 @@ tasks.pluginUnderTestMetadata {
     pluginClasspath.setFrom(tasks.jar, configurations.runtimeClasspath)
 }
 
+// The JUnit Platform and vintage engine the child JVMs fall back to, packed into the plugin jar rather than declared as
+// dependencies: those would join the buildscript classpath of every build that applies the plugin, where dependency
+// locking rejects them.
+val bundledPlatform =
+    configurations.create("bundledPlatform") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        // JUnit 4 comes from the project; the API annotations are not needed at run time.
+        exclude(group = "junit")
+        exclude(group = "org.apiguardian")
+    }
+
+tasks.processResources {
+    from(bundledPlatform) {
+        into("com/github/rodrigotimoteo/mutkt/gradle/platform")
+        // Version-free names, so the plugin finds them without an index.
+        rename("""(.+?)-\d[^-]*\.jar""", "$1.jar")
+    }
+}
+
 tasks.withType<Test>().configureEach {
     val dslDoc = rootProject.layout.projectDirectory.file("docs/dsl.md")
     systemProperty("mutkt.dslDoc", dslDoc.asFile.absolutePath)
@@ -143,8 +163,14 @@ dependencies {
     implementation(libs.asm.tree)
     compileOnly(libs.agp.api)
 
+    bundledPlatform(platform(libs.junit.bom))
+    bundledPlatform(libs.junit.platform.launcher)
+    bundledPlatform(libs.junit.vintage.engine)
+
     testImplementation(project(":mutkt-testing"))
     testImplementation(gradleTestKit())
     // Jars handed to the Koin TestKit scenario, read from this JVM's classpath.
     testRuntimeOnly(libs.koin.core)
+    // Jars handed to the JUnit 4 TestKit scenarios (junit:junit, hamcrest-core and the project's own vintage engine).
+    testRuntimeOnly(libs.junit.vintage.engine)
 }

@@ -63,6 +63,7 @@ class ForkedClassResourceTest {
                 writeClasses(dir.resolve("test"), tests),
                 runtimeJars() + listOfNotNull(stale),
                 1,
+                derivedEngineClasspath(),
             )
         val pool = ForkedTestExecutor(settings).also { executor = it }
         return pool.run(mutantOfCalc(), run, 60.seconds)

@@ -8,10 +8,10 @@ import java.nio.file.Paths
  * [environment] is added to the parent's; [jvmArgs] carry heap, `-D` properties and the like;
  * [classpath] is the project's test runtime classpath in its order, without the class roots [projectClassDir] and
  * [testClassDir] replace; each of the two is searched where [classpath] has it, or first when it is not on it.
- * [engineClasspath] is the child's own classpath (null means [derivedEngineClasspath]); its Platform jars are
- * replaced by the project's own when [classpath] has the launcher.
- * [engines] are JUnit Platform engine ids (`junit-jupiter`, `junit-vintage`); `junit-vintage` adds the bundled vintage
- * engine to [classpath] when it has none. [includeTags] and [excludeTags] are
+ * [engineClasspath] is the child's own classpath: [mutktClasspath], the JUnit Platform and the vintage engine; its
+ * Platform jars are replaced by the project's own when [classpath] has the launcher.
+ * [engines] are JUnit Platform engine ids (`junit-jupiter`, `junit-vintage`); `junit-vintage` moves the vintage
+ * engine of [engineClasspath] to [classpath] when it has none. [includeTags] and [excludeTags] are
  * JUnit tag expressions, applied to every run (no include tags means all tests); [includeTests] and [excludeTests] are
  * test class globs (Glob), applied the same way.
  * A child gets [prepareMillis] to load and link classes and discover all test classes (their plans are held
@@ -30,9 +30,9 @@ public data class ForkSettings(
     val testClassDir: Path,
     val classpath: List<Path>,
     val parallelism: Int,
+    val engineClasspath: List<Path>,
     val graceMillis: Long = DEFAULT_GRACE_MILLIS,
     val prepareMillis: Long = DEFAULT_PREPARE_MILLIS,
-    val engineClasspath: List<Path>? = null,
     val engines: List<String> = listOf(JUPITER_ENGINE),
     val includeTags: List<String> = emptyList(),
     val excludeTags: List<String> = emptyList(),
@@ -66,16 +66,13 @@ public data class ForkSettings(
 // The startup file holds one entry per line.
 private fun hasLineBreak(value: String) = '\n' in value || '\r' in value
 
-// The child needs the fork entry point, the domain types, the Launcher API with its engine, commons and
-// opentest4j (the fallback when the project has no launcher, see engineClasspathFor; shared with the project's
-// engines, see LauncherApiLoader) and the Kotlin stdlib.
+// The child needs the fork entry point, the domain types and the Kotlin stdlib.
 // Located through code sources so it works from jars (plugin) and from class directories (tests).
-private val engineClassNames =
-    listOf(ForkedTestExecutor::class.java.name, "com.github.rodrigotimoteo.mutkt.domain.Mutant", "kotlin.Unit") +
-        platformClassNames
+private val mutktClassNames =
+    listOf(ForkedTestExecutor::class.java.name, "com.github.rodrigotimoteo.mutkt.domain.Mutant", "kotlin.Unit")
 
-/** The jars or class directories a forked child needs, taken from where this plugin itself was loaded. */
-public fun derivedEngineClasspath(): List<Path> = engineClassNames.map(::codeSourceOf).distinct()
+/** The jars or class directories of MutKt's own code a forked child needs, taken from where it was loaded. */
+public fun mutktClasspath(): List<Path> = mutktClassNames.map(::codeSourceOf).distinct()
 
 // Not initialized: the vintage engine's class must not need JUnit 4, which only the project has.
 internal fun codeSourceOf(className: String): Path {

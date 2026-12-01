@@ -66,8 +66,14 @@ internal fun forkSettingsFor(
         writeClasses(dir.resolve("test"), tests),
         classpath,
         parallelism,
+        derivedEngineClasspath(),
     )
 }
+
+// MutKt's code with the Launcher API, its engine, commons and opentest4j and the vintage engine, all from this test
+// JVM's classpath, as the plugin passes its bundled copies.
+internal fun derivedEngineClasspath(): List<Path> =
+    (mutktClasspath() + (platformClassNames + VINTAGE_ENGINE_CLASS).map(::codeSourceOf)).distinct()
 
 internal fun executorFor(
     source: String,

@@ -22,9 +22,11 @@ private val LAUNCHER = platformMarkers.first()
 // often have none: the launcher is injected at run time, hence the bundled fallback). Matching by content, not by
 // file name, because jars may be renamed or repackaged.
 internal fun engineClasspathFor(
-    engine: List<Path>,
+    engineClasspath: List<Path>,
     project: List<Path>,
 ): List<Path> {
+    // The vintage engine runs project-side, if at all (see projectClasspathFor).
+    val engine = engineClasspath.filterNot { it.holds(VINTAGE_MARKER) }
     val own = platformMarkers.associateWith { marker -> project.firstOrNull { it.holds(marker) } }
     if (own.getValue(LAUNCHER) == null) return engine
     val platform =
@@ -35,7 +37,7 @@ internal fun engineClasspathFor(
 }
 
 private const val VINTAGE_ENGINE = "junit-vintage"
-private const val VINTAGE_ENGINE_CLASS = "org.junit.vintage.engine.VintageTestEngine"
+internal const val VINTAGE_ENGINE_CLASS = "org.junit.vintage.engine.VintageTestEngine"
 private val VINTAGE_MARKER = VINTAGE_ENGINE_CLASS.replace('.', '/') + ".class"
 
 // JUnit 4 builds (Android's included) usually have no Platform engine, so the vintage engine is supplied project-side,
@@ -44,6 +46,7 @@ private val VINTAGE_MARKER = VINTAGE_ENGINE_CLASS.replace('.', '/') + ".class"
 internal fun projectClasspathFor(
     engines: List<String>,
     project: List<Path>,
+    engineClasspath: List<Path>,
 ): List<Path> {
     if (VINTAGE_ENGINE !in engines || project.any { it.holds(VINTAGE_MARKER) }) return project
     require(project.none { it.holds(LAUNCHER) }) {
@@ -51,8 +54,9 @@ internal fun projectClasspathFor(
             "vintage engine: add org.junit.vintage:junit-vintage-engine matching your JUnit Platform version to " +
             "testRuntimeOnly"
     }
+    val vintage = checkNotNull(engineClasspath.firstOrNull { it.holds(VINTAGE_MARKER) }) { "No $VINTAGE_MARKER" }
     // A Path is Iterable<Path>, so plus(element) would add its name parts.
-    return project + listOf(codeSourceOf(VINTAGE_ENGINE_CLASS))
+    return project + listOf(vintage)
 }
 
 internal fun Path.holds(resource: String): Boolean =

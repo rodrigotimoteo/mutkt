@@ -21,6 +21,7 @@ class ForkSettingsTest {
         Path.of("test"),
         emptyList(),
         1,
+        emptyList(),
         engines = engines,
         includeTags = includeTags,
         excludeTags = excludeTags,
