@@ -9,6 +9,7 @@ import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
@@ -35,7 +36,7 @@ class RunMutationAnalysisFlakyTest {
         instrumenter,
         executor,
         RecordingWriter(),
-        AnalysisConfig(ClassFilters(), 7.seconds, parallelism),
+        AnalysisConfig(ClassFilters(), TimeoutSetting(7.seconds), parallelism),
     )
 
     private fun run(executor: FakeExecutor): MutantResult = analysis(executor).run().results.single()

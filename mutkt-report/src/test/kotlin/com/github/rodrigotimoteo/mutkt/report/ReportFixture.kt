@@ -29,7 +29,7 @@ internal fun fixtureReport(root: Path): MutationReport {
         listOf(
             result(MutantStatus.KILLED, "arithmetic", "add", 4, "Replaced + with -", killedBy = "demo.CalcTest.adds()")
                 .copy(coveredBy = listOf("demo.CalcTest"), killKind = KillKind.ASSERTION),
-            result(MutantStatus.SURVIVED, "negate-conditionals", "max", 7, "Negated conditional")
+            result(MutantStatus.SURVIVED, "negate-conditionals", "max", 7, "if_icmple -> if_icmpgt")
                 .copy(coveredBy = listOf("demo.MaxTest", "demo.CalcTest")),
             result(MutantStatus.TIMEOUT, "arithmetic", "add", 4, "Replaced + with *", ordinal = 1)
                 .copy(detail = "Timed out after 12.0 s (4x covering tests + 4 s)"),

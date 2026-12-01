@@ -1,15 +1,15 @@
 package com.github.rodrigotimoteo.mutkt.application
 
-import kotlin.time.Duration
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 
-/** Settings of one analysis run; [timeout] is the per-mutant deadline. */
+/** Settings of one analysis run; [timeout] bounds the per-mutant deadline. */
 public data class AnalysisConfig(
     val filters: ClassFilters,
-    val timeout: Duration,
+    val timeout: TimeoutSetting,
     val parallelism: Int,
 ) {
     init {
-        require(timeout.isPositive()) { "timeout must be positive: $timeout" }
+        require(timeout.limit.isPositive()) { "timeout must be positive: ${timeout.limit}" }
         require(parallelism >= 1) { "parallelism must be at least 1: $parallelism" }
     }
 }

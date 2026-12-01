@@ -60,7 +60,7 @@ class SarifReportWriterTest {
 
         assertEquals(
             listOf(
-                "warning negate-conditionals Survived: Negated conditional (demo.Calc.max)",
+                "warning negate-conditionals Survived: if_icmple -> if_icmpgt (demo.Calc.max)",
                 "note return-values No coverage: Replaced return value (demo.Calc.max)",
                 "warning arithmetic Survived: Line past the end of the source (demo.Calc.gone)",
                 "warning arithmetic Survived: No debug info (demo.Other.run)",

@@ -22,7 +22,7 @@ class GithubAnnotationWriterTest {
         assertEquals(
             listOf(
                 "::warning file=app/src/main/kotlin/demo/Calc.kt,line=7,title=Survived mutant::" +
-                    "negate-conditionals: Negated conditional",
+                    "negate-conditionals: if_icmple -> if_icmpgt",
                 "::warning file=app/src/main/kotlin/demo/Other.kt,title=Survived mutant::arithmetic: No debug info",
                 "::warning file=app/src/main/kotlin/demo/Calc.kt,line=99,title=Survived mutant::" +
                     "arithmetic: Line past the end of the source",
@@ -57,7 +57,7 @@ class GithubAnnotationWriterTest {
         val report = MutationReport(listOf(survivor.copy(mutant = survivor.mutant.copy(line = 0))))
 
         assertEquals(
-            listOf("::warning file=a.kt,title=Survived mutant::negate-conditionals: Negated conditional"),
+            listOf("::warning file=a.kt,title=Survived mutant::negate-conditionals: if_icmple -> if_icmpgt"),
             render(report, sourcePath = { "a.kt" }),
         )
     }

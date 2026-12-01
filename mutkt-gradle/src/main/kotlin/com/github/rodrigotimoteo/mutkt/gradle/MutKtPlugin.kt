@@ -4,6 +4,9 @@ import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 
+/** The `timeoutMs` a build that does not set it gets. */
+internal const val DEFAULT_TIMEOUT_MS = 60_000L
+
 /** Registers the `mutkt` extension and the `mutkt` task, for the java plugin or for one Android variant. */
 public class MutKtPlugin : Plugin<Project> {
     override fun apply(project: Project) {
@@ -50,7 +53,6 @@ public class MutKtPlugin : Plugin<Project> {
         }
 
     private companion object {
-        const val DEFAULT_TIMEOUT_MS = 60_000L
         val ANDROID_PLUGINS = listOf("com.android.application", "com.android.library")
     }
 }

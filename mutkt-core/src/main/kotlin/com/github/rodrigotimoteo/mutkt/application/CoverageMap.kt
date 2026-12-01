@@ -6,26 +6,39 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestCoverage
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantId
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The tests to run against one mutant, in order, within [deadline]: null runs the whole suite, empty none. [capped]
- * when timeoutMs cut the deadline those tests' baseline time asked for.
+ * The tests to run against one mutant, in order, within [deadline]: null runs the whole suite, empty none. [cap] is
+ * the timeoutMs that cut the deadline those tests' baseline time asked for, null when it did not.
  */
 internal data class Selection(
     val tests: List<TestId>?,
     val deadline: Duration,
-    val capped: Boolean,
+    val cap: TimeoutSetting?,
 ) {
     // A TIMEOUT tells a real hang from a tight deadline only when it names the deadline and where it came from.
     fun timeoutReason(): String {
         val basis = if (tests == null) "the whole suite" else "covering tests"
         val constant = MUTANT_DEADLINE_CONSTANT.inWholeSeconds
-        val source = if (capped) "capped at timeoutMs" else "${MUTANT_DEADLINE_FACTOR}x $basis + $constant s"
-        val tenths = (deadline.inWholeMilliseconds + MILLIS_PER_TENTH / 2) / MILLIS_PER_TENTH
-        return "Timed out after ${tenths / TENTHS}.${tenths % TENTHS} s ($source)"
+        val source =
+            cap?.let { "capped at timeoutMs = ${seconds(it.limit)}, ${if (it.isDefault) "default" else "configured"}" }
+                ?: "${MUTANT_DEADLINE_FACTOR}x $basis + $constant s"
+        return "Timed out after ${tenths(deadline)} s ($source)"
     }
+}
+
+private fun tenths(duration: Duration): String {
+    val tenths = (duration.inWholeMilliseconds + MILLIS_PER_TENTH / 2) / MILLIS_PER_TENTH
+    return "${tenths / TENTHS}.${tenths % TENTHS}"
+}
+
+// A whole number of seconds reads as the user wrote it; anything else to the tenth.
+private fun seconds(duration: Duration): String {
+    val whole = duration.inWholeMilliseconds % MILLIS_PER_SECOND == 0L
+    return if (whole) "${duration.inWholeSeconds} s" else "${tenths(duration)} s"
 }
 
 /**
@@ -37,7 +50,7 @@ internal class CoverageMap(
     private val probes: Map<MutantId, Probe>,
     private val coverage: Coverage?,
     private val probed: Set<String>,
-    private val timeout: Duration,
+    private val timeout: TimeoutSetting,
     private val suiteNeeded: Duration,
 ) {
     // In baseline order: an order-dependent suite then sees its classes as in a full run, and killedBy is stable.
@@ -85,7 +98,7 @@ internal class CoverageMap(
     private fun bounded(
         tests: List<TestId>?,
         needed: Duration,
-    ) = Selection(tests, minOf(timeout, needed), needed > timeout)
+    ) = Selection(tests, minOf(timeout.limit, needed), timeout.takeIf { needed > it.limit })
 
     // Every method of a probed class marks it entered, so the baseline ran none of the code of a class nothing entered:
     // a mutant there needs no test even when its site has no telling probe.
@@ -110,6 +123,8 @@ private const val CLASS_INIT = "<clinit>"
 private const val MILLIS_PER_TENTH = 100
 
 private const val TENTHS = 10
+
+private const val MILLIS_PER_SECOND = 1000L
 
 // The baseline runs alone, mutants run `parallelism` at a time: on the dogfood asm suite (8 threads, 11 cores) a
 // mutant run took up to 2.9 times the baseline, so a lower factor turns slow kills into timeouts.
