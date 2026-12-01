@@ -44,7 +44,7 @@ class ChangePhraseTest {
         new a.Bar -> null | `a.Bar` is not constructed: the expression is null
         remove call Log.info | the call to `Log.info` was removed
         replace call with default: Foo.size | `Foo.size` is not called: its result is a default value
-        replace copy result with null: P.copy | the result of `P.copy` became null
+        replace copy with its receiver: P.copy | `P.copy` returns its receiver unchanged
         skip coroutine call: K.launch | the coroutine call `K.launch` is skipped
         CollectionsKt.first -> last | `CollectionsKt.first` became `last`
         '"a -> b" -> ""' | `"a -> b"` became `""`
