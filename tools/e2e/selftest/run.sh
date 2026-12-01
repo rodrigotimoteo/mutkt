@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Self-test of the e2e runner on a local fixture: one repo whose build fails, one whose expectations hold, one whose
-# expectations fail and one whose log shows a build scan upload.
+# expectations fail and one whose log shows a build scan upload. The fixture's included build has exclusive repository
+# content, which the init script must leave alone.
 # Usage: tools/e2e/selftest/run.sh
 set -euo pipefail
 
