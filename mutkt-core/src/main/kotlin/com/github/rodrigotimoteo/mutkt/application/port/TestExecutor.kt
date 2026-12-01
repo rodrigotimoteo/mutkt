@@ -18,6 +18,18 @@ public interface TestExecutor {
     ): Outcome
 
     /**
+     * Like [run], isolated as far as this executor can from what earlier runs left behind (a running thread, a bound
+     * port, a JVM-wide setting): one that forks test JVMs uses a new JVM; one that runs tests in its own JVM gives only
+     * a new class loader, so JVM-wide state is still shared.
+     */
+    public fun runIsolated(
+        mutant: Mutant,
+        bytes: ByteArray,
+        deadline: Duration,
+        tests: List<TestId>,
+    ): Outcome
+
+    /**
      * Runs all tests against the original classes, in the same environment as [run]; [deadline] as there.
      * Anything but [Outcome.Survived] or [Outcome.NoTests] means the suite is not green.
      * With [instrumented] its classes replace the originals and [Baseline.coverage] tells which probes each test class

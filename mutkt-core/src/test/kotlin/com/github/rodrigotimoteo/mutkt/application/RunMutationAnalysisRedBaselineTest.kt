@@ -38,6 +38,13 @@ class RunMutationAnalysisRedBaselineTest {
                     tests: List<TestId>?,
                 ): Outcome = error("no mutant runs after a red baseline")
 
+                override fun runIsolated(
+                    mutant: Mutant,
+                    bytes: ByteArray,
+                    deadline: Duration,
+                    tests: List<TestId>,
+                ): Outcome = error("no mutant runs after a red baseline")
+
                 override fun baseline(
                     deadline: Duration,
                     instrumented: Instrumented?,

@@ -185,7 +185,7 @@ public class RunMutationAnalysis(
         val covering = selection.covering()
         val outcome = executor.run(mutant, bytes, selection.deadline, selection.tests)
         return confirmation
-            .flakyKiller(outcome, mutant, selection.deadline)
+            .flakyKiller(outcome, mutant, selection)
             ?.let { MutantResult(mutant, MutantStatus.ERROR, "flaky test $it", coveredBy = covering) }
             ?: outcome.toResult(mutant, selection)
     }
