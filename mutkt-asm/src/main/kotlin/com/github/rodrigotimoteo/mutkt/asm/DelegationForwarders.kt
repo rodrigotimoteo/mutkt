@@ -1,0 +1,83 @@
+package com.github.rodrigotimoteo.mutkt.asm
+
+import org.objectweb.asm.Opcodes.ACC_STATIC
+import org.objectweb.asm.Opcodes.ALOAD
+import org.objectweb.asm.Opcodes.CHECKCAST
+import org.objectweb.asm.Opcodes.GETFIELD
+import org.objectweb.asm.Opcodes.ILOAD
+import org.objectweb.asm.Opcodes.INVOKEINTERFACE
+import org.objectweb.asm.Opcodes.INVOKESTATIC
+import org.objectweb.asm.Opcodes.INVOKEVIRTUAL
+import org.objectweb.asm.Opcodes.IRETURN
+import org.objectweb.asm.Opcodes.RETURN
+import org.objectweb.asm.Type
+import org.objectweb.asm.tree.AbstractInsnNode
+import org.objectweb.asm.tree.FieldInsnNode
+import org.objectweb.asm.tree.LdcInsnNode
+import org.objectweb.asm.tree.MethodInsnNode
+import org.objectweb.asm.tree.MethodNode
+import org.objectweb.asm.tree.VarInsnNode
+
+private const val NULL_CHECK_LENGTH = 3
+
+/**
+ * True for the shape kotlinc gives a member of an interface implemented `by` a delegate: parameter null checks,
+ * the delegate field of this class (`$$delegate_N`, or the property field when the delegate is a constructor
+ * property), every parameter in order (boxed for a generic interface), one INVOKEINTERFACE, an optional cast or
+ * unboxing, return. The callee name is not compared: `getSize` forwards to `List.size`, `removeAt` to `remove`.
+ */
+internal fun isDelegationForwarder(
+    owner: String,
+    method: MethodNode,
+): Boolean {
+    val code = withoutNullChecks(method.instructions.filter { it.opcode >= 0 })
+    val call = code.indexOfFirst { it.opcode == INVOKEINTERFACE }
+    return method.access and ACC_STATIC == 0 &&
+        call >= 2 &&
+        code[0].loads(ALOAD, 0) &&
+        code[1].readsFieldOf(owner) &&
+        code.subList(2, call).filterNot(::isConversion).map(::loadOf) == parameterLoads(method.desc) &&
+        code.last().opcode in IRETURN..RETURN &&
+        code.subList(call + 1, code.size - 1).all(::isConversion)
+}
+
+private tailrec fun withoutNullChecks(code: List<AbstractInsnNode>): List<AbstractInsnNode> =
+    if (code.size > NULL_CHECK_LENGTH && isNullCheck(code[0], code[1], code[2])) {
+        withoutNullChecks(code.drop(NULL_CHECK_LENGTH))
+    } else {
+        code
+    }
+
+private fun isNullCheck(
+    load: AbstractInsnNode,
+    name: AbstractInsnNode,
+    check: AbstractInsnNode,
+) = load.opcode == ALOAD &&
+    name is LdcInsnNode &&
+    check is MethodInsnNode &&
+    check.owner == "kotlin/jvm/internal/Intrinsics" &&
+    check.name == "checkNotNullParameter"
+
+private fun AbstractInsnNode.loads(
+    opcode: Int,
+    slot: Int,
+) = this is VarInsnNode && this.opcode == opcode && `var` == slot
+
+private fun AbstractInsnNode.readsFieldOf(owner: String) =
+    this is FieldInsnNode && opcode == GETFIELD && this.owner == owner
+
+// A cast, or boxing and unboxing (Integer.valueOf, Number.intValue) around a generic interface's Object slots.
+private fun isConversion(insn: AbstractInsnNode) = insn.opcode == CHECKCAST || insn is MethodInsnNode && insn.isBoxing()
+
+private fun MethodInsnNode.isBoxing() =
+    owner.startsWith("java/lang/") &&
+        (opcode == INVOKESTATIC && name == "valueOf" || opcode == INVOKEVIRTUAL && name.endsWith("Value"))
+
+private fun loadOf(insn: AbstractInsnNode) = (insn as? VarInsnNode)?.let { it.opcode to it.`var` }
+
+// Slot 0 is this; long and double take two slots.
+private fun parameterLoads(desc: String): List<Pair<Int, Int>> {
+    val types = Type.getArgumentTypes(desc)
+    val slots = types.runningFold(1) { slot, type -> slot + type.size }
+    return types.mapIndexed { i, type -> type.getOpcode(ILOAD) to slots[i] }
+}

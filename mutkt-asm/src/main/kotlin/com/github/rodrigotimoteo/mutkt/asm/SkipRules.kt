@@ -45,11 +45,12 @@ internal fun isMutable(method: MethodNode): Boolean =
 
 /**
  * The [isMutable] methods of this class, minus the members kotlinc generates for a data class, data object, value
- * class or enum class and the kotlinx.serialization plugin's serializer accessors, and none of a SAM adapter or of a
- * plugin-generated serializer. kotlinc (K2, and K1 with the JVM IR backend) writes no line number into data members;
- * a member the user declares has its own. Without debug info every method lacks lines, so no data member is
- * recognised. Enum members and serializer accessors need no lines: kotlinc rejects a user declaration with the enum
- * signatures, and an accessor is recognised by its body.
+ * class or enum class, the forwarders of an interface implemented `by` a delegate and the kotlinx.serialization
+ * plugin's serializer accessors, and none of a SAM adapter or of a plugin-generated serializer. kotlinc (K2, and K1
+ * with the JVM IR backend) writes no line number into data members and forwarders; a member the user declares has
+ * its own. Without debug info every method lacks lines, so neither is recognised. Enum members and serializer
+ * accessors need no lines: kotlinc rejects a user declaration with the enum signatures, and an accessor is
+ * recognised by its body.
  */
 internal fun ClassNode.mutableMethods(): List<MethodNode> {
     if (isSamAdapter() || isGeneratedSerializer()) return emptyList()
@@ -57,7 +58,7 @@ internal fun ClassNode.mutableMethods(): List<MethodNode> {
     val recognises = kotlin && methods.any { it.hasLines() }
     return methods.filter {
         isMutable(it) &&
-            !(recognises && it.isGeneratedDataMember()) &&
+            !(recognises && isGeneratedMember(it)) &&
             !(kotlin && (isGeneratedEnumMember(it) || isGeneratedSerializerAccessor(it)))
     }
 }
@@ -88,7 +89,8 @@ private fun AbstractInsnNode.readsPluginSerializer(own: String) =
 private fun ClassNode.isSamAdapter() =
     access and ACC_SYNTHETIC != 0 && "kotlin/jvm/internal/FunctionAdapter" in interfaces.orEmpty()
 
-private fun MethodNode.isGeneratedDataMember() = !hasLines() && DATA_MEMBER.matches(name + desc)
+private fun ClassNode.isGeneratedMember(method: MethodNode) =
+    !method.hasLines() && (DATA_MEMBER.matches(method.name + method.desc) || isDelegationForwarder(name, method))
 
 private fun ClassNode.isGeneratedEnumMember(method: MethodNode) =
     access and ACC_ENUM != 0 &&
