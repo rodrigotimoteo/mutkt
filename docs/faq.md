@@ -88,6 +88,7 @@ MutKt runs the tests in its own child JVMs, not through the `test` task (or the 
 - `forkEvery`: a child runs every selected test class of a run in the same JVM, and the baseline runs the whole selected suite in one JVM. Test classes that pass only because the task restarts its JVM every N classes (state one class leaves behind for the next) can fail there.
 - `maxParallelForks`: `threads` sets how many children run at once, one per worker thread, each serving one mutant at a time. A child is reused for the next mutant, except with Robolectric, which gets a fresh one per run.
 - `environment`: children inherit the Gradle daemon's environment; variables set only on the task are not forwarded.
+- `include`/`exclude` (class-file patterns) and `--tests`: only the task's `filter { }` patterns (`includeTestsMatching`, `excludeTestsMatching`) select tests in MutKt, then `includeTests` and `excludeTests` ([dsl](dsl.md#test-classes)); leave other classes out with `excludeTests`.
 
 `mutkt` runs the tasks the Test task depends on (its `dependsOn` and the producers of its inputs), so a file a task generates for the tests, or a local repository a task publishes to, is there before the baseline; Test tasks it depends on directly do not run, and the finalizers (`finalizedBy`) of the tasks that do run run too. A file the tests read that no task the Test task depends on produces (one written by a `doFirst` of the Test task itself, for instance) is missing in the children: move that work to a task of its own and make the Test task depend on it.
 

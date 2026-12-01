@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
 import com.github.rodrigotimoteo.mutkt.application.ClassFilters
+import com.github.rodrigotimoteo.mutkt.application.TestNameFilter
 import com.github.rodrigotimoteo.mutkt.application.port.Baseline
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.Coverage
@@ -12,8 +13,6 @@ import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import org.junit.platform.engine.discovery.DiscoverySelectors.selectClass
 import org.junit.platform.engine.discovery.DiscoverySelectors.selectUniqueId
-import org.junit.platform.launcher.EngineFilter.includeEngines
-import org.junit.platform.launcher.TagFilter
 import org.junit.platform.launcher.core.LauncherConfig
 import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder.request
 import org.junit.platform.launcher.core.LauncherFactory
@@ -33,9 +32,10 @@ internal const val JUPITER_ENGINE = "junit-jupiter"
 
 /**
  * Runs the project's tests of the selected [engines] (JUnit tag expressions in [includeTags] and [excludeTags]
- * narrow them; no include tags means all) of the test classes [testFilter] accepts, in a fresh class loader per run
- * that defines the project's classes (from memory, the mutant included) and the [classpath], so dependencies resolve
- * project classes but nothing outlives a run.
+ * narrow them; no include tags means all) of the test classes [testFilter] accepts, and of those the tests the Test
+ * task's filter [testNameFilter] accepts (class patterns pick classes, method patterns tests), in a fresh class loader
+ * per run that defines the project's classes (from memory, the mutant included) and the [classpath], so dependencies
+ * resolve project classes but nothing outlives a run.
  * [codeSources] maps binary class names to the location their code source reports (where Gradle built them).
  *
  * Each run executes on its own daemon thread and the deadline starts once the tests are discovered.
@@ -57,6 +57,7 @@ public class JUnitTestExecutor(
     excludeTags: List<String> = emptyList(),
     codeSources: Map<String, Path> = emptyMap(),
     testFilter: ClassFilters = ClassFilters(),
+    testNameFilter: TestNameFilter = TestNameFilter(),
 ) : TestExecutor,
     AutoCloseable {
     init {
@@ -67,13 +68,9 @@ public class JUnitTestExecutor(
 
     // Classes the filter leaves out still load (as helpers of other tests); they are just never run.
     private val testNameSet = testClasses.map { it.name }.toSet()
-    private val testNames = testNameSet.filter(testFilter::acceptsClass).sorted()
-    private val filters =
-        listOf(includeEngines(engines)) +
-            listOfNotNull(
-                includeTags.takeIf { it.isNotEmpty() }?.let(TagFilter::includeTags),
-                excludeTags.takeIf { it.isNotEmpty() }?.let(TagFilter::excludeTags),
-            )
+    private val testNames =
+        testNameSet.filter { testFilter.acceptsClass(it) && testNameFilter.mayIncludeClass(it) }.sorted()
+    private val filters = discoveryFilters(engines, includeTags, excludeTags, testNameFilter)
 
     private val classpath = classpath.toList()
     private val codeSources = codeSources.toMap()

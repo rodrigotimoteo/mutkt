@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.junit.fork
 
+import com.github.rodrigotimoteo.mutkt.application.TestNameFilter
 import com.github.rodrigotimoteo.mutkt.junit.CALC
 import com.github.rodrigotimoteo.mutkt.junit.splitClasses
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -55,6 +56,20 @@ class ForkStartupTest {
             )
         assertEquals(listOf("a.**", "b.*Test"), startup.includeTests)
         assertEquals(listOf("**Screenshot*"), startup.excludeTests)
+    }
+
+    @Test
+    fun `reads the Test task's filter patterns in order`() {
+        val startup =
+            parse(
+                "projectClassDir=/p",
+                "testClassDir=/t",
+                "engine=e",
+                "includeTestPattern=demo.*",
+                "includeTestPattern=Calc*.adds",
+                "excludeTestPattern=Screenshot*",
+            )
+        assertEquals(TestNameFilter(listOf("demo.*", "Calc*.adds"), listOf("Screenshot*")), startup.testNameFilter)
     }
 
     @Test

@@ -82,6 +82,7 @@ private fun serve(
         startup.excludeTags,
         startup.codeSources,
         ClassFilters(startup.includeTests.map(::Glob), startup.excludeTests.map(::Glob)),
+        startup.testNameFilter,
     ).use { runForkLoop(input, output, it) }
 }
 

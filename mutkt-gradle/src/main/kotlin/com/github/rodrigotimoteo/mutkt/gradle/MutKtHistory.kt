@@ -51,6 +51,7 @@ internal fun MutKtTask.historyReuse(
                 (testClasses.filter { it.name in tests.helpers } + support).associate { it.name to sha256(it.bytes) },
             includeTests = includeTests.get().toSet(),
             excludeTests = excludeTests.get().toSet(),
+            testNameFilter = testNameFilter(),
         )
     val source =
         object : ClassSource {

@@ -42,6 +42,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
     val dependencies = testRuntimeClasspath.files.filterNot { it in classDirs }.map(File::toPath)
     val config = analysisConfig(DirectoryClassSource(production.dir))
     val testShapes = testClassShapes(DirectoryClassSource(tests.dir).classes())
+    checkTestFilterMatches(testShapes)
     val history = historyReuse(production, projectClasses, testShapes, dependencies, config)
     val texts = ReportTexts()
     val writer = reportWriter(texts, testShapes)
@@ -188,6 +189,7 @@ internal fun MutKtTask.forkSettings(
     excludeTags = excludeTags.get().toList(),
     includeTests = includeTests.get(),
     excludeTests = excludeTests.get(),
+    testNameFilter = testNameFilter(),
     // Tools that map a code source back to sources (strikt's filepeek) only know Gradle's output directories.
     // A test class named like a main class wins, as it does in the child's loader.
     codeSources = production.origins + tests.origins,
