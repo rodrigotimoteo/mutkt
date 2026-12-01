@@ -6,7 +6,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import java.nio.file.Path
 
-internal const val PROTOCOL_VERSION: Int = 15
+internal const val PROTOCOL_VERSION: Int = 16
 
 internal sealed interface ForkRequest {
     /**
@@ -68,6 +68,11 @@ internal sealed interface ForkReply {
             }
         }
     }
+
+    /** Sent last by a child that ends on a throwable of its own (exit code 3); [summary] names it on one line. */
+    data class Failed(
+        val summary: String,
+    ) : ForkReply
 
     /** Sent once per run when the tests begin: classes are loaded and linked and the tests discovered. */
     data object Started : ForkReply

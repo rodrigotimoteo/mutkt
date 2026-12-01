@@ -44,7 +44,8 @@ internal class ChildProcess private constructor(
      * Sends [request]. Silence for [prepareMillis] before the child reports Started throws [PreparationStalled] (a
      * stuck child is not a detection); silence for [timeoutMillis] + [graceMillis] after it is a [Outcome.Timeout] of
      * [timeoutMillis].
-     * A child that dies before Started throws; one that dies after it was killed by the mutant ([Outcome.Killed]).
+     * A child that dies before Started throws; one that dies after it was killed by the mutant ([Outcome.Killed]),
+     * unless it reported a failure of its own ([ForkReply.Failed]), which throws.
      */
     fun exchange(
         request: ForkRequest,
@@ -66,11 +67,11 @@ internal class ChildProcess private constructor(
                         lastOutput.shown(),
                     )
             if (first !is ForkReply.Started) {
-                first.asResult()
+                first.asResult(context)
             } else {
                 val start = System.nanoTime()
                 try {
-                    channel.await(timeoutMillis + graceMillis)?.asResult()
+                    channel.await(timeoutMillis + graceMillis)?.asResult(context)
                         ?: ForkReply.Result(Outcome.Timeout, timeoutMillis)
                 } catch (e: IOException) {
                     exitedWhileTesting(request, context, e, start)
@@ -101,6 +102,17 @@ internal class ChildProcess private constructor(
             (System.nanoTime() - start).nanoseconds.inWholeMilliseconds,
         )
     }
+
+    // A child that fails on its own says why before it exits: MutKt's failure, never the mutant's doing.
+    private fun ForkReply.asResult(context: String): ForkReply.Result =
+        when (this) {
+            is ForkReply.Result -> this
+            is ForkReply.Failed -> fail(context)
+            else -> throw ForkProtocolException("Unexpected reply $this")
+        }
+
+    private fun ForkReply.Failed.fail(context: String): Nothing =
+        throw failure("$context: $summary", IOException("The test JVM failed"))
 
     fun requestShutdown() {
         try {
@@ -196,6 +208,7 @@ internal class ChildProcess private constructor(
 
         private fun ChildProcess.handshake() {
             val ready = channel.await(READY_WAIT_MILLIS) ?: throw IOException("No Ready within $READY_WAIT_MILLIS ms")
+            if (ready is ForkReply.Failed) ready.fail("starting")
             if (ready !is ForkReply.Ready) throw ForkProtocolException("Expected Ready, got $ready")
             ready.requireCompatible()
         }
@@ -232,9 +245,6 @@ internal class ChildProcess private constructor(
         }
     }
 }
-
-private fun ForkReply.asResult(): ForkReply.Result =
-    this as? ForkReply.Result ?: throw ForkProtocolException("Unexpected reply $this")
 
 private fun killedBy(exitCode: Int): String =
     if (exitCode == EXIT_OUT_OF_MEMORY) OUT_OF_MEMORY else "JVM exit $exitCode"

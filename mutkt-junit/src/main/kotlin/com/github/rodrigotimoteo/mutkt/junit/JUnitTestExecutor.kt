@@ -17,7 +17,6 @@ import org.junit.platform.launcher.TagFilter
 import org.junit.platform.launcher.core.LauncherConfig
 import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder.request
 import org.junit.platform.launcher.core.LauncherFactory
-import java.lang.reflect.Modifier
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -199,7 +198,7 @@ public class JUnitTestExecutor(
                 return Executed(Outcome.LoadError(e.toString()))
             }
         val coverage = request.probed?.let { CoverageListener(ProbeReader(it)) }
-        val outcome = runTests(types, executing, coverage, request)
+        val outcome = runTests(types, executing, coverage, request, loader)
         return Executed(outcome, coverage?.coverage(), request.failures.toList(), request.traces.toMap())
     }
 
@@ -208,11 +207,12 @@ public class JUnitTestExecutor(
         executing: () -> Unit,
         coverage: CoverageListener?,
         request: Request,
+        loader: ClassLoader,
     ): Outcome {
         // A new launcher per run: nothing is cached between runs, and engines must be found via this loader.
-        val launcher = LauncherFactory.create(launcherConfigOrDefault(request.onSkipped))
+        val launcher = withContextLoader(loader) { LauncherFactory.create(launcherConfigOrDefault(request.onSkipped)) }
         // Discovery runs project code (display name generators, orderers): a stall there is not a detection.
-        val plans = types.map { launcher.discover(request(it)) }
+        val plans = types.map { withContextLoader(loader) { launcher.discover(request(it)) } }
         executing()
         var testsStarted = 0
         val failures = request.failures
@@ -221,7 +221,9 @@ public class JUnitTestExecutor(
             val listener = OutcomeListener(request.everyClass && request.traces.size < MAX_TRACED_CLASSES)
             coverage?.testClass = selected.type.name
             coverage?.methodLevel = methodsIndependent(selected.type, selected.type.classLoader)
-            if (coverage == null) launcher.execute(plan, listener) else launcher.execute(plan, listener, coverage)
+            withContextLoader(loader) {
+                if (coverage == null) launcher.execute(plan, listener) else launcher.execute(plan, listener, coverage)
+            }
             testsStarted += listener.started
             listener.killedBy?.let {
                 failures += Outcome.Killed(it, listener.kind, listener.cause, TestId(selected.type.name))
@@ -276,18 +278,6 @@ public class JUnitTestExecutor(
             .configurationParameter("junit.jupiter.execution.parallel.enabled", "false")
             .build()
 }
-
-// @Nested classes run through their enclosing class; selecting them too would run them twice.
-private fun isRunnableRoot(type: Class<*>) =
-    !type.isSynthetic &&
-        !type.isAnonymousClass &&
-        (type.enclosingClass == null || Modifier.isStatic(type.modifiers))
-
-// A class that any entry names whole runs whole, else only its listed methods; classes keep their first position.
-private fun methodsByClass(tests: List<TestId>): Map<String, List<String>> =
-    tests.groupBy { it.className }.mapValues { (_, tests) ->
-        if (tests.any { it.isClass }) emptyList() else tests.mapNotNull { it.method }
-    }
 
 // A Platform before 1.8 lacks the extension API launcherConfig uses (NoClassDefFoundError, NoSuchMethodError): it
 // registers its extensions itself, failing on one that cannot load, as before. Kept out of LauncherExtensions.kt so

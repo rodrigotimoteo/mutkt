@@ -10,6 +10,7 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.IOException
 import java.net.InetAddress
 import java.net.Socket
 import java.nio.file.Path
@@ -22,6 +23,8 @@ private const val EXIT_PROTOCOL = 2
 private const val EXIT_UNEXPECTED = 3
 private const val EXIT_ORPHANED = 5
 private const val PARENT_POLL_MILLIS = 1_000L
+private const val MAX_CAUSES = 100
+private const val MAX_SUMMARY = 1_000
 
 /**
  * The child's exit code when an [OutOfMemoryError] ends it, which the parent reports as the kill's cause. A mutant
@@ -37,17 +40,17 @@ internal const val EXIT_OUT_OF_MEMORY: Int = 4
 @Suppress("TooGenericExceptionCaught")
 internal fun main(args: Array<String>) {
     exitWithParent()
+    var frames: DataOutputStream? = null
     val status =
         try {
             val (startupFile, host, port) = args
             val startup = ForkStartup.parse(Path.of(startupFile))
-            // A socket, not stdout: native code writes to file descriptor 1 past System.setOut.
-            Socket(InetAddress.getByName(host), port.toInt()).use { socket ->
-                socket.tcpNoDelay = true
-                val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
-                writeReply(output, ForkReply.Hello(startup.token))
-                serve(startup, DataInputStream(BufferedInputStream(socket.getInputStream())), output)
-            }
+            // A socket, not stdout: native code writes to file descriptor 1 past System.setOut. The exit closes it,
+            // after a failure is sent on it.
+            val socket = Socket(InetAddress.getByName(host), port.toInt()).apply { tcpNoDelay = true }
+            val output = DataOutputStream(BufferedOutputStream(socket.getOutputStream())).also { frames = it }
+            writeReply(output, ForkReply.Hello(startup.token))
+            serve(startup, DataInputStream(BufferedInputStream(socket.getInputStream())), output)
             0
         } catch (e: ForkProtocolException) {
             report(e)
@@ -57,6 +60,7 @@ internal fun main(args: Array<String>) {
             EXIT_OUT_OF_MEMORY
         } catch (e: Throwable) {
             report(e)
+            frames?.let { sendFailed(it, e) }
             EXIT_UNEXPECTED
         }
     // Abandoned mutant threads are daemons, but exiting explicitly keeps the guarantee independent of that.
@@ -89,6 +93,30 @@ private fun serve(
         startup.codeSources,
         ClassFilters(startup.includeTests.map(::Glob), startup.excludeTests.map(::Glob)),
     ).use { runForkLoop(input, output, it) }
+}
+
+// The parent learns from the channel why this child ends: its output tail may be cut, and exit code 3 alone reads as a
+// mutant's System.exit(3).
+private fun sendFailed(
+    output: DataOutputStream,
+    e: Throwable,
+) {
+    try {
+        writeReply(output, ForkReply.Failed(failureSummary(e)))
+    } catch (_: IOException) {
+        // The parent closed the channel; the exit code still tells it the child failed.
+    }
+}
+
+/** [e] and its root cause, as `SimpleName: message` on one line: the parent's first line, which a report shows. */
+internal fun failureSummary(e: Throwable): String {
+    // A cause chain can loop.
+    val root = generateSequence(e) { it.cause }.take(MAX_CAUSES).last()
+    return listOf(e, root)
+        .distinct()
+        .joinToString("; caused by ") { listOfNotNull(it.javaClass.simpleName, it.message).joinToString(": ") }
+        .replace(Regex("\\s+"), " ")
+        .take(MAX_SUMMARY)
 }
 
 // Stderr is the child's diagnostic channel; the parent captures it.

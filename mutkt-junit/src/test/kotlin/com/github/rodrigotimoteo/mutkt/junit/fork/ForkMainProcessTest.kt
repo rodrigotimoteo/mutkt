@@ -124,6 +124,17 @@ class ForkMainProcessTest {
     }
 
     @Test
+    fun `a failure once connected is sent as the last frame, then exits 3`() {
+        val missing = dir.resolve("missing")
+        val lines = listOf("projectClassDir=$missing", "testClassDir=$missing", "engine=junit-jupiter", "token=t")
+        val child = launch(startup(lines))
+        val input = DataInputStream(server.accept().getInputStream().buffered())
+        assertEquals(ForkReply.Hello("t"), readReply(input))
+        assertEquals(ForkReply.Failed("NoSuchFileException: $missing"), readReply(input))
+        assertEquals(3, child.exit())
+    }
+
+    @Test
     fun `a bad startup file exits 3`() {
         assertEquals(3, launch(startup(listOf("unknown=1"))).exit())
     }
