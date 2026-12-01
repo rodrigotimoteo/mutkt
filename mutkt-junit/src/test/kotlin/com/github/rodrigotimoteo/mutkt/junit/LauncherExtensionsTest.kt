@@ -35,6 +35,9 @@ class LauncherExtensionsTest {
             override fun launcherSessionOpened(session: LauncherSession) { System.setProperty("mutkt.session", "opened") }
         }
         class NeedsMissing : LauncherSessionListener { private val missing = Missing() }
+        class FailsWhenOpened : LauncherSessionListener {
+            override fun launcherSessionOpened(session: LauncherSession) { Missing() }
+        }
         class ExtendsMissing : MissingBase(), LauncherSessionListener
         class Started : TestExecutionListener {
             override fun testPlanExecutionStarted(plan: TestPlan) { System.setProperty("mutkt.started", "yes") }
@@ -54,7 +57,7 @@ class LauncherExtensionsTest {
         extensionTypes.forEach { type ->
             val providers =
                 when (type) {
-                    "LauncherSessionListener" -> "NeedsMissing\nExtendsMissing\nOpened"
+                    "LauncherSessionListener" -> "NeedsMissing\nExtendsMissing\nFailsWhenOpened\nOpened"
                     "TestExecutionListener" -> "Started\nDeactivatedListener"
                     else -> ""
                 }
@@ -87,7 +90,7 @@ class LauncherExtensionsTest {
     fun `the baseline names each skipped extension with its cause`() {
         val skipped = mutableListOf<String>()
         baseline("", skipped::add)
-        assertEquals(6, skipped.size, "$skipped")
+        assertEquals(7, skipped.size, "$skipped")
         assertEquals(4, skipped.count { "Provider NoSuchProvider not found" in it }, "$skipped")
         assertTrue(
             skipped.any { "NeedsMissing could not be instantiated" in it && "ClassNotFoundException: Missing" in it },
@@ -97,6 +100,14 @@ class LauncherExtensionsTest {
             skipped.any { "(LauncherSessionListener)" in it && "NoClassDefFoundError: MissingBase" in it },
             "$skipped",
         )
+    }
+
+    // The listener instantiates, so only calling it shows that its classes are missing; the run goes on without it.
+    @Test
+    fun `a session listener that fails to open with a missing class is skipped once`() {
+        val skipped = mutableListOf<String>()
+        baseline("", skipped::add)
+        assertEquals(1, skipped.count { "FailsWhenOpened" in it && "NoClassDefFoundError: Missing" in it }, "$skipped")
     }
 
     @Test
@@ -112,7 +123,7 @@ class LauncherExtensionsTest {
             settings,
             logged::add,
         ).use { assertEquals(Outcome.Survived, it.baseline(deadline, null).outcome) }
-        assertEquals(6, logged.count { "launcher extension" in it }, "$logged")
+        assertEquals(7, logged.count { "launcher extension" in it }, "$logged")
     }
 
     // Left out by name, so its constructor never runs.

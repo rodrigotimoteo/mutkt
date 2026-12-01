@@ -7,6 +7,7 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Classpath
@@ -145,6 +146,10 @@ public abstract class MutKtTask : DefaultTask() {
     /** Working directory of the `test` task. */
     @get:Input
     public abstract val testWorkingDir: Property<String>
+
+    /** Environment of the `test` task; not an input, like the task's own, and its values may be secrets. */
+    @get:Internal
+    public abstract val testEnvironment: MapProperty<String, String>
 
     /** The `java` executable of the `test` task's launcher. */
     @get:Input
