@@ -7,6 +7,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -57,7 +58,7 @@ class RunMutationAnalysisRedBaselineTest {
                 FakeInstrumenter(emptyMap()),
                 executor,
                 RecordingWriter(),
-                AnalysisConfig(ClassFilters(), 20.seconds, 1),
+                AnalysisConfig(ClassFilters(), TimeoutSetting(20.seconds), 1),
             )
         return assertThrows(BaselineFailedException::class.java) { analysis.run() }
     }
