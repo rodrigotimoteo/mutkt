@@ -21,32 +21,18 @@ internal fun mainArgs(
         startupFile.toString(),
     )
 
-// Frames travel on stdout, so the JVM logs to stderr: its warnings, and every -Xlog of the build's that names stdout or
-// no output. CDS warnings (JDK 21 warns that a custom system loader disables part of the archive) are only noise.
-// -verbose:gc and -XX:+Print* flags still print to stdout.
-internal fun logToStderr(jvmArgs: List<String>): List<String> =
-    listOf("-Xlog:disable", "-Xlog:all=warning,cds=off:stderr") + jvmArgs.map(::logArgToStderr)
+// CDS warnings (JDK 21 warns that a custom system loader disables part of the archive) are only noise.
+internal fun jvmLogArgs(jvmArgs: List<String>): List<String> =
+    listOf("-Xlog:disable", "-Xlog:all=warning,cds=off:stderr") + jvmArgs
 
-private val stdoutOutputs = setOf("", "stdout", "#0")
-private val logOptions = setOf("disable", "help", "async")
-
-private fun logArgToStderr(arg: String): String {
-    val parts = arg.removePrefix("-Xlog:").split(':', limit = 3)
-    return when {
-        arg == "-Xlog" -> "-Xlog:all:stderr"
-        !arg.startsWith("-Xlog:") || parts[0] in logOptions -> arg
-        parts.size == 1 -> "$arg:stderr"
-        parts[1] in stdoutOutputs -> (listOf("-Xlog:" + parts[0], "stderr") + parts.drop(2)).joinToString(":")
-        else -> arg
-    }
-}
-
-// A file, not arguments: the classpath can exceed the OS command-line limit.
+// A file, not arguments: the classpath can exceed the OS command-line limit, and the token stays out of the process
+// list (the temporary directory is readable by its owner only).
 internal fun writeStartupFile(
     settings: ForkSettings,
     projectClasspath: List<Path>,
+    token: String,
 ): Path {
-    val lines = startupLines(settings, projectClasspath)
+    val lines = startupLines(settings, projectClasspath, token)
     return Files.write(Files.createTempDirectory("mutkt-fork").resolve("startup.properties"), lines)
 }
 

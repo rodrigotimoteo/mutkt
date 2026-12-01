@@ -13,14 +13,22 @@ class ForkStartupTest {
     @TempDir
     lateinit var dir: Path
 
-    private fun parse(vararg lines: String) = ForkStartup.parse(Files.write(dir.resolve("startup"), lines.toList()))
+    private fun parse(vararg lines: String) = parseLines(lines.toList() + "token=t")
+
+    private fun parseLines(lines: List<String>) = ForkStartup.parse(Files.write(dir.resolve("startup"), lines))
 
     @Test
     fun `reads the directories and every classpath entry in order`() {
         val startup =
             parse("projectClassDir=/p", "testClassDir=/t", "", "classpath=/a.jar", "classpath=/b=c.jar", "engine=e")
         assertEquals(
-            ForkStartup(Path.of("/p"), Path.of("/t"), listOf(Path.of("/a.jar"), Path.of("/b=c.jar")), listOf("e")),
+            ForkStartup(
+                Path.of("/p"),
+                Path.of("/t"),
+                listOf(Path.of("/a.jar"), Path.of("/b=c.jar")),
+                listOf("e"),
+                token = "t",
+            ),
             startup,
         )
     }
@@ -75,6 +83,11 @@ class ForkStartupTest {
             parse("projectClassDir=/p", "projectClassDir=/q", "testClassDir=/t", "engine=e")
         }
         assertThrows<IllegalArgumentException> { parse("projectClassDir") }
+        assertThrows<IllegalArgumentException> {
+            parseLines(
+                listOf("projectClassDir=/p", "testClassDir=/t", "engine=e"),
+            )
+        }
     }
 
     @Test

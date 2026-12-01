@@ -6,7 +6,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import java.nio.file.Path
 
-internal const val PROTOCOL_VERSION: Int = 14
+internal const val PROTOCOL_VERSION: Int = 15
 
 internal sealed interface ForkRequest {
     /**
@@ -52,6 +52,11 @@ internal sealed interface ForkRequest {
 }
 
 internal sealed interface ForkReply {
+    /** Sent first by the child: the token of its startup file, so the parent knows the connection is its child's. */
+    data class Hello(
+        val token: String,
+    ) : ForkReply
+
     /** Sent once by the child when it is ready for requests. */
     data class Ready(
         val protocolVersion: Int = PROTOCOL_VERSION,

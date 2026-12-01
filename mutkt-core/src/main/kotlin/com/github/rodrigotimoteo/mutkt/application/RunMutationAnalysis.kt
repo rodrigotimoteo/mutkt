@@ -195,7 +195,7 @@ private const val SHUTDOWN_WAIT_SECONDS = 5L
 
 private const val MAX_CAUSE = 200
 
-private const val STDERR_MARKER = ". Last stderr:"
+private const val OUTPUT_MARKER = ". Last output:"
 
 // The baseline runs the whole suite on a cold JVM (class loading, engine start-up) that mutants then reuse.
 private const val BASELINE_TIMEOUT_FACTOR = 5
@@ -228,8 +228,8 @@ private fun cause(text: String): String? =
     text
         .lineSequence()
         .firstOrNull { it.isNotBlank() }
-        // The stderr tail of a crashed child is long and may hold paths; the exit state before it is the cause.
-        ?.substringBefore(STDERR_MARKER)
+        // The output tail of a crashed child is long and may hold paths; the exit state before it is the cause.
+        ?.substringBefore(OUTPUT_MARKER)
         ?.trim()
         ?.take(MAX_CAUSE)
 

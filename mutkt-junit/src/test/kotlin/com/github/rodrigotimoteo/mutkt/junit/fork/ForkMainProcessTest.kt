@@ -18,6 +18,9 @@ import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
@@ -29,10 +32,12 @@ class ForkMainProcessTest {
     lateinit var dir: Path
 
     private var process: Process? = null
+    private val server = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).apply { soTimeout = 20_000 }
 
     @AfterEach
     fun killChild() {
         process?.destroyForcibly()?.waitFor(5, TimeUnit.SECONDS)
+        server.close()
     }
 
     private val noisyTest =
@@ -45,7 +50,7 @@ class ForkMainProcessTest {
         val projectDir = writeClasses(dir.resolve("main"), project)
         val testDir = writeClasses(dir.resolve("test"), tests)
         return startup(
-            listOf("projectClassDir=$projectDir", "testClassDir=$testDir", "engine=junit-jupiter") +
+            listOf("projectClassDir=$projectDir", "testClassDir=$testDir", "engine=junit-jupiter", "token=t") +
                 runtimeJars().map { "classpath=$it" },
         )
     }
@@ -58,9 +63,20 @@ class ForkMainProcessTest {
             System.getProperty("java.class.path"),
             "com.github.rodrigotimoteo.mutkt.junit.fork.ForkMain",
             startupFile.toString(),
+            server.inetAddress.hostAddress,
+            server.localPort.toString(),
         ).redirectError(dir.resolve("child.err").toFile())
+            .redirectOutput(dir.resolve("child.out").toFile())
             .start()
             .also { process = it }
+    }
+
+    // The child presents its startup file's token, then announces it is ready.
+    private fun Socket.handshake(): DataInputStream {
+        val input = DataInputStream(getInputStream().buffered())
+        assertEquals(ForkReply.Hello("t"), readReply(input))
+        assertEquals(ForkReply.Ready(), readReply(input))
+        return input
     }
 
     private fun Process.exit(): Int {
@@ -71,9 +87,9 @@ class ForkMainProcessTest {
     @Test
     fun `serves a run with noisy tests, then exits 0 on shutdown`() {
         val child = launch(validStartup())
-        val out = DataOutputStream(child.outputStream.buffered())
-        val input = DataInputStream(child.inputStream.buffered())
-        assertEquals(ForkReply.Ready(), readReply(input))
+        val channel = server.accept()
+        val out = DataOutputStream(channel.getOutputStream().buffered())
+        val input = channel.handshake()
 
         writeRequest(out, ForkRequest.Run(mutantOf(), mutantBytes(CALC_MUTANT), 20_000))
         assertEquals(ForkReply.Started, readReply(input))
@@ -86,22 +102,24 @@ class ForkMainProcessTest {
 
         writeRequest(out, ForkRequest.Shutdown)
         assertEquals(0, child.exit())
+        // The tests' output is plain output on stdout, apart from the frames.
+        assertTrue("noise" in Files.readString(dir.resolve("child.out")))
     }
 
     @Test
-    fun `closing stdin ends the child with 0`() {
+    fun `closing the frame channel ends the child with 0`() {
         val child = launch(validStartup())
-        assertEquals(ForkReply.Ready(), readReply(DataInputStream(child.inputStream.buffered())))
-        child.outputStream.close()
+        server.accept().use { it.handshake() }
         assertEquals(0, child.exit())
     }
 
     @Test
     fun `a malformed frame exits 2`() {
         val child = launch(validStartup())
-        assertEquals(ForkReply.Ready(), readReply(DataInputStream(child.inputStream.buffered())))
-        child.outputStream.write(byteArrayOf(0, 0, 0, 0))
-        child.outputStream.flush()
+        val channel = server.accept()
+        channel.handshake()
+        channel.getOutputStream().write(ByteArray(8))
+        channel.getOutputStream().flush()
         assertEquals(2, child.exit())
     }
 

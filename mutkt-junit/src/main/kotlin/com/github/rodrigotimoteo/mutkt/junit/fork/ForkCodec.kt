@@ -9,8 +9,11 @@ import java.io.EOFException
 import java.nio.ByteBuffer
 import java.nio.file.Path
 
-// Frame = int length + payload; payload starts with a one-byte tag. No Java serialization.
+// Frame = marker + int length + payload; payload starts with a one-byte tag. No Java serialization.
 internal const val MAX_FRAME_BYTES: Int = 64 * 1024 * 1024
+
+// Bytes that are not a frame fail on the marker at once, instead of being read as a length and awaiting its payload.
+internal const val FRAME_MARKER: Int = 0x4D4B4652
 
 private const val REQUEST_RUN: Int = 1
 private const val REQUEST_SHUTDOWN: Int = 2
@@ -18,6 +21,7 @@ private const val REQUEST_BASELINE: Int = 3
 private const val REPLY_READY: Int = 1
 private const val REPLY_RESULT: Int = 2
 private const val REPLY_STARTED: Int = 3
+private const val REPLY_HELLO: Int = 4
 
 internal fun writeRequest(
     out: DataOutputStream,
@@ -42,7 +46,7 @@ internal fun writeRequest(
 
 /** Returns null on a clean end of stream at a frame boundary. */
 internal fun readRequest(input: DataInputStream): ForkRequest? =
-    readFrame(input) {
+    readFrame(input, "the parent JVM") {
         when (val tag = readUnsignedByte()) {
             REQUEST_RUN ->
                 ForkRequest.Run(
@@ -68,6 +72,10 @@ internal fun writeReply(
     reply: ForkReply,
 ) = writeFrame(out) {
     when (reply) {
+        is ForkReply.Hello -> {
+            writeByte(REPLY_HELLO)
+            writeString(reply.token)
+        }
         is ForkReply.Ready -> {
             writeByte(REPLY_READY)
             writeInt(reply.protocolVersion)
@@ -95,11 +103,12 @@ internal fun writeReply(
 
 /** Returns null on a clean end of stream at a frame boundary. */
 internal fun readReply(input: DataInputStream): ForkReply? =
-    readFrame(input) {
+    readFrame(input, "the test JVM") {
         when (val tag = readUnsignedByte()) {
             REPLY_READY -> ForkReply.Ready(readInt())
             REPLY_RESULT -> readResult()
             REPLY_STARTED -> ForkReply.Started
+            REPLY_HELLO -> ForkReply.Hello(readString())
             else -> throw ForkProtocolException("Unknown reply tag $tag")
         }
     }
@@ -122,6 +131,7 @@ private fun writeFrame(
     val buffer = ByteArrayOutputStream()
     DataOutputStream(buffer).apply(body).flush()
     require(buffer.size() <= MAX_FRAME_BYTES) { "Frame of ${buffer.size()} bytes exceeds the $MAX_FRAME_BYTES limit" }
+    out.writeInt(FRAME_MARKER)
     out.writeInt(buffer.size())
     buffer.writeTo(out)
     out.flush()
@@ -129,10 +139,11 @@ private fun writeFrame(
 
 private fun <T> readFrame(
     input: DataInputStream,
+    sender: String,
     body: DataInputStream.() -> T,
 ): T? {
     try {
-        val stream = ByteArrayInputStream(readPayload(input) ?: return null)
+        val stream = ByteArrayInputStream(readPayload(input, sender) ?: return null)
         val result = DataInputStream(stream).body()
         require(stream.available() == 0) { "Frame has ${stream.available()} unexpected trailing bytes" }
         return result
@@ -143,16 +154,30 @@ private fun <T> readFrame(
     }
 }
 
-private fun readPayload(input: DataInputStream): ByteArray? {
+private fun readPayload(
+    input: DataInputStream,
+    sender: String,
+): ByteArray? {
+    val length = readLength(input, sender) ?: return null
+    if (length !in 1..MAX_FRAME_BYTES) throw outsideProtocol(sender, "frame length $length (max $MAX_FRAME_BYTES)")
+    return ByteArray(length).also(input::readFully)
+}
+
+// Null on a clean end of stream at a frame boundary.
+private fun readLength(
+    input: DataInputStream,
+    sender: String,
+): Int? {
     val header = ByteArray(Int.SIZE_BYTES)
     val read = input.readNBytes(header, 0, header.size)
     if (read == 0) return null
     if (read < header.size) throw EOFException()
-    val length = ByteBuffer.wrap(header).int
-    if (length !in
-        1..MAX_FRAME_BYTES
-    ) {
-        throw ForkProtocolException("Invalid frame length $length (max $MAX_FRAME_BYTES)")
-    }
-    return ByteArray(length).also(input::readFully)
+    val marker = ByteBuffer.wrap(header).int
+    if (marker != FRAME_MARKER) throw outsideProtocol(sender, "frame marker 0x%08X".format(marker))
+    return input.readInt()
 }
+
+private fun outsideProtocol(
+    sender: String,
+    detail: String,
+) = ForkProtocolException("$sender wrote to the frame channel outside the protocol: invalid $detail")
