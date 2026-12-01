@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Kill confirmation no longer turns real kills into ERROR `flaky test <name>`. The rerun on the original classes ran in the test JVM the mutant had just used, so state the mutant's run left there (a server still bound to a fixed port, a running thread, a system property) failed it too; it now runs in a new test JVM, which takes an idle one's place. It also ran the killing test class whole when the mutant had run only some of its methods, so a method the mutant never ran could mark the kill flaky; the class still reruns whole once, and only when that fails do the tests of it the mutant ran rerun, once per such set, and decide ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-about-flaky-tests)).
+- API: the `TestExecutor` port has a new abstract method, `runIsolated`, which kill confirmation uses; an implementation outside MutKt must add it (delegating to `run` keeps the old behavior).
+
 ## [0.6.0] - 2026-11-30
 
 Faster runs that test the methods reaching each mutant, fewer mutants that test nothing, a survivor baseline and result history for CI, and clearer causes when the baseline fails. Changes since 0.5.0; the rc sections below list them by release candidate.

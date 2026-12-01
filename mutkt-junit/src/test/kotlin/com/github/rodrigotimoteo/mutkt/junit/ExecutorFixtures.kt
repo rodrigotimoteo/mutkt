@@ -48,14 +48,15 @@ internal fun splitClasses(
         .map { ClassFile(it.key, it.value) }
         .partition { it.name in production }
 
-/** Settings for a child JVM that runs [test] (Kotlin source after Calc) from class directories under [dir]. */
+/** Settings for a child JVM that runs [test] (Kotlin source after [calc]) from class directories under [dir]. */
 internal fun forkSettingsFor(
     dir: Path,
     test: String,
     classpath: List<Path> = runtimeJars(),
     parallelism: Int = 1,
+    calc: String = CALC,
 ): ForkSettings {
-    val (project, tests) = splitClasses("$IMPORTS$CALC\n$test")
+    val (project, tests) = splitClasses("$IMPORTS$calc\n$test")
     return ForkSettings(
         Path.of(System.getProperty("java.home"), "bin", "java"),
         emptyList(),
