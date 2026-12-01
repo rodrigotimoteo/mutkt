@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.asm
 
+import com.github.rodrigotimoteo.mutkt.asm.filters.AssertionGuardFilter
 import com.github.rodrigotimoteo.mutkt.asm.filters.ComposeFilter
 import com.github.rodrigotimoteo.mutkt.asm.filters.ContinuationFilter
 import com.github.rodrigotimoteo.mutkt.asm.filters.InlinedBodyFilter
@@ -14,6 +15,7 @@ import com.github.rodrigotimoteo.mutkt.asm.filters.WhenMappingsFilter
 internal object SiteFilters {
     val all: List<SiteFilter> =
         listOf(
+            AssertionGuardFilter,
             ComposeFilter,
             ContinuationFilter,
             InlinedBodyFilter,
