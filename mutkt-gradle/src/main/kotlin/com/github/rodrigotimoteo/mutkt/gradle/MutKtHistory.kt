@@ -52,6 +52,8 @@ internal fun MutKtTask.historyReuse(
             includeTests = includeTests.get().toSet(),
             excludeTests = excludeTests.get().toSet(),
             testNameFilter = testNameFilter(),
+            testClassIncludes = testClassIncludes.get(),
+            testClassExcludes = testClassExcludes.get(),
         )
     val source =
         object : ClassSource {

@@ -117,6 +117,8 @@ class MutKtTaskTest {
                 "testIncludePatterns",
                 "testExcludePatterns",
                 "testFailOnNoMatchingTests",
+                "testClassIncludes",
+                "testClassExcludes",
                 "repositoryRoot",
             ),
             task.inputs.properties.keys,
@@ -300,7 +302,7 @@ class MutKtTaskTest {
 
         val main = Staged(Path.of("main"), mapOf("Calc" to Path.of("build/classes/kotlin/main")))
         val test = Staged(Path.of("test"), mapOf("CalcTest" to Path.of("build/classes/kotlin/test")))
-        val settings = task.forkSettings(main, test, emptyList(), 1)
+        val settings = task.forkSettings(main, test, emptyList(), 1, emptySet())
 
         assertEquals(listOf("junit-jupiter", "junit-vintage"), settings.engines)
         assertEquals(listOf("fast"), settings.includeTags)
