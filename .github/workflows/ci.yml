@@ -29,9 +29,12 @@ jobs:
           java-version: 17
       # Writes on every branch, PRs included: a PR's entries are scoped to its own ref, so re-runs and new pushes
       # reuse its downloads instead of asking Maven Central again (HTTP 429), and other refs cannot read them.
+      # Strict match: a job restores only its own entries. Otherwise a PR job that needs lint restores lint's fresh PR
+      # entry before its own master one, and Gradle trusts that entry's records for jars lint never resolves.
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           cache-read-only: false
+          gradle-home-cache-strict-match: true
       - name: ktlint
         run: ./gradlew ktlintCheck
       - name: detekt
@@ -53,6 +56,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           cache-read-only: false
+          gradle-home-cache-strict-match: true
       - name: Test
         run: ./gradlew test
       - name: Upload test reports
@@ -75,6 +79,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           cache-read-only: false
+          gradle-home-cache-strict-match: true
       - name: Build
         run: ./gradlew build
       - name: Coverage gate
@@ -99,6 +104,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           cache-read-only: false
+          gradle-home-cache-strict-match: true
       # Throwaway key, local repository: checks signing, sources and javadoc jars and the POM metadata Central requires.
       - name: Sign and publish to a local repository
         run: tools/release/dry-run.sh 0.4.0
@@ -124,6 +130,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           cache-read-only: false
+          gradle-home-cache-strict-match: true
       - name: TestKit matrix
         run: ./gradlew :mutkt-gradle:matrixTest -Pmutkt.gradleVersions=8.11.1,8.14.3
       - name: Upload test reports
@@ -148,6 +155,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           cache-read-only: false
+          gradle-home-cache-strict-match: true
       - name: Platform compatibility
         run: ./gradlew :mutkt-junit:platformCompatTest
       - name: Upload test reports
@@ -184,6 +192,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           cache-read-only: false
+          gradle-home-cache-strict-match: true
       # The scenarios resolve AGP and its dependencies into their own Gradle user home, which setup-gradle does not cache.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -221,6 +230,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           cache-read-only: false
+          gradle-home-cache-strict-match: true
           gradle-version: ${{ matrix.gradle }}
       # Robolectric downloads its android-all jar into the Maven local repository on the first test run.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -256,6 +266,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           cache-read-only: false
+          gradle-home-cache-strict-match: true
       # --continue runs both modules, so the summary shows each score even when one gate fails.
       - name: Mutation testing of mutkt-core and the mutkt-asm operators
         run: ./gradlew -p tools/dogfood mutkt --continue
