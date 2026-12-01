@@ -43,10 +43,10 @@ public class RunMutationAnalysis(
     private val gate = RunGate()
 
     /**
-     * Runs the analysis; [onDeadlineCap] is called once before any mutant when the timeoutMs bound cuts the derived
-     * deadline,
-     * [onWarning] when `targetClasses` globs match no class, or when the instrumented classes fail tests the original
-     * ones pass (those test classes are left out, or coverage is not used when the failures cannot be pinned on them),
+     * Runs the analysis; [onDeadlineCap] is called once before any mutant when the timeoutMs bound cuts the
+     * derived deadline, [onWarning] when `targetClasses` globs match no class, or when the instrumented classes fail
+     * tests the original ones pass (those test classes are left out, or coverage is not used when the failures cannot
+     * be pinned on them),
      * [onBaselineWait] with the time since the baseline started, every minute it lasts, on another thread,
      * [progress] on the calling thread once per finished mutant, in completion order.
      */
@@ -67,17 +67,18 @@ public class RunMutationAnalysis(
                 generator.discover(classes, targets).filter { filters.acceptsMethod(it.className, it.methodName) },
             )
         val timeout = config.timeout
+        // The report names the bound the run used, not the floor a default timeoutMs starts from.
+        val bound = timeout.ceiling()
         val unmutated = unmutated(targets, mutants)
         if (mutants.isEmpty()) {
-            return MutationReport(emptyList(), omitted, timeout = timeout, unmutated = unmutated).also(writer::write)
+            return MutationReport(emptyList(), omitted, timeout = bound, unmutated = unmutated).also(writer::write)
         }
         val instrumented = instrumenter.instrument(classes, mutants)
         val baseline = BaselineRun(executor, timeout.baselineDeadline(), onBaselineWait).green(instrumented, onWarning)
-        val bound = timeout.ceiling()
         // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
         val needed = neededDeadline(baseline.elapsed)
         val cap =
-            DeadlineCap(bound.limit, baseline.elapsed, needed)
+            DeadlineCap(bound.limit, baseline.elapsed, needed, bound.isDefault)
                 .takeIf { needed > bound.limit }
                 ?.also(onDeadlineCap)
         val map = CoverageMap(instrumented, baseline.coverage, bound, baseline.elapsed, baseline.excluded)
@@ -86,7 +87,7 @@ public class RunMutationAnalysis(
         val confirmation = KillConfirmation(executor, classes.associate { it.name to it.bytes }, gate)
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
-        return MutationReport(evaluated.map { it.result }, omitted, cap, timeout, unmutated).also(writer::write)
+        return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated).also(writer::write)
     }
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the

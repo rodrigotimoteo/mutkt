@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import io.mockk.every
 import io.mockk.mockk
 import org.gradle.api.GradleException
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.io.File
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.seconds
 import org.gradle.api.tasks.testing.Test as GradleTest
 
 class MutKtTaskTest {
@@ -206,6 +208,16 @@ class MutKtTaskTest {
                 .outputs.files.files
                 .toList(),
         )
+    }
+
+    @Test
+    fun `an unset timeoutMs is the default, a value is a hard bound even when it equals the default`() {
+        val project = project("java")
+        val unset = project.task().timeoutSetting()
+        assertEquals(TimeoutSetting(60.seconds, isDefault = true), unset)
+
+        project.mutkt().timeoutMs.set(60_000L)
+        assertEquals(TimeoutSetting(60.seconds, isDefault = false), project.task().timeoutSetting())
     }
 
     @Test

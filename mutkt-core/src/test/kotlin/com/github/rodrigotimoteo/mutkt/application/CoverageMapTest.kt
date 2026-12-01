@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private val TIMEOUT = 30.seconds
@@ -288,10 +289,17 @@ class CoverageMapTest {
 
     @Test
     fun `a capped timeout reason says when timeoutMs is the default, in whole seconds when it is whole`() {
-        val default = CoverageMap(instrumented(), null, TimeoutSetting(60.seconds, isDefault = true), 22.seconds)
+        val default = CoverageMap(instrumented(), null, TimeoutSetting(10.minutes, isDefault = true), 150.seconds)
         assertEquals(
-            "Timed out twice, after 60.0 s (capped at timeoutMs = 60 s, default)$RERUN",
+            "Timed out twice, after 600.0 s (capped at 600 s, the most a default timeoutMs allows)$RERUN",
             default.selection(add).reason(),
+        )
+        assertEquals(
+            "deadline capped below the tests' baseline time (a default timeoutMs allows at most 600 s, " +
+                "tests need about 700 s)",
+            CoverageMap(instrumented(), null, TimeoutSetting(10.minutes, isDefault = true), 700.seconds)
+                .selection(add)
+                .cappedBelowBaseline(),
         )
         val odd = CoverageMap(instrumented(), null, TimeoutSetting(2500.milliseconds, isDefault = false), 2.seconds)
         assertEquals(

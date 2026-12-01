@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private val TIMEOUT = 20.seconds
@@ -105,7 +106,8 @@ class RunMutationAnalysisCoverageTest {
                 writer,
                 AnalysisConfig(ClassFilters(), TimeoutSetting(TIMEOUT, isDefault = true), 1),
             ).run()
-        assertEquals(TimeoutSetting(TIMEOUT, isDefault = true), default.timeout)
+        // A default is a floor that grows to 10 minutes: the report names the bound the run used.
+        assertEquals(TimeoutSetting(10.minutes, isDefault = true), default.timeout)
     }
 
     @Test

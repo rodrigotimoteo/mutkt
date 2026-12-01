@@ -5,6 +5,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.Instrumented
 import com.github.rodrigotimoteo.mutkt.application.port.Probe
 import com.github.rodrigotimoteo.mutkt.application.port.TestCoverage
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
+import com.github.rodrigotimoteo.mutkt.domain.CAPPED_BELOW_BASELINE
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import kotlin.time.Duration
@@ -30,7 +31,13 @@ internal data class Selection(
         val basis = if (whole) "the whole suite" else "covering tests, set-up and warm-up"
         val constant = MUTANT_DEADLINE_CONSTANT.inWholeSeconds
         val source =
-            cap?.let { "capped at timeoutMs = ${seconds(it.limit)}, ${if (it.isDefault) "default" else "configured"}" }
+            cap?.let {
+                if (it.isDefault) {
+                    "capped at ${seconds(it.limit)}, the most a default timeoutMs allows"
+                } else {
+                    "capped at timeoutMs = ${seconds(it.limit)}, configured"
+                }
+            }
                 ?: "${MUTANT_DEADLINE_FACTOR} x ${tenths(elapsed)} s of $basis + $constant s"
         return "Timed out twice, after ${tenths(deadline)} s ($source) and after ${tenths(rerun)} s on a rerun"
     }
@@ -38,8 +45,8 @@ internal data class Selection(
     // Tests that take the cap or longer on the original classes time out against any mutant, so the run says nothing.
     fun cappedBelowBaseline(): String? =
         cap?.takeIf { elapsed >= it.limit }?.let {
-            "deadline capped below the tests' baseline time (timeoutMs = ${seconds(it.limit)}, " +
-                "tests need about ${seconds(elapsed)})"
+            val bound = if (it.isDefault) "a default timeoutMs allows at most" else "timeoutMs ="
+            "$CAPPED_BELOW_BASELINE ($bound ${seconds(it.limit)}, tests need about ${seconds(elapsed)})"
         }
 }
 

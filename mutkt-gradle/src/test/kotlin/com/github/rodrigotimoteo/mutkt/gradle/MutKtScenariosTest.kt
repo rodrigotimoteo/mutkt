@@ -2,6 +2,7 @@ package com.github.rodrigotimoteo.mutkt.gradle
 
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Timeout
@@ -133,6 +134,25 @@ class MutKtScenariosTest {
         assertTrue(output.indexOf(capped) < output.indexOf("Mutation report"), output)
     }
 
+    @OnGradleVersions
+    fun `a timeoutMs shorter than the tests fails the build, naming the value that fits, after the report`(
+        version: String,
+    ) {
+        val project = TestKitProject(dir, version)
+        project.setUp(
+            "mutkt { timeoutMs = 500L }",
+            mapOf("demo/Loop.java" to LOOP),
+            mapOf("demo/LoopTest.java" to SLOW_LOOP_TEST),
+        )
+        val output = project.buildAndFail().output
+
+        assertTrue("timeoutMs (0.5s) is shorter than the tests (about " in output, output)
+        assertTrue("set timeoutMs to at least " in output, output)
+        assertFalse("ended in ERROR" in output, output)
+        val summary = project.report.readText()
+        assertTrue("deadline capped below the tests' baseline time" in summary, summary)
+    }
+
     private fun assertLine(
         summary: String,
         line: String,
@@ -207,6 +227,19 @@ class MutKtScenariosTest {
                     long total = 0;
                     for (long i = 0; i < n; i += step) { total += i; }
                     return total;
+                }
+            }
+            """.trimIndent()
+
+        val SLOW_LOOP_TEST =
+            """
+            package demo;
+            import org.junit.jupiter.api.Assertions;
+            import org.junit.jupiter.api.Test;
+            public class LoopTest {
+                @Test void sums() throws InterruptedException {
+                    Thread.sleep(700);
+                    Assertions.assertEquals(6L, new Loop().sum(4, 1));
                 }
             }
             """.trimIndent()

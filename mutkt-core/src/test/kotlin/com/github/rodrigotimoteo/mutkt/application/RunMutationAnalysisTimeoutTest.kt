@@ -118,10 +118,21 @@ class RunMutationAnalysisTimeoutTest {
 
     @Test
     fun `the default timeoutMs still stops at 10 minutes, where the mutant is an ERROR`() {
+        // The baseline's own deadline is 30 minutes, so a suite of 10 minutes gets to its mutants.
         val executor = executor(Outcome.Timeout, baselineElapsed = 10.minutes)
-        val result = run(executor, isDefault = true)
-        assertEquals(MutantStatus.ERROR, result.status)
+        val capped = mutableListOf<DeadlineCap>()
+        val result = run(executor, isDefault = true, onDeadlineCap = capped::add)
+        assertEquals(
+            MutantResult(
+                m,
+                MutantStatus.ERROR,
+                "deadline capped below the tests' baseline time (a default timeoutMs allows at most 600 s, " +
+                    "tests need about 600 s)",
+            ),
+            result,
+        )
         assertEquals(emptyList<Any>(), mutantDeadlines(executor))
+        assertEquals(listOf(DeadlineCap(10.minutes, 10.minutes, 10.minutes * 4 + 4.seconds, isDefault = true)), capped)
     }
 
     @Test
