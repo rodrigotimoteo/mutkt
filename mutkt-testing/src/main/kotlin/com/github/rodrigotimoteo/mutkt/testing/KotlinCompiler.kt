@@ -4,7 +4,9 @@ import androidx.compose.compiler.plugins.kotlin.ComposePluginRegistrar
 import androidx.compose.runtime.Composer
 import com.tschuchort.compiletesting.KotlinCompilation
 import com.tschuchort.compiletesting.SourceFile
+import kotlinx.serialization.KSerializer
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
+import org.jetbrains.kotlinx.serialization.compiler.extensions.SerializationComponentRegistrar
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -43,6 +45,14 @@ fun compileCompose(source: String): Map<String, ByteArray> =
     compile(source, "Source.kt") {
         classpaths = listOf(codeSourceOf(Composer::class.java).toFile())
         compilerPluginRegistrars = listOf(ComposePluginRegistrar())
+    }
+
+/** Compiles [source] like [compileKotlin], through the kotlinx.serialization plugin and against its runtime. */
+@OptIn(ExperimentalCompilerApi::class)
+fun compileSerializable(source: String): Map<String, ByteArray> =
+    compile(source, "Source.kt") {
+        classpaths = listOf(codeSourceOf(KSerializer::class.java).toFile())
+        compilerPluginRegistrars = listOf(SerializationComponentRegistrar())
     }
 
 @OptIn(ExperimentalCompilerApi::class)
