@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 ### Fixed
 
 - Applying the plugin no longer puts JUnit jars (`junit-platform-launcher`, `-engine`, `-commons`, `junit-vintage-engine`, `opentest4j`, `junit:junit`, `hamcrest-core`) on the build's buildscript classpath, so a build that locks that classpath no longer fails at configuration with "not part of the dependency lock state". The Platform and vintage engine the test JVMs fall back to now ship inside the plugin jar; which Platform runs is unchanged.
+- Members kotlinc generates to forward an interface implemented by a delegate (`class Q : StateFlow<T> by state`, `class A : List<X> by list`) are no longer mutated. They carry no line number, so their mutants were reported at line 1 of the file and tested only the delegate call. They are recognised by their bytecode shape; an override written in the delegating class stays mutated ([docs/operators.md](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
 
 ## [0.6.0] - 2026-11-30
 
