@@ -152,9 +152,8 @@ public class JUnitTestExecutor(
                         started.countDown()
                     }
                 }
-            Thread(task, "mutkt-mutant-${label.hashCode()}")
-                .apply { isDaemon = true }
-                .start()
+            exposeToSystemLoader(loader)
+            Thread(task, "mutkt-mutant-${label.hashCode()}").apply { isDaemon = true }.start()
             try {
                 // Loading, linking and discovery happen before the latch, so they are not charged to the deadline.
                 started.await()
@@ -172,6 +171,7 @@ public class JUnitTestExecutor(
             } finally {
                 // No-op when finished; otherwise (timeout, caller interrupted) interrupts the worker and abandons it.
                 task.cancel(true)
+                exposeToSystemLoader(null)
             }
         }
     }
