@@ -47,8 +47,9 @@ internal fun removableCalls(
     method: MethodNode,
     cls: ClassInfo,
 ): List<MethodInsnNode> =
-    // Coroutine calls are the coroutine operator's sites, as copy calls are the data-class-copy operator's:
-    // removing them here would give a second operator the same instruction and the same mutant.
+    // Coroutine calls are the coroutine operator's sites: removing them here would give a second operator the same
+    // instruction and the same mutant. Copy calls are the data-class-copy operator's; a null copy result here would
+    // be killed by any read of an unchanged property.
     candidateCalls(method, cls).filterNot { it.isCopyCall() || it.isCoroutineCall() }
 
 /** Every call that may be dropped before the owning operator's own exclusions. */
@@ -101,17 +102,18 @@ private fun MethodInsnNode.isDefaultBridgeOf(own: Type): Boolean {
 
 internal fun MethodInsnNode.describe(action: String) = "$action ${owner.substringAfterLast('/')}.$name"
 
+/** Pops for values of [types] pushed in order: the last first, POP2 for long and double. */
+internal fun pops(types: List<Type>) =
+    InsnList().apply { types.reversed().forEach { add(InsnNode(if (it.size == 2) POP2 else POP)) } }
+
 /** Replaces [call] by pops for its arguments and receiver, then [result] if any; a NOP keeps try ranges non-empty. */
 internal fun MethodNode.replaceCall(
     call: MethodInsnNode,
     result: AbstractInsnNode?,
 ) {
-    val operands =
-        Type.getArgumentTypes(call.desc).map { it.size }.reversed() +
-            listOfNotNull(1.takeIf { call.opcode != INVOKESTATIC })
+    val receiver = listOfNotNull(Type.getObjectType(call.owner).takeIf { call.opcode != INVOKESTATIC })
     val replacement =
-        InsnList().apply {
-            operands.forEach { add(InsnNode(if (it == 2) POP2 else POP)) }
+        pops(receiver + Type.getArgumentTypes(call.desc)).apply {
             result?.let(::add)
             if (size() == 0) add(InsnNode(NOP))
         }

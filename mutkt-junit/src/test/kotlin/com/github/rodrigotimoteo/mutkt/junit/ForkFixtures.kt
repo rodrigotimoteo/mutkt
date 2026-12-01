@@ -46,11 +46,15 @@ internal fun stallAgentJar(target: Path): Path {
     return writeJar(target, compileKotlin(source), mapOf("Premain-Class" to "StallAgent"))
 }
 
-/** Writes [classes] (bytes by binary name) as a jar at [target] with [attributes] in its manifest. */
+/**
+ * Writes [classes] (bytes by binary name) and [resources] (text by path) as a jar at [target], [attributes] in its
+ * manifest.
+ */
 internal fun writeJar(
     target: Path,
     classes: Map<String, ByteArray>,
     attributes: Map<String, String> = emptyMap(),
+    resources: Map<String, String> = emptyMap(),
 ): Path {
     val manifest = Manifest().apply { mainAttributes[Attributes.Name.MANIFEST_VERSION] = "1.0" }
     attributes.forEach(manifest.mainAttributes::putValue)
@@ -58,6 +62,11 @@ internal fun writeJar(
         classes.forEach { (name, bytes) ->
             jar.putNextEntry(JarEntry(name.replace('.', '/') + ".class"))
             jar.write(bytes)
+            jar.closeEntry()
+        }
+        resources.forEach { (path, text) ->
+            jar.putNextEntry(JarEntry(path))
+            jar.write(text.toByteArray())
             jar.closeEntry()
         }
     }

@@ -38,13 +38,15 @@ internal fun writeStartupFile(
 
 /**
  * A child JVM's launch, one setting per line, to compare with the test task's when the two disagree. Environment and
- * system property values are left out: they may hold secrets, and the names tell what was set.
+ * system property values are left out: they may hold secrets, and the names tell what was set. With [robolectric] it
+ * ends with the Robolectric settings (see [describeRobolectric]).
  */
 internal fun describeLaunch(
     settings: ForkSettings,
     jvmArgs: List<String>,
     launcherClasspath: List<Path>,
     projectClasspath: List<Path>,
+    robolectric: Boolean,
 ): String =
     buildString {
         append("MutKt test JVM: ${settings.javaExecutable}")
@@ -58,7 +60,8 @@ internal fun describeLaunch(
         jvmArgs.forEach { append("\n  JVM argument: ${withoutValue(it)}") }
         launcherClasspath.forEach { append("\n  launcher classpath: $it") }
         // The order the tests' class loader searches for classes and resources.
-        loaderClasspath(settings.projectClassDir, settings.testClassDir, projectClasspath).forEach {
+        val searched = loaderClasspath(settings.projectClassDir, settings.testClassDir, projectClasspath)
+        searched.forEach {
             val label =
                 when (it) {
                     settings.projectClassDir -> " (main classes)"
@@ -67,6 +70,7 @@ internal fun describeLaunch(
                 }
             append("\n  test classpath: $it$label")
         }
+        if (robolectric) append(describeRobolectric(jvmArgs, searched))
     }
 
 private fun withoutValue(arg: String) = if (arg.startsWith("-D") && '=' in arg) arg.substringBefore('=') + "=…" else arg
