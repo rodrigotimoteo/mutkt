@@ -52,6 +52,10 @@ public data class ForkSettings(
         require(excludeTests.none(String::isBlank)) { "excludeTests must not contain blank globs: $excludeTests" }
         require(graceMillis >= 0) { "graceMillis must not be negative: $graceMillis" }
         require(prepareMillis > 0) { "prepareMillis must be positive: $prepareMillis" }
+        require(jvmArgs.none { it.startsWith("-D$SYSTEM_LOADER=") }) {
+            "The test JVM arguments set $SYSTEM_LOADER, but MutKt's test JVMs need their own system class loader; " +
+                "remove -D$SYSTEM_LOADER from the test task to run MutKt"
+        }
         val startupEntries = listOf(projectClassDir, testClassDir) + classpath + codeSources.keys + codeSources.values
         val broken = startupEntries.map(Any::toString).filter(::hasLineBreak)
         require(broken.isEmpty()) { "Startup file paths must not contain line breaks: $broken" }
@@ -62,6 +66,8 @@ public data class ForkSettings(
         const val DEFAULT_PREPARE_MILLIS: Long = 60_000
     }
 }
+
+internal const val SYSTEM_LOADER = "java.system.class.loader"
 
 // The startup file holds one entry per line.
 private fun hasLineBreak(value: String) = '\n' in value || '\r' in value

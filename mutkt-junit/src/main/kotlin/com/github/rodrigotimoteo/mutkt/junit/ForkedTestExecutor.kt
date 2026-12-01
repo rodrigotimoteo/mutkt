@@ -14,7 +14,6 @@ import com.github.rodrigotimoteo.mutkt.junit.fork.PreparationStalled
 import com.github.rodrigotimoteo.mutkt.junit.fork.ProbedClasses
 import com.github.rodrigotimoteo.mutkt.junit.fork.mayBeLeftover
 import com.github.rodrigotimoteo.mutkt.junit.fork.writeClassFiles
-import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentLinkedDeque
@@ -28,7 +27,6 @@ import kotlin.concurrent.thread
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
-private const val FORK_MAIN = "com.github.rodrigotimoteo.mutkt.junit.fork.ForkMain"
 private const val MAX_START_FAILURES = 3
 private const val MAX_STALLS = 3
 private const val SHUTDOWN_WAIT_NANOS = 5_000_000_000L
@@ -264,13 +262,12 @@ public class ForkedTestExecutor(
                 }
             val jvmArgs =
                 (if (robolectric) robolectricJvmArgs() else emptyList()) +
-                    settings.jvmArgs +
+                    logToStderr(settings.jvmArgs) +
                     kotestArgs +
                     listOfNotNull(tmpDir?.let { "-D$TMPDIR=$it" })
             val first = launchLogged.compareAndSet(false, true)
             if (first) log(describeLaunch(settings, jvmArgs, classpath, projectClasspath))
-            val main = listOf("-cp", classpath.joinToString(File.pathSeparator), FORK_MAIN, startup.value.toString())
-            listOf(settings.javaExecutable.toString()) + jvmArgs + main to tmpDir
+            listOf(settings.javaExecutable.toString()) + jvmArgs + mainArgs(classpath, startup.value) to tmpDir
         }
 
     private val userTmpDir = settings.jvmArgs.any { it.startsWith("-D$TMPDIR=") }

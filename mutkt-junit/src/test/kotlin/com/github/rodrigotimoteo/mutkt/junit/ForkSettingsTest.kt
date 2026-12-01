@@ -61,6 +61,12 @@ class ForkSettingsTest {
     }
 
     @Test
+    fun `a system class loader of the build's fails fast`() {
+        val message = message { settings().copy(jvmArgs = listOf("-Djava.system.class.loader=a.Loader")) }
+        assertTrue("java.system.class.loader" in message, message)
+    }
+
+    @Test
     fun `empty engines name the engines setting`() {
         assertTrue("'engines'" in message { settings(engines = emptyList()) })
     }
