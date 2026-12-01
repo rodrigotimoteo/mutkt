@@ -13,12 +13,15 @@ val otherPlatform =
 
 dependencies {
     implementation(project(":mutkt-core"))
-    implementation(platform(libs.junit.bom))
-    implementation(libs.junit.platform.launcher)
-    // Supplied to JUnit 4 projects that select the vintage engine but have none on their test runtime classpath.
-    runtimeOnly(libs.junit.vintage.engine)
+    // Only the child JVMs run JUnit, on jars the caller passes (ForkSettings.engineClasspath): as dependencies they
+    // would join the buildscript classpath of every build that applies the plugin.
+    compileOnly(platform(libs.junit.bom))
+    compileOnly(libs.junit.platform.launcher)
 
     testImplementation(project(":mutkt-testing"))
+    testImplementation(libs.junit.platform.launcher)
+    // The vintage engine of the tests' engine classpath (derivedEngineClasspath).
+    testRuntimeOnly(libs.junit.vintage.engine)
 
     otherPlatform(platform(libs.junit.bom.other))
     otherPlatform(libs.junit.jupiter)

@@ -71,6 +71,7 @@ class ProjectVisibilityTest {
                 layout.testDir,
                 runtimeJars() + listOf(layout.library),
                 1,
+                derivedEngineClasspath(),
             )
         val executor = ForkedTestExecutor(settings).also(closeables::add)
         assertTrue(executor.run(mutant(), mutated(), deadline) is Outcome.Killed)

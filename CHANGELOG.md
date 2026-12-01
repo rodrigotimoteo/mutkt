@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Applying the plugin no longer puts JUnit jars (`junit-platform-launcher`, `-engine`, `-commons`, `junit-vintage-engine`, `opentest4j`, `junit:junit`, `hamcrest-core`) on the build's buildscript classpath, so a build that locks that classpath no longer fails at configuration with "not part of the dependency lock state". The Platform and vintage engine the test JVMs fall back to now ship inside the plugin jar; which Platform runs is unchanged.
+
 ## [0.6.0] - 2026-11-30
 
 Faster runs that test the methods reaching each mutant, fewer mutants that test nothing, a survivor baseline and result history for CI, and clearer causes when the baseline fails. Changes since 0.5.0; the rc sections below list them by release candidate.

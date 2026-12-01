@@ -18,6 +18,7 @@ internal fun main(args: Array<String>) {
             Path.of(testClassDir),
             runtimeJars(),
             1,
+            derivedEngineClasspath(),
         )
     ForkedTestExecutor(settings).use { it.baseline(10.minutes) }
 }

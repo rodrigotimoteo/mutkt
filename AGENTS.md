@@ -30,7 +30,7 @@ Work comes from Linear: team ROD, project **MutKt Rebuild**. Read the issue, its
 | `mutkt-annotations` | `@SuppressMutations` only | nothing |
 | `mutkt-core` | `domain/` (Mutant, Status, Report, Score) and `application/` (use cases, ports, config) | nothing outside Kotlin stdlib |
 | `mutkt-asm` | Operator framework, operators, `MutantGenerator` adapter | core, annotations, ASM |
-| `mutkt-junit` | Isolated class loader, JUnit Platform `TestExecutor` | core, JUnit Platform Launcher |
+| `mutkt-junit` | Isolated class loader, JUnit Platform `TestExecutor` | core; JUnit Platform Launcher at compile time only (the plugin jar ships the fallback Platform and vintage engine) |
 | `mutkt-report` | Console, HTML, JSON writers | core |
 | `mutkt-gradle` | Plugin, DSL, task, worker, wiring | everything above |
 | `mutkt-testing` | Unpublished test support: `ClassBuilder`, `compileKotlin`, port fakes | core, ASM, kotlin-compile-testing |

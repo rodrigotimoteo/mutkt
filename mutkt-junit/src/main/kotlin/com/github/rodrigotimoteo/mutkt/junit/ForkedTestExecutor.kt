@@ -74,7 +74,7 @@ public class ForkedTestExecutor(
         }
 
     // Checked here so a missing engine fails before any child JVM starts.
-    private val projectClasspath = projectClasspathFor(settings.engines, settings.classpath)
+    private val projectClasspath = projectClasspathFor(settings.engines, settings.classpath, settings.engineClasspath)
     private val lock = Any()
 
     @Volatile private var closed = false
@@ -272,7 +272,7 @@ public class ForkedTestExecutor(
     }
 
     private val classpath by lazy {
-        engineClasspathFor(settings.engineClasspath ?: derivedEngineClasspath(), settings.classpath)
+        engineClasspathFor(settings.engineClasspath, settings.classpath)
     }
 }
 

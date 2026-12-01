@@ -1,0 +1,19 @@
+MutKt Gradle plugin
+Copyright Rodrigo Timoteo. Licensed under the Apache License, Version 2.0.
+
+This jar bundles the following third-party jars, unmodified, under
+com/github/rodrigotimoteo/mutkt/gradle/platform/. The forked test JVMs use them as
+the fallback JUnit Platform and as the JUnit 4 vintage engine. Each jar carries
+its own license and notice files under META-INF/.
+
+- junit-platform-launcher, junit-platform-engine, junit-platform-commons
+  (org.junit.platform): Eclipse Public License 2.0,
+  https://www.eclipse.org/legal/epl-v20.html
+- junit-vintage-engine (org.junit.vintage): Eclipse Public License 2.0,
+  https://www.eclipse.org/legal/epl-v20.html
+- opentest4j (org.opentest4j): Apache License 2.0,
+  https://www.apache.org/licenses/LICENSE-2.0
+
+Source code: https://github.com/junit-team/junit5 and
+https://github.com/ota4j-team/opentest4j. Versions are listed in docs/third-party.md
+of https://github.com/rodrigotimoteo/mutkt and in each jar's META-INF/MANIFEST.MF.
