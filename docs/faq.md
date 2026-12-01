@@ -121,6 +121,10 @@ What you can do:
 - Mutate only what in-process tests reach: `targetClasses` or `excludedClasses` skip code that only out-of-process tests run (a task action, a container entry point), so it yields no mutants.
 - Mark such code with `@SuppressMutations` and a `reason` ([Equivalent mutants](#equivalent-mutants)).
 
+## Why is code a passing test calls NO_COVERAGE?
+
+Coverage records the code that runs, not the code a test mentions. A test that hands its code to a library, such as a lambda or composable passed to a screenshot or snapshot capture, reaches it only if the library calls it. Roborazzi's `captureRoboImage { }` returns before composing its content unless a record, verify or compare run is active, so a component test through it passes without running the component, and the component's mutants are NO_COVERAGE with the test class absent from their `coveredBy` (and from the JSON report's `testFiles`). Roborazzi's Gradle plugin sets `roborazzi.test.record`, `roborazzi.test.verify` and `roborazzi.test.compare` only for a run of its own tasks, so the `mutkt` task does not get them. To make such tests run the code, set one on the Test task that `testTask` names, `tasks.withType<Test>().configureEach { systemProperty("roborazzi.test.compare", "true") }`; compare mode writes no reference images and does not fail on a difference. Tests that call the code directly, a Compose rule's `setContent` for instance, are not affected.
+
 ## Why was a class skipped?
 
 MutKt recomputes the stack frames of every class it mutates, which needs the supertypes of the types its branches join. It finds them in the test runtime classpath, the main compile classpath (so `compileOnly` types resolve) and the JDK running Gradle. A type missing from all of them, such as a JDK class newer than the Gradle JVM, makes MutKt skip that class: the build log shows `Skipped <class>: cannot resolve <type> to compute stack frames`, and the class has no mutants in the reports. Every other class is still analysed. Running Gradle on the same JDK as the tests avoids this.
