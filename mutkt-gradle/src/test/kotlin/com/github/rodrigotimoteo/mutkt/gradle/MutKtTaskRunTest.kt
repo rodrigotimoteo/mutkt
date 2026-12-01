@@ -84,14 +84,16 @@ class MutKtTaskRunTest {
     }
 
     @Test
-    fun `a wrong engine id fails the baseline with the cause and writes no report`() {
+    fun `a wrong engine id fails before the baseline naming the engines and writes no report`() {
         val task = fixtureTask()
         task.engines.set(setOf("junit-nope"))
 
-        val error = assertThrows<IllegalStateException> { task.analyse() }
+        val error = assertThrows<GradleException> { task.analyse() }
 
-        assertTrue("running the baseline" in error.message.orEmpty(), error.message)
-        assertTrue("No TestEngine ID matched" in error.message.orEmpty(), error.message)
+        assertTrue(
+            "engines contains junit-nope, but the test runtime classpath registers" in error.message.orEmpty(),
+            error.message,
+        )
         assertFalse(
             task.reportsDir
                 .get()

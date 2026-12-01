@@ -91,9 +91,49 @@ class MutKtNoTestsTest {
         assertTrue("includeTags = [slow] can also leave out every test" in error.message.orEmpty(), error.message)
     }
 
+    @Test
+    fun `an engine the test runtime classpath does not register is named before any test JVM starts`() {
+        val task = task(JUNIT4_FIXTURE, jars = VINTAGE_ONLY)
+
+        val error = assertThrows<GradleException> { task.runAnalysis() }
+
+        assertEquals(
+            "engines contains junit-jupiter, but the test runtime classpath registers only junit-vintage: " +
+                "remove it or add the engine",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `a classpath without any engine is named as such`() {
+        val task = task(JUNIT4_FIXTURE, jars = Regex("^(junit-4|kotlin-stdlib)"))
+
+        val error = assertThrows<GradleException> { task.checkEnginesRegistered() }
+
+        assertEquals(
+            "engines contains junit-jupiter, but the test runtime classpath registers no JUnit Platform engine: " +
+                "remove it or add the engine",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `the vintage engine MutKt supplies and engines of unknown id are not reported missing`() {
+        val task = task(JUNIT4_FIXTURE, jars = Regex("^(junit-4|kotlin-stdlib)"))
+        task.engines.set(setOf("junit-vintage"))
+        task.checkEnginesRegistered()
+
+        val custom = dir.resolve("custom").also { it.resolve("META-INF/services").mkdirs() }
+        custom.resolve("META-INF/services/org.junit.platform.engine.TestEngine").writeText("demo.OwnEngine\n")
+        task.engines.set(setOf("own-engine"))
+        task.testRuntimeClasspath.from(custom)
+        task.checkEnginesRegistered()
+    }
+
     private fun task(
         source: String,
         withTests: Boolean = true,
+        jars: Regex = JARS,
     ): MutKtTask {
         val compiled = compileKotlin(source, inheritClassPath = true)
         val main = dir.resolve("main").also { write(it, compiled.filterKeys { name -> !name.endsWith("Test") }) }
@@ -112,7 +152,7 @@ class MutKtNoTestsTest {
             testRuntimeClasspath.setFrom(
                 main,
                 tests,
-                runtimeJars().map { it.toFile() }.filter { JARS.containsMatchIn(it.name) },
+                runtimeJars().map { it.toFile() }.filter { jars.containsMatchIn(it.name) },
             )
         }
     }
@@ -130,6 +170,12 @@ class MutKtNoTestsTest {
             Regex(
                 "^(junit-jupiter|junit-vintage-engine|junit-4|hamcrest-core|junit-platform-(engine|commons)|" +
                     "opentest4j|apiguardian|kotlin-stdlib)",
+            )
+
+        val VINTAGE_ONLY =
+            Regex(
+                "^(junit-vintage-engine|junit-4|hamcrest-core|junit-platform-(engine|commons)|opentest4j|" +
+                    "apiguardian|kotlin-stdlib)",
             )
 
         val JUPITER_FIXTURE =
