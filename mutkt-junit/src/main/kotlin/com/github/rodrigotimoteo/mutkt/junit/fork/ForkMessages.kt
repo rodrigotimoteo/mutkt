@@ -71,7 +71,7 @@ internal sealed interface ForkReply {
      * A run's outcome and how long its tests ran, in milliseconds since Started; [retire]: do not reuse the child.
      * A baseline on probed classes carries their [coverage]; a baseline carries the first failure of each failing test
      * class in [failures], and their stack traces by test class in [traces], which travel only with failures; [skipped]
-     * names the launcher extensions a baseline could not load.
+     * names the launcher extensions a baseline and the JDBC drivers a run could not load.
      */
     data class Result(
         val outcome: Outcome,

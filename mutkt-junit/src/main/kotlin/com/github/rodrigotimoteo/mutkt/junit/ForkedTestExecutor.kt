@@ -46,7 +46,8 @@ private const val TMPDIR = "java.io.tmpdir"
  * [MAX_STALLS] runs with no Started within the preparation limit, each in a row, stop the analysis
  * ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared by all children
  * and only a run that gets past preparation resets it; failed starts do not.
- * The first child's launch and the launcher extensions a baseline skipped are passed to [log] (see [describeLaunch]).
+ * The first child's launch, and the launcher extensions and JDBC drivers a run could not load, go to [log] (see
+ * [describeLaunch]).
  */
 public class ForkedTestExecutor(
     private val settings: ForkSettings,
@@ -86,7 +87,10 @@ public class ForkedTestExecutor(
         bytes: ByteArray,
         deadline: Duration,
         tests: List<TestId>?,
-    ): Outcome = onChild(deadline, "running a mutant") { ForkRequest.Run(mutant, bytes, it, tests) }.outcome
+    ): Outcome =
+        onChild(deadline, "running a mutant") { ForkRequest.Run(mutant, bytes, it, tests) }
+            .also { it.skipped.forEach(log) }
+            .outcome
 
     override fun runIsolated(
         mutant: Mutant,
@@ -284,14 +288,4 @@ public class ForkedTestExecutor(
     private val classpath by lazy {
         engineClasspathFor(settings.engineClasspath, settings.classpath)
     }
-}
-
-private fun AtomicReference<String>.throwIfSet() {
-    get()?.let { throw TestExecutionStopped(it) }
-}
-
-// The first reason wins: runs already in flight may end the same way.
-private fun AtomicReference<String>.stop(message: String): Nothing {
-    compareAndSet(null, message)
-    throw TestExecutionStopped(get())
 }
