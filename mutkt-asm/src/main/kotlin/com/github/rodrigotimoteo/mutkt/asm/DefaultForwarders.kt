@@ -11,8 +11,9 @@ import org.objectweb.asm.tree.MethodNode
 
 /**
  * True for an overload that `@JvmOverloads` generates, the shape kotlinc gives it: the receiver (an instance method)
- * and every parameter loaded in order, among constants for the omitted ones and the mask, one INVOKESTATIC of the
- * `name$default` bridge of its own class, a return. kotlinc gives it no line number, so its mutants would be reported
+ * and every parameter loaded in order (after the null checks of its non-null reference parameters), among
+ * constants for the omitted ones and the mask, one INVOKESTATIC of the `name$default` bridge of its own class, a
+ * return. kotlinc gives it no line number, so its mutants would be reported
  * at line 1 and repeat the ones of the full method. A value class parameter mangles the names with a hash that
  * differs between the overload and the bridge, so only the part before the `-` is compared.
  */
@@ -20,7 +21,7 @@ internal fun isDefaultForwarder(
     owner: String,
     method: MethodNode,
 ): Boolean {
-    val code = method.instructions.filter { it.opcode >= 0 }
+    val code = withoutNullChecks(method.instructions.filter { it.opcode >= 0 })
     val call = code.getOrNull(code.size - 2) as? MethodInsnNode
     val static = method.access and ACC_STATIC != 0
     val receiver = if (static) emptyList() else listOf(ALOAD to 0)
