@@ -33,7 +33,7 @@ fun compileKotlin(
     classpath: List<Path> = emptyList(),
     kotlincArguments: List<String> = emptyList(),
 ): Map<String, ByteArray> =
-    compile(source, fileName) {
+    compile(SourceFile.kotlin(fileName, source)) {
         this.inheritClassPath = inheritClassPath
         classpaths = classpath.map(Path::toFile)
         this.kotlincArguments = kotlincArguments
@@ -42,7 +42,7 @@ fun compileKotlin(
 /** Compiles [source] like [compileKotlin], through the Compose compiler plugin and against the Compose runtime. */
 @OptIn(ExperimentalCompilerApi::class)
 fun compileCompose(source: String): Map<String, ByteArray> =
-    compile(source, "Source.kt") {
+    compile(SourceFile.kotlin("Source.kt", source)) {
         classpaths = listOf(codeSourceOf(Composer::class.java).toFile())
         compilerPluginRegistrars = listOf(ComposePluginRegistrar())
     }
@@ -50,15 +50,21 @@ fun compileCompose(source: String): Map<String, ByteArray> =
 /** Compiles [source] like [compileKotlin], through the kotlinx.serialization plugin and against its runtime. */
 @OptIn(ExperimentalCompilerApi::class)
 fun compileSerializable(source: String): Map<String, ByteArray> =
-    compile(source, "Source.kt") {
+    compile(SourceFile.kotlin("Source.kt", source)) {
         classpaths = listOf(codeSourceOf(KSerializer::class.java).toFile())
         compilerPluginRegistrars = listOf(SerializationComponentRegistrar())
     }
 
+/** Compiles the Java [source] (as file [fileName], named after its public class) with javac, like [compileKotlin]. */
 @OptIn(ExperimentalCompilerApi::class)
-private fun compile(
+fun compileJava(
     source: String,
     fileName: String,
+): Map<String, ByteArray> = compile(SourceFile.java(fileName, source)) {}
+
+@OptIn(ExperimentalCompilerApi::class)
+private fun compile(
+    source: SourceFile,
     configure: KotlinCompilation.() -> Unit,
 ): Map<String, ByteArray> {
     val workDir = Files.createTempDirectory("mutkt-kotlin")
@@ -67,7 +73,7 @@ private fun compile(
             KotlinCompilation()
                 .apply {
                     workingDir = workDir.toFile()
-                    sources = listOf(SourceFile.kotlin(fileName, source))
+                    sources = listOf(source)
                     jvmTarget = "17"
                     verbose = false
                     configure()

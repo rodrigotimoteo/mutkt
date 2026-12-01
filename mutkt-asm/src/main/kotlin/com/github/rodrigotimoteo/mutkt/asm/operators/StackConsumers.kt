@@ -19,16 +19,20 @@ import org.objectweb.asm.tree.MethodNode
 import org.objectweb.asm.tree.TableSwitchInsnNode
 
 /** Labels control can reach other than by falling through: jump and switch targets and exception handlers. */
-internal fun jumpTargets(method: MethodNode): Set<LabelNode> =
-    method.instructions
-        .flatMap {
-            when (it) {
-                is JumpInsnNode -> listOf(it.label)
-                is TableSwitchInsnNode -> it.labels + it.dflt
-                is LookupSwitchInsnNode -> it.labels + it.dflt
+internal fun jumpTargets(method: MethodNode): Set<LabelNode> = jumpEntries(method).keys
+
+/** Each label of [jumpTargets] with the jumps and switches into it; an exception handler lists its own label. */
+internal fun jumpEntries(method: MethodNode): Map<LabelNode, List<AbstractInsnNode>> =
+    (
+        method.instructions.flatMap { insn ->
+            when (insn) {
+                is JumpInsnNode -> listOf(insn.label to insn)
+                is TableSwitchInsnNode -> (insn.labels + insn.dflt).map { it to insn }
+                is LookupSwitchInsnNode -> (insn.labels + insn.dflt).map { it to insn }
                 else -> emptyList()
             }
-        }.toSet() + method.tryCatchBlocks.map { it.handler }
+        } + method.tryCatchBlocks.map { it.handler to it.handler }
+    ).groupBy({ it.first }, { it.second })
 
 /** The [call] that pops a value and the value's index among the call's arguments (-1 for the receiver). */
 internal class Consumer(

@@ -33,20 +33,17 @@ internal object NullReturnsOperator : Operator {
     override fun sites(
         method: MethodNode,
         cls: ClassInfo,
-    ): List<Site> =
+    ): List<Site> {
         // A non-null Kotlin return cannot be null: the caller's first use fails with an NPE, a trivial kill.
-        if (isCandidate(method.desc) && !cls.declaresNonNull(method)) {
-            method.instructions
-                .filter { it.opcode == ARETURN }
-                // previous is the adjacent node: a label or frame there marks a merge point, where the value
-                // may not be null, so the site stays. Only a literal null returned directly is equivalent.
-                .filter { it.previous?.opcode != ACONST_NULL }
-                // A lambda or suspend block typed Object returns Unit.INSTANCE; callers never read a Unit result.
-                .filterNot { isUnitInstance(it.previous) }
-                .map { Site(it, "areturn -> null") }
-        } else {
-            emptyList()
-        }
+        if (!isCandidate(method.desc) || cls.declaresNonNull(method)) return emptyList()
+        val values = ReturnedValues(method)
+        return method.instructions
+            .filter { it.opcode == ARETURN }
+            // An already null value gives an equivalent mutant. A lambda or suspend block typed Object returns
+            // Unit.INSTANCE; callers never read a Unit result.
+            .filterNot { values.pusher(it).let { pusher -> pusher?.opcode == ACONST_NULL || isUnitInstance(pusher) } }
+            .map { Site(it, "areturn -> null") }
+    }
 
     // The original ARETURN stays and returns the pushed null.
     override fun apply(
