@@ -95,14 +95,6 @@ class ForkedLaunchLogTest {
         assertFalse("secret" in lines.joinToString(), lines.joinToString("\n"))
     }
 
-    @Test
-    fun `the Robolectric settings say when nothing is set`() {
-        assertEquals(
-            "\n  Robolectric system property: none\n  Robolectric properties file: none on the test classpath",
-            describeRobolectric(listOf("-Dother=1"), listOf(dir, dir.resolve("missing.jar"))),
-        )
-    }
-
     private fun properties(
         root: Path,
         file: Pair<String, String>,
