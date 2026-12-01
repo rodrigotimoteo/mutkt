@@ -63,16 +63,22 @@ internal class OutcomeListener(
     // when custom display names repeat, and the display name keeps the label readable.
     private fun invocation(id: TestIdentifier): String {
         val segment = UniqueId.parse(id.uniqueId).lastSegment
-        return if (segment.type in INVOCATION_SEGMENTS) "[${segment.value}] ${id.displayName}" else ""
+        return if (segment.type in INVOCATION_SEGMENTS) "[${segment.value}] ${cut(id.displayName, MAX_DISPLAY)}" else ""
     }
 
-    // The label ends up in reports: one line, bounded.
-    private fun label(name: String) = name.replace(WHITESPACE, " ").trim().take(MAX_LABEL)
+    // The label ends up in reports: one line, bounded. Only the display name is cut (in invocation), so the
+    // [#n] segment survives; this cut is a last resort for an extreme class or method name.
+    private fun label(name: String) = cut(name, MAX_LABEL)
 
     // The cause is shown in a baseline error: one line, and the ellipsis marks a cut.
-    private fun describe(throwable: Throwable): String {
-        val line = throwable.toString().replace(WHITESPACE, " ").trim()
-        return if (line.length <= MAX_CAUSE) line else line.take(MAX_CAUSE - 1) + "…"
+    private fun describe(throwable: Throwable) = cut(throwable.toString(), MAX_CAUSE)
+
+    private fun cut(
+        text: String,
+        max: Int,
+    ): String {
+        val line = text.replace(WHITESPACE, " ").trim()
+        return if (line.length <= max) line else line.take(max - 1) + "…"
     }
 }
 
@@ -81,6 +87,8 @@ private val INVOCATION_SEGMENTS = setOf("test-template-invocation", "dynamic-tes
 private val WHITESPACE = Regex("\\s+")
 
 private const val MAX_LABEL = 200
+
+private const val MAX_DISPLAY = 100
 
 private const val MAX_CAUSE = 200
 
