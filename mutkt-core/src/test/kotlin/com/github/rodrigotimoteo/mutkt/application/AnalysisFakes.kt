@@ -67,6 +67,7 @@ internal class FakeInstrumenter(
     private val probes: Map<MutantId, Probe> = emptyMap(),
     private val unprobed: Set<String> = emptySet(),
     private val probed: List<String> = emptyList(),
+    private val runOnce: Set<MutantId> = emptySet(),
 ) : CoverageInstrumenter {
     val calls = ConcurrentLinkedQueue<Pair<List<String>, List<Mutant>>>()
     val made = ConcurrentLinkedQueue<Instrumented>()
@@ -76,7 +77,7 @@ internal class FakeInstrumenter(
         mutants: List<Mutant>,
     ): Instrumented {
         calls += classes.map { it.name } to mutants
-        return Instrumented(probed.map(::classFile), probes, unprobed).also { made += it }
+        return Instrumented(probed.map(::classFile), probes, unprobed, runOnce).also { made += it }
     }
 }
 
@@ -100,7 +101,7 @@ internal class FakeExecutor(
     val threads = ConcurrentLinkedQueue<Thread>()
     val received = ConcurrentLinkedQueue<Triple<Mutant, String, Duration>>()
     val selections = ConcurrentLinkedQueue<Pair<Mutant, List<TestId>?>>()
-    val isolated = ConcurrentLinkedQueue<Pair<Mutant, List<TestId>>>()
+    val isolated = ConcurrentLinkedQueue<Pair<Mutant, List<TestId>?>>()
 
     override fun run(
         mutant: Mutant,
@@ -118,7 +119,7 @@ internal class FakeExecutor(
         mutant: Mutant,
         bytes: ByteArray,
         deadline: Duration,
-        tests: List<TestId>,
+        tests: List<TestId>?,
     ): Outcome {
         isolated += mutant to tests
         return run(mutant, bytes, deadline, tests)

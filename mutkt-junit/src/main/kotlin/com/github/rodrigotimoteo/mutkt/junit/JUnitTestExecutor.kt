@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
 import com.github.rodrigotimoteo.mutkt.application.ClassFilters
+import com.github.rodrigotimoteo.mutkt.application.TestNameFilter
 import com.github.rodrigotimoteo.mutkt.application.port.Baseline
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.Coverage
@@ -12,8 +13,6 @@ import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import org.junit.platform.engine.discovery.DiscoverySelectors.selectClass
 import org.junit.platform.engine.discovery.DiscoverySelectors.selectUniqueId
-import org.junit.platform.launcher.EngineFilter.includeEngines
-import org.junit.platform.launcher.TagFilter
 import org.junit.platform.launcher.core.LauncherConfig
 import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder.request
 import org.junit.platform.launcher.core.LauncherFactory
@@ -32,9 +31,10 @@ internal const val JUPITER_ENGINE = "junit-jupiter"
 
 /**
  * Runs the project's tests of the selected [engines] (JUnit tag expressions in [includeTags] and [excludeTags]
- * narrow them; no include tags means all) of the test classes [testFilter] accepts, in a fresh class loader per run
- * that defines the project's classes (from memory, the mutant included) and the [classpath], so dependencies resolve
- * project classes but nothing outlives a run.
+ * narrow them; no include tags means all) of the test classes [testFilter] accepts, and of those the tests the Test
+ * task's filter [testNameFilter] accepts (class patterns pick classes, method patterns tests), in a fresh class loader
+ * per run that defines the project's classes (from memory, the mutant included) and the [classpath], so dependencies
+ * resolve project classes but nothing outlives a run.
  * [codeSources] maps binary class names to the location their code source reports (where Gradle built them).
  *
  * Each run executes on its own daemon thread and the deadline starts once the tests are discovered.
@@ -56,6 +56,7 @@ public class JUnitTestExecutor(
     excludeTags: List<String> = emptyList(),
     codeSources: Map<String, Path> = emptyMap(),
     testFilter: ClassFilters = ClassFilters(),
+    testNameFilter: TestNameFilter = TestNameFilter(),
 ) : TestExecutor,
     AutoCloseable {
     init {
@@ -66,16 +67,13 @@ public class JUnitTestExecutor(
 
     // Classes the filter leaves out still load (as helpers of other tests); they are just never run.
     private val testNameSet = testClasses.map { it.name }.toSet()
-    private val testNames = testNameSet.filter(testFilter::acceptsClass).sorted()
-    private val filters =
-        listOf(includeEngines(engines)) +
-            listOfNotNull(
-                includeTags.takeIf { it.isNotEmpty() }?.let(TagFilter::includeTags),
-                excludeTags.takeIf { it.isNotEmpty() }?.let(TagFilter::excludeTags),
-            )
+    private val testNames =
+        testNameSet.filter { testFilter.acceptsClass(it) && testNameFilter.mayIncludeClass(it) }.sorted()
+    private val filters = discoveryFilters(engines, includeTags, excludeTags, testNameFilter)
 
     private val classpath = classpath.toList()
     private val codeSources = codeSources.toMap()
+    private val drivers = JdbcDrivers(this.classpath, classes.keys)
 
     @Volatile private var closed = false
 
@@ -91,7 +89,7 @@ public class JUnitTestExecutor(
         mutant: Mutant,
         bytes: ByteArray,
         deadline: Duration,
-        tests: List<TestId>,
+        tests: List<TestId>?,
     ): Outcome = run(mutant, bytes, deadline, tests)
 
     override fun baseline(
@@ -100,21 +98,24 @@ public class JUnitTestExecutor(
     ): Baseline = baseline(deadline, instrumented) {}
 
     // [onExecuting] runs once on the worker when the tests are discovered and the deadline is about to start; it is
-    // skipped when the mutant or a test class fails to link. The fork protocol reports it as Started.
+    // skipped when the mutant or a test class fails to link. The fork protocol reports it as Started. [onSkipped] gets
+    // a JDBC driver that cannot load (see [JdbcDrivers]).
     internal fun run(
         mutant: Mutant,
         bytes: ByteArray,
         deadline: Duration,
         tests: List<TestId>?,
+        onSkipped: (String) -> Unit = {},
         onExecuting: () -> Unit,
     ): TimedOutcome {
         tests?.forEach { require(it.className in testNameSet) { "No test class ${it.className}" } }
         if (mutant.className in testNameSet) return TimedOutcome(Outcome.NoTests, Duration.ZERO)
-        val request = Request(mutant.id.toString(), classes + (mutant.className to bytes), mutant.className, tests)
+        val loaded = classes + (mutant.className to bytes)
+        val request = Request(mutant.id.toString(), loaded, mutant.className, tests, onDriverFailed = onSkipped)
         return launch(request, deadline, onExecuting).let { TimedOutcome(it.outcome, it.elapsed) }
     }
 
-    // [onSkipped] gets each launcher extension that cannot load.
+    // [onSkipped] gets each launcher extension and JDBC driver that cannot load.
     internal fun baseline(
         deadline: Duration,
         instrumented: Instrumented?,
@@ -124,7 +125,14 @@ public class JUnitTestExecutor(
         val probed = instrumented?.classes?.filterNot { it.name in testNameSet }
         val loaded = classes + probed.orEmpty().associate { it.name to it.bytes }
         val request =
-            Request("the baseline", loaded, probed = probed?.map { it.name }, everyClass = true, onSkipped = onSkipped)
+            Request(
+                "the baseline",
+                loaded,
+                probed = probed?.map { it.name },
+                everyClass = true,
+                onSkipped = onSkipped,
+                onDriverFailed = onSkipped,
+            )
         return launch(request, deadline, onExecuting)
     }
 
@@ -135,7 +143,8 @@ public class JUnitTestExecutor(
     ): Baseline {
         require(deadline.isPositive()) { "Deadline must be positive, was $deadline" }
         check(!closed) { "JUnitTestExecutor is closed, cannot run ${request.label}" }
-        val (label, loaded) = request
+        val label = request.label
+        val loaded = request.loaded + drivers.forRun()
         return projectLoader(classpath, JUnitTestExecutor::class.java.classLoader, loaded, codeSources).use { loader ->
             val started = CountDownLatch(1)
             val task =
@@ -198,7 +207,8 @@ public class JUnitTestExecutor(
                 return Executed(Outcome.LoadError(e.toString()))
             }
         val coverage = request.probed?.let { CoverageListener(ProbeReader(it)) }
-        val outcome = runTests(types, executing, coverage, request, loader)
+        val outcome =
+            drivers.open(loader, request.onDriverFailed).use { runTests(types, executing, coverage, request, loader) }
         return Executed(outcome, coverage?.coverage(), request.failures.toList(), request.traces.toMap())
     }
 
@@ -237,7 +247,7 @@ public class JUnitTestExecutor(
     // [linked] is the mutated class, linked before the tests run; null when nothing is replaced. [tests] are the tests
     // to run, in order (all when null); the probes of [probed] are read, and only when it is not null. [everyClass]
     // goes on past a failing test class; [failures] collects the first failure of each, read on timeout too, and
-    // [traces] their stack traces by test class.
+    // [traces] their stack traces by test class. [onSkipped] gets launcher extensions, [onDriverFailed] JDBC drivers.
     private data class Request(
         val label: String,
         val loaded: Map<String, ByteArray>,
@@ -248,6 +258,7 @@ public class JUnitTestExecutor(
         val failures: MutableList<Outcome.Killed> = CopyOnWriteArrayList(),
         val traces: MutableMap<String, String> = ConcurrentHashMap(),
         val onSkipped: (String) -> Unit = {},
+        val onDriverFailed: (String) -> Unit = {},
     )
 
     private data class Executed(
@@ -258,12 +269,6 @@ public class JUnitTestExecutor(
     ) {
         fun baseline(elapsed: Duration) = Baseline(outcome, elapsed, coverage, failures, traces)
     }
-
-    // A test class to run: all of it when [methods] (engine unique ids) is empty.
-    private class Selected(
-        val type: Class<*>,
-        val methods: List<String>,
-    )
 
     @Suppress("SpreadOperator")
     private fun request(selected: Selected) =

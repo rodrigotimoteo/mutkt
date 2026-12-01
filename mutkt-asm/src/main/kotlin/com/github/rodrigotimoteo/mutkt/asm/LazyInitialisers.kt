@@ -19,7 +19,7 @@ private const val LAZY_OWNER = "kotlin/LazyKt"
  * True for a mutant in the body of a `lazy { }` that one of [classes] (bytes by binary name) creates while it
  * initialises (object, companion and top-level properties). That body runs once per JVM, under whichever test class
  * first reads the property, so its hits do not name the tests that depend on it. A lazy an instance creates runs once
- * per instance, and a function reference or object passed to lazy can run elsewhere, so both stay mapped.
+ * per instance, and a function reference or object passed to lazy can run elsewhere, so neither is run-once.
  */
 internal fun inLazyInitialiser(classes: Map<String, ByteArray>): (Mutant) -> Boolean {
     val isLambdaClass = { owner: String -> classes[owner.binary()]?.let(::ClassReader)?.superName == LAMBDA_CLASS }

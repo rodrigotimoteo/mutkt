@@ -99,6 +99,28 @@ class MutKtRedSuiteTest {
         assertTrue(summary.lines().any { it.trim() == "KILLED       3" }, summary)
     }
 
+    @OnGradleVersions
+    fun `a class and a method the Test task's filter excludes do not fail the baseline`(version: String) {
+        val project = TestKitProject(dir, version)
+        val filter = "excludeTestsMatching 'demo.ScreenshotTest'; excludeTestsMatching '*CalcTest.unrelated'"
+        project.setUp(
+            "tasks.named('test') { filter { $filter } }",
+            sources,
+            tests + mapOf("demo/ScreenshotTest.java" to SCREENSHOT_TEST),
+        )
+
+        val result = project.build()
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":mutkt")?.outcome, result.output)
+        val summary = project.report.readText()
+        assertTrue(summary.lines().any { it.trim() == "KILLED       3" }, summary)
+        assertTrue(summary.lines().any { it.trim() == "SURVIVED     1" }, summary)
+        // The patterns are stored in the configuration cache entry and read from it.
+        val again = project.build()
+        assertTrue("Reusing configuration cache" in again.output, again.output)
+        assertEquals(TaskOutcome.UP_TO_DATE, again.task(":mutkt")?.outcome, again.output)
+    }
+
     private companion object {
         val CALC =
             """

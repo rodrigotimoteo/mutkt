@@ -26,7 +26,7 @@ public interface TestExecutor {
         mutant: Mutant,
         bytes: ByteArray,
         deadline: Duration,
-        tests: List<TestId>,
+        tests: List<TestId>?,
     ): Outcome
 
     /**

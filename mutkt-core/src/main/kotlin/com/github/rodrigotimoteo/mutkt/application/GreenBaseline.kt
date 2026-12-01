@@ -33,7 +33,7 @@ internal class BaselineRun(
         instrumented: Instrumented,
         onWarning: (String) -> Unit,
     ): GreenBaseline {
-        val probed = attempt(instrumented)
+        val probed = attempt(instrumented).onSuccess { it.ranTests() }
         val problem = probed.fold({ problem(it, deadline) }, { it.message })
         val red = probed.getOrNull()
         if (problem == null && red != null) return GreenBaseline(red.elapsed, red.coverage)
@@ -58,7 +58,7 @@ internal class BaselineRun(
             attempt(null).getOrElse {
                 throw BaselineFailedException("$BASELINE_FAILED: ${it.message}", null, it)
             }
-        val problem = problem(plain, deadline) ?: return plain
+        val problem = problem(plain, deadline) ?: return plain.ranTests()
         throw BaselineFailedException("$BASELINE_FAILED: $problem", failureTraces(plain))
     }
 
@@ -69,6 +69,9 @@ internal class BaselineRun(
             Result.failure(e)
         }
 }
+
+// Zero tests is a setup problem (engines, filters), not a result: every mutant would be NO_COVERAGE.
+private fun Baseline.ranTests(): Baseline = also { if (outcome == Outcome.NoTests) throw NoTestsRanException() }
 
 // The baseline without its failing test classes when each failure names its class and some class with coverage
 // passed; null otherwise (a timeout, a crash, or probes that broke every test class), when coverage cannot be trusted.

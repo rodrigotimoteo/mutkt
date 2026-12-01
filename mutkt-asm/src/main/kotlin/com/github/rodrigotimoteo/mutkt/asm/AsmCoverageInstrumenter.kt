@@ -26,9 +26,9 @@ import org.objectweb.asm.tree.MethodNode
  * Classes without code, annotation interfaces (reflection reads an annotation's methods as its members), interfaces
  * older than Java 8 (which cannot hold the private accessor) and classes whose probes would push a method or the class
  * over a JVM size limit (or whose frames need a type [classpath] does not know) stay uninstrumented and are listed as
- * unprobed, as is a class without mutants that fails to rewrite. Sites in a
- * `lazy { }` created while a class initialises stay unprobed (a hit there names only the first test class that read
- * the property); their mutants are unmapped.
+ * unprobed, as is a class without mutants that fails to rewrite. Mutants in a `lazy { }` created while a class
+ * initialises are listed as run-once: that body runs once per JVM, so a hit names only the first test class that read
+ * the property and tells only whether the baseline ran it.
  */
 public class AsmCoverageInstrumenter(
     private val registry: String,
@@ -41,15 +41,17 @@ public class AsmCoverageInstrumenter(
         val byName = classes.associate { it.name to it.bytes }
         val hierarchy = hierarchyOf(byName, classpath)
         val once = inLazyInitialiser(byName)
-        val sited = mutants.filterNot(once).groupBy { it.className }
+        val sited = mutants.groupBy { it.className }
         for ((name, inClass) in sited) require(name in byName) { "No class $name for mutant ${inClass.first().id}" }
         val probed =
             byName.toSortedMap().mapValues { (name, bytes) -> probed(name, bytes, sited[name].orEmpty(), hierarchy) }
         val done = probed.values.filterNotNull()
+        val probes = done.flatMap { it.second.entries }.associate { it.key to it.value }
         return Instrumented(
             classes = done.map { it.first },
-            probes = done.flatMap { it.second.entries }.associate { it.key to it.value },
+            probes = probes,
             unprobed = probed.filterValues { it == null }.keys,
+            runOnce = mutants.filter { it.id in probes && once(it) }.mapTo(HashSet()) { it.id },
         )
     }
 

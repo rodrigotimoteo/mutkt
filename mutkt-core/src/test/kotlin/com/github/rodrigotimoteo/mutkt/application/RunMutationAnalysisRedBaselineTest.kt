@@ -43,7 +43,7 @@ class RunMutationAnalysisRedBaselineTest {
                     mutant: Mutant,
                     bytes: ByteArray,
                     deadline: Duration,
-                    tests: List<TestId>,
+                    tests: List<TestId>?,
                 ): Outcome = error("no mutant runs after a red baseline")
 
                 override fun baseline(

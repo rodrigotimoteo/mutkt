@@ -2,7 +2,9 @@ package com.github.rodrigotimoteo.mutkt.gradle
 
 import com.github.rodrigotimoteo.mutkt.application.ClassFilters
 import com.github.rodrigotimoteo.mutkt.application.Glob
+import com.github.rodrigotimoteo.mutkt.application.TestNameFilter
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
+import org.gradle.api.GradleException
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.ClassNode
@@ -44,6 +46,9 @@ internal fun testClassShapes(classes: List<ClassFile>): TestClassShapes {
     return TestClassShapes(classes, supertypes, nodes.keys.filterNot(::runsTests).toSet(), nested)
 }
 
+/** The test classes that can run on their own, helpers included: a Kotest spec has no Jupiter test annotation. */
+internal val TestClassShapes.runnable: Set<String> get() = supertypes.keys - nested
+
 /** How many test classes [filter] leaves out, not counting helpers and [nested] classes. */
 internal fun TestClassShapes.excludedBy(filter: ClassFilters): Int =
     supertypes.keys.count { it !in helpers && it !in nested && !filter.acceptsClass(it) }
@@ -51,6 +56,22 @@ internal fun TestClassShapes.excludedBy(filter: ClassFilters): Int =
 /** How many of the test classes in [shapes] the task's includeTests and excludeTests leave out. */
 internal fun MutKtTask.excludedTestClasses(shapes: TestClassShapes): Int =
     shapes.excludedBy(ClassFilters(includeTests.get().map(::Glob), excludeTests.get().map(::Glob)))
+
+/** The filter of the Test task MutKt reads. */
+internal fun MutKtTask.testNameFilter(): TestNameFilter =
+    TestNameFilter(testIncludePatterns.get().toList(), testExcludePatterns.get().toList())
+
+/** Fails, as the Test task would, when its include patterns can match no test class and it fails on that. */
+internal fun MutKtTask.checkTestFilterMatches(shapes: TestClassShapes) {
+    val filter = testNameFilter()
+    if (filter.includes.isEmpty() || !testFailOnNoMatchingTests.get()) return
+    // Helpers and nested classes count: a Kotest spec declares no JUnit test method, a pattern may name a nested class.
+    if (shapes.supertypes.keys.any(filter::mayIncludeClass)) return
+    throw GradleException(
+        "No test class matches the include patterns ${filter.includes} of the Test task's filter " +
+            "(filter.includeTestsMatching); fix them or set filter.failOnNoMatchingTests = false",
+    )
+}
 
 private const val SKIP = ClassReader.SKIP_CODE or ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES
 

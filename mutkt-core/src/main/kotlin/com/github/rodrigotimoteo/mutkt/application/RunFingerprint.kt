@@ -8,7 +8,7 @@ import kotlin.time.Duration
  * are not run as tests) map names to content digests; [classpath] stays in classpath order, which can pick a class.
  * [threads] is the resolved number of parallel runs: their load decides whether a slow mutant ends in TIMEOUT.
  * [java] names the runtime's vendor and full version (java.vendor + java.runtime.version), not just the major.
- * [includeTests] and [excludeTests] are the test class globs.
+ * [includeTests] and [excludeTests] are the test class globs, [testNameFilter] the Test task's filter.
  */
 public data class RunFingerprint(
     val pluginVersion: String,
@@ -25,6 +25,7 @@ public data class RunFingerprint(
     val helperTestClasses: Map<String, String>,
     val includeTests: Set<String>,
     val excludeTests: Set<String>,
+    val testNameFilter: TestNameFilter = TestNameFilter(),
 ) {
     /** The digest stored as the history's fingerprint. */
     public fun digest(): String =
@@ -33,6 +34,7 @@ public data class RunFingerprint(
                 includeTags.sorted().counted() + excludeTags.sorted().counted() +
                 timeout.inWholeMilliseconds.toString() + threads.toString() + jvmArgs.counted() + java + workingDir +
                 classpath.parts() + helperTestClasses.toSortedMap().parts() + includeTests.sorted().counted() +
-                excludeTests.sorted().counted(),
+                excludeTests.sorted().counted() + testNameFilter.includes.sorted().counted() +
+                testNameFilter.excludes.sorted().counted(),
         )
 }

@@ -36,6 +36,8 @@ public class RunMutationAnalysis(
     private val config: AnalysisConfig,
     private val history: HistoryReuse? = null,
 ) {
+    private val timeouts = TimeoutConfirmation(executor, config.timeout.limit)
+
     /**
      * Runs the analysis; [onDeadlineCap] is called once before any mutant when timeoutMs cuts the derived deadline,
      * [onWarning] when `targetClasses` globs match no class, or when the instrumented classes fail tests the original
@@ -58,7 +60,7 @@ public class RunMutationAnalysis(
                 generator.discover(classes, targets).filter { filters.acceptsMethod(it.className, it.methodName) },
             )
         val timeout = config.timeout
-        if (mutants.isEmpty()) return MutationReport(emptyList(), omitted, timeout = timeout).also(writer::write)
+        withoutRuns(mutants, omitted, onWarning)?.let { return it.also(writer::write) }
         val instrumented = instrumenter.instrument(classes, mutants)
         val baseline = BaselineRun(executor, timeout.limit).green(instrumented, onWarning)
         // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
@@ -67,8 +69,7 @@ public class RunMutationAnalysis(
             DeadlineCap(timeout.limit, baseline.elapsed, needed)
                 .takeIf { needed > timeout.limit }
                 ?.also(onDeadlineCap)
-        val probed = instrumented.classes.mapTo(HashSet()) { it.name }
-        val map = CoverageMap(instrumented.probes, baseline.coverage, probed, timeout, needed, baseline.excluded)
+        val map = CoverageMap(instrumented, baseline.coverage, timeout, needed, baseline.excluded)
         val reuse =
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
         val confirmation = KillConfirmation(executor, classes.associate { it.name to it.bytes })
@@ -76,6 +77,22 @@ public class RunMutationAnalysis(
         reuse?.let { history?.history?.write(it.next(evaluated)) }
         return MutationReport(evaluated.map { it.result }, omitted, cap, timeout).also(writer::write)
     }
+
+    // The report when nothing can run: no mutant, or no test class, which makes every mutant NO_COVERAGE.
+    private fun withoutRuns(
+        mutants: List<Mutant>,
+        omitted: Int,
+        onWarning: (String) -> Unit,
+    ): MutationReport? =
+        when {
+            mutants.isEmpty() -> MutationReport(emptyList(), omitted, timeout = config.timeout)
+            config.hasTestClasses -> null
+            else -> {
+                onWarning(NO_TEST_CLASSES)
+                val uncovered = mutants.map { MutantResult(it, MutantStatus.NO_COVERAGE, coveredBy = emptyList()) }
+                MutationReport(uncovered, omitted, timeout = config.timeout)
+            }
+        }
 
     // Results are keyed by discovery index so completion order never leaks into the report.
     private fun analyse(
@@ -124,7 +141,7 @@ public class RunMutationAnalysis(
                     val bytes = generator.materialize(mutant)
                     key = reuse?.key(mutant, bytes, selection.tests.takeUnless { selection.whole })
                     // A reused kill was confirmed when it was stored.
-                    key?.let { reuse?.reusable(mutant.id, it) }?.toResult(mutant, selection)
+                    key?.let { reuse?.reusable(mutant.id, it) }?.toResult(mutant, selection, timeouts.reason(selection))
                         ?: runFresh(mutant, bytes, selection, confirmation)
                 }
             } catch (e: TestExecutionStopped) {
@@ -146,11 +163,13 @@ public class RunMutationAnalysis(
         confirmation: KillConfirmation,
     ): MutantResult {
         val covering = selection.covering()
-        val outcome = executor.run(mutant, bytes, selection.deadline, selection.tests)
+        val first = executor.run(mutant, bytes, selection.deadline, selection.tests)
+        // Load or a tight deadline can stop a run that ends; only a TIMEOUT that holds on a rerun counts as detected.
+        val outcome = if (first == Outcome.Timeout) timeouts.rerun(mutant, bytes, selection) else first
         return confirmation
             .flakyKiller(outcome, mutant, selection)
             ?.let { MutantResult(mutant, MutantStatus.ERROR, "flaky test $it", coveredBy = covering) }
-            ?: outcome.toResult(mutant, selection)
+            ?: outcome.toResult(mutant, selection, timeouts.reason(selection))
     }
 }
 
@@ -159,6 +178,8 @@ private const val SHUTDOWN_WAIT_SECONDS = 5L
 private const val MAX_CAUSE = 200
 
 private const val OUTPUT_MARKER = ". Last output:"
+
+private const val NO_TEST_CLASSES = "No test classes; every mutant is NO_COVERAGE"
 
 // Workers must not outlive run(); the interrupt flag is restored so the caller still sees it.
 private fun ExecutorService.stopAndAwait() {
@@ -203,16 +224,17 @@ private const val LEFT_OUT_ONLY = "reached only by test classes left out after f
 
 private fun Selection.covering(): List<String>? = if (whole) null else tests?.map { it.className }?.distinct()
 
-// The history keeps no deadline, so a reused TIMEOUT names the one its tests get in this run.
+// The history keeps no deadline, so a reused TIMEOUT names the ones its tests get in this run.
 private fun HistoryEntry.toResult(
     mutant: Mutant,
     selection: Selection,
+    timeoutReason: String,
 ): MutantResult =
     MutantResult(
         mutant,
         status,
         // Prefixed so the reason does not claim a run that did not happen.
-        selection.timeoutReason().takeIf { status == MutantStatus.TIMEOUT }?.let {
+        timeoutReason.takeIf { status == MutantStatus.TIMEOUT }?.let {
             "Reused: " + it.replaceFirstChar(Char::lowercaseChar)
         },
         killedBy,
@@ -224,13 +246,14 @@ private fun HistoryEntry.toResult(
 private fun Outcome.toResult(
     mutant: Mutant,
     selection: Selection,
+    timeoutReason: String,
 ): MutantResult {
     val covering = selection.covering()
     return when (this) {
         is Outcome.Killed ->
             MutantResult(mutant, MutantStatus.KILLED, killedBy = by, coveredBy = covering, killKind = kind)
         Outcome.Survived -> MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = covering)
-        Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, selection.timeoutReason(), coveredBy = covering)
+        Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, timeoutReason, coveredBy = covering)
         Outcome.NoTests -> MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList())
         is Outcome.LoadError -> MutantResult(mutant, MutantStatus.ERROR, cause(message), coveredBy = covering)
     }
