@@ -47,7 +47,7 @@ class MutKtTestDependenciesTest {
         assertEquals(TaskOutcome.UP_TO_DATE, again.task(":mutkt")?.outcome, again.output)
     }
 
-    private companion object {
+    internal companion object {
         // One task the test task depends on and one that produces one of its inputs; smokeTest is a Test task.
         val DEPENDENCIES =
             """
@@ -68,7 +68,7 @@ class MutKtTestDependenciesTest {
                 systemProperty 'skip', 'yes'
             }
             tasks.named('test') {
-                dependsOn generateTestConfig, smokeTest
+                dependsOn generateTestConfig, 'smokeTest'
                 classpath += files(config)
                 inputs.files(writeFixture)
                 systemProperty 'fixture', fixture.get().asFile.absolutePath
