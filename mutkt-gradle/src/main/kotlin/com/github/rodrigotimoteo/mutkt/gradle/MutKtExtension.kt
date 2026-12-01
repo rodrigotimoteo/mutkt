@@ -59,6 +59,9 @@ public abstract class MutKtExtension {
     /** Where the results are kept between runs, so mutants whose code and tests did not change are not run again. */
     public abstract val historyFile: RegularFileProperty
 
+    /** The Test task of this project whose JVM settings, classpath and test classes the mutants' test runs use. */
+    public abstract val testTask: Property<String>
+
     /** Android only: the variant whose unit tests run against the mutants. */
     public abstract val variant: Property<String>
 

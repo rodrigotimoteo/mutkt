@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.io.File
 import java.nio.file.Path
+import org.gradle.api.tasks.testing.Test as GradleTest
 
 class MutKtTaskTest {
     private fun project(vararg plugins: String): Project =
@@ -167,7 +168,7 @@ class MutKtTaskTest {
                 every { metadata.javaRuntimeVersion } returns "11.0.33"
                 every { executablePath.asFile } returns File("/jdk-11/bin/java")
             }
-        project.tasks.named("test", org.gradle.api.tasks.testing.Test::class.java).configure {
+        project.tasks.named("test", GradleTest::class.java).configure {
             it.javaLauncher.set(launcher)
         }
         val task = project.task()
@@ -241,7 +242,7 @@ class MutKtTaskTest {
             project.layout.projectDirectory
                 .dir("work")
                 .asFile
-        project.tasks.named("test", org.gradle.api.tasks.testing.Test::class.java).configure {
+        project.tasks.named("test", GradleTest::class.java).configure {
             it.jvmArgs("-Xmx64m")
             it.systemProperty("mutkt.sample", "yes")
             it.jvmArgs(
@@ -350,5 +351,38 @@ class MutKtTaskTest {
         assertEquals(model.supportClasses.files, task.projectSupportClassesDirs.files)
         assertEquals(model.mainCompileClasspath.files, task.compileClasspath.files)
         assertTrue(task.classesDirs.files.isNotEmpty())
+    }
+
+    @Test
+    fun `reads the JVM settings of the Test task that testTask names`() {
+        val project = project("java")
+        project.tasks.register("dbTest", GradleTest::class.java) { dbTest ->
+            dbTest.systemProperty("db", "h2")
+            dbTest.workingDir = project.file("db")
+        }
+        project.mutkt().testTask.set("dbTest")
+        val task = project.task()
+
+        assertTrue("-Ddb=h2" in task.testJvmArgs.get(), task.testJvmArgs.get().toString())
+        assertEquals(project.file("db").absolutePath, task.testWorkingDir.get())
+    }
+
+    @Test
+    fun `a testTask that is missing or not a Test task fails with the project's Test tasks`() {
+        val project = project("java")
+        project.tasks.register("dbTest", GradleTest::class.java)
+        project.tasks.register("lint")
+        val problems =
+            mapOf(
+                "nope" to "MutKt cannot find testTask 'nope' in project ':'",
+                "lint" to "MutKt testTask 'lint' in project ':' is not a Test task",
+            )
+
+        problems.forEach { (name, problem) ->
+            project.mutkt().testTask.set(name)
+            val failure = assertThrows<Exception> { project.task().testJvmArgs.get() }
+            val messages = generateSequence<Throwable>(failure) { it.cause }.map { it.message }.toList()
+            assertTrue("$problem; its Test tasks: dbTest, test" in messages, messages.toString())
+        }
     }
 }

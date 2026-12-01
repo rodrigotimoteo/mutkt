@@ -35,6 +35,7 @@ class MutKtPluginTest {
         assertFalse(mutkt.maxMutantsPerClass.isPresent)
         assertFalse(mutkt.failBelowScore.isPresent)
         assertEquals("debug", mutkt.variant.get())
+        assertEquals("test", mutkt.testTask.get())
         project.evaluate()
     }
 

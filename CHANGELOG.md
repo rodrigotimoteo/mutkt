@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `testTask`: the name of the Test task whose JVM arguments, system properties, working directory, Java launcher, classpath and test classes the mutants' test runs use (default `test`, on Android the `variant`'s unit-test task). A build whose `test` task only depends on other Test tasks, such as one per database that sets system properties and adds a JDBC driver, failed the baseline because MutKt read `test`'s settings; `mutkt { testTask = "testH2" }` reads that task's instead. A name that is missing or not a Test task of the project fails the build with the names of its Test tasks ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#test-task)).
+
 ### Fixed
 
 - Kill confirmation no longer turns real kills into ERROR `flaky test <name>`. The rerun on the original classes ran in the test JVM the mutant had just used, so state the mutant's run left there (a server still bound to a fixed port, a running thread, a system property) failed it too; it now runs in a new test JVM, which takes an idle one's place. It also ran the killing test class whole when the mutant had run only some of its methods, so a method the mutant never ran could mark the kill flaky; the class still reruns whole once, and only when that fails do the tests of it the mutant ran rerun, once per such set, and decide ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-about-flaky-tests)).

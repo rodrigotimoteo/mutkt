@@ -3,13 +3,14 @@ package com.github.rodrigotimoteo.mutkt.gradle
 import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
 import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.SourceSet
 import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.testing.Test
 import org.gradle.jvm.tasks.Jar
 import java.io.File
 
-/** Lazy views of the project's source sets and of the `test` task's classpath; they follow later changes. */
+/** Lazy views of the project's source sets and of the Test task `testTask` names; they follow later changes. */
 internal class MutKtProjectModel(
     val mainClasses: FileCollection,
     val mainSources: FileCollection,
@@ -25,36 +26,36 @@ private const val MODEL_KEY = "mutkt.projectModel"
 internal fun Project.mutktModel(): MutKtProjectModel? =
     extensions.extraProperties.let { if (it.has(MODEL_KEY)) it.get(MODEL_KEY) as MutKtProjectModel else null }
 
-internal fun Project.registerMutktModel() {
+internal fun Project.registerMutktModel(testTaskName: Provider<String>) {
     val sourceSets = extensions.getByType(JavaPluginExtension::class.java).sourceSets
     val main = sourceSets.named("main")
-    val test = sourceSets.named("test")
-    val testTask = tasks.named("test", Test::class.java)
+    // Not tasks.named(...).map { }: a mapped task provider would make mutkt depend on (and run) the test task.
+    val testTask = providers.provider { testTask(testTaskName.get()) }
     extensions.extraProperties.set(
         MODEL_KEY,
         MutKtProjectModel(
             mainClasses = files(main.map { it.output.classesDirs }),
             mainSources = files(main.map { it.allSource.sourceDirectories - it.resources.sourceDirectories }),
-            testClasses = files(test.map { it.output.classesDirs }),
-            supportClasses = files(providers.provider { supportClasses(sourceSets, testTask.get().classpath) }),
-            // The task's own classpath: builds may append entries to it that the source set never sees. Not
-            // testTask.map { }: a mapped task provider would make mutkt depend on (and run) the test task.
+            testClasses = files(providers.provider { testTask.get().testClassesDirs }),
+            supportClasses = files(providers.provider { supportClasses(sourceSets, testTask.get()) }),
+            // The task's own classpath: builds may append entries to it that the source set never sees.
             testRuntimeClasspath = files(providers.provider { testTask.get().classpath }),
             mainCompileClasspath = files(main.map { it.compileClasspath }),
         ),
     )
 }
 
-// Classes of the other source sets the tests load (java-test-fixtures, shared test code), as a directory or as the
-// source set's jar. Resolving the classpath only names its files; it builds nothing.
+// Classes of the source sets other than main and the Test task's own that the tests load (java-test-fixtures,
+// shared test code), as a directory or as the source set's jar. Resolving the classpath only names its files.
 private fun Project.supportClasses(
     sourceSets: SourceSetContainer,
-    classpath: FileCollection,
+    test: Test,
 ): FileCollection {
-    val entries = classpath.files
+    val entries = test.classpath.files
+    val tests = test.testClassesDirs.files
     val loaded =
         sourceSets
-            .filter { it.name != SourceSet.MAIN_SOURCE_SET_NAME && it.name != SourceSet.TEST_SOURCE_SET_NAME }
+            .filter { set -> set.name != SourceSet.MAIN_SOURCE_SET_NAME && set.output.classesDirs.none { it in tests } }
             .filter { set ->
                 set.output.classesDirs.any { it in entries } || jarOf(set)?.let { it in entries } == true
             }

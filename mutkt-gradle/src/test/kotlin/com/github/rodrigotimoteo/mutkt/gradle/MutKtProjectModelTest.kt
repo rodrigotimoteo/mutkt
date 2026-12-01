@@ -85,6 +85,35 @@ class MutKtProjectModelTest {
     }
 
     @Test
+    fun `testTask picks the Test task whose classpath and test classes are read`() {
+        val project = javaProject()
+        val model = requireNotNull(project.mutktModel())
+        val integration =
+            project.extensions
+                .getByType(JavaPluginExtension::class.java)
+                .sourceSets
+                .create("integration")
+        project.tasks.register("integrationTest", GradleTest::class.java) { task ->
+            task.testClassesDirs = integration.output.classesDirs
+            task.classpath = integration.runtimeClasspath + project.sourceSet("test").output + project.files("db")
+        }
+        project.extensions
+            .getByType(MutKtExtension::class.java)
+            .testTask
+            .set("integrationTest")
+
+        assertEquals(integration.output.classesDirs.files, model.testClasses.files)
+        assertTrue(File(project.projectDir, "db") in model.testRuntimeClasspath.files)
+        // The Test task's own classes are its tests; the test source set on its classpath is support code.
+        assertEquals(
+            project
+                .sourceSet("test")
+                .output.classesDirs.files,
+            model.supportClasses.files,
+        )
+    }
+
+    @Test
     fun `is lazy about source set changes made after apply`() {
         val project = javaProject()
         val model = requireNotNull(project.mutktModel())
