@@ -24,6 +24,7 @@ class MutKtTestTaskTest {
 
         val plain = project.buildAndFail()
         assertTrue("demo.CalcTest" in plain.output && "no mutant was scored" in plain.output, plain.output)
+        assertEquals(null, plain.task(":testH2"), "mutkt must not run a Test task `test` depends on\n${plain.output}")
 
         project.setUp("$TEST_H2\nmutkt { testTask = 'testH2' }", tests = mapOf("demo/CalcTest.java" to CALC_TEST))
         val chosen = project.build()
