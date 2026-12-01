@@ -72,6 +72,8 @@ public class AsmMutantGenerator internal constructor(
         return mutate(planned.original, planned.operator, planned.found, current.hierarchy, current.templates)
     }
 
+    override fun sourceFile(target: ClassFile): String? = sourceFileOf(target.bytes)
+
     // Frames are recomputed for the whole class, so one type missing from the hierarchy (on no classpath given, or
     // a JDK type newer than this JVM) rules out every mutant of it; the rest of the run goes on.
     private fun plannedOrSkipped(

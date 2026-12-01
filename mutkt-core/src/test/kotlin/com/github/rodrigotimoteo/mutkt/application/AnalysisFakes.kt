@@ -60,6 +60,8 @@ internal class FakeGenerator(
         if (mutant in failing) throw failure
         return mutant.id.toString().toByteArray()
     }
+
+    override fun sourceFile(target: ClassFile): String = target.name.substringAfterLast('.') + ".kt"
 }
 
 /** Returns [probes] and the [probed] classes, and records what it was asked to instrument. */

@@ -34,6 +34,20 @@ class StrykerReportWriterTest {
     }
 
     @Test
+    fun `a file whose analysed classes have no mutant is listed once, with its source and no mutants`() {
+        val files = ObjectMapper().readTree(render(fixtureReport(dir))).get("files")
+
+        assertEquals(
+            listOf("demo/Bare", "demo/Calc.kt", "demo/Other", "demo/Shapes.kt"),
+            files.fieldNames().asSequence().toList(),
+        )
+        val shapes = files.get("demo/Shapes.kt")
+        assertEquals(0, shapes.get("mutants").size())
+        assertTrue(shapes.get("source").asText().startsWith("package demo\n\nclass Square"), shapes.toString())
+        assertEquals(7, files.get("demo/Calc.kt").get("mutants").size() + files.get("demo/Other").get("mutants").size())
+    }
+
+    @Test
     fun `the fixture report validates against the published schema`() {
         assertEquals(emptyList<String>(), SchemaValidator(schemaText()).validate(render(fixtureReport(dir))))
     }
@@ -114,7 +128,7 @@ class StrykerReportWriterTest {
                 it.get("description").asText() to it.get("coveredBy")?.map(JsonNode::asText)
             }
 
-        assertEquals(listOf("demo.CalcTest"), coveredBy["Replaced + with - (1 of 3 on this line)"])
+        assertEquals(listOf("demo.MaxTest", "demo.CalcTest"), coveredBy["Replaced + with - (1 of 3 on this line)"])
         assertEquals(listOf("demo.MaxTest", "demo.CalcTest"), coveredBy["if_icmple -> if_icmpgt"])
         assertEquals(emptyList<String>(), coveredBy["Replaced return value"])
         assertEquals(null, coveredBy["Replaced + with * (2 of 3 on this line)"])
@@ -138,7 +152,10 @@ class StrykerReportWriterTest {
             "No debug info; every test class still passed. Hint: no test asserts on the computed value.",
             reasons["No debug info"],
         )
-        assertEquals("Killed by demo.CalcTest.adds() (assertion)", reasons["Replaced + with - (1 of 3 on this line)"])
+        assertEquals(
+            "Killed by demo.MaxTest.sums() (assertion); also covered by demo.CalcTest",
+            reasons["Replaced + with - (1 of 3 on this line)"],
+        )
     }
 
     @Test
@@ -280,7 +297,7 @@ class StrykerReportWriterTest {
 
         StrykerReportWriter(json, html, counting).write(fixtureReport(dir))
 
-        assertEquals(listOf("demo.Calc", "demo.Other"), reads)
+        assertEquals(listOf("demo.Calc", "demo.Other", "demo.Bare", "demo.ShapesKt"), reads)
         assertTrue(json.toString().trimEnd().replace("<", "\\" + "u003c") in html.toString())
     }
 

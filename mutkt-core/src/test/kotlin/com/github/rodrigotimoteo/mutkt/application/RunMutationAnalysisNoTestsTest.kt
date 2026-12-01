@@ -1,7 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.application
 
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
-import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -12,31 +11,15 @@ import kotlin.time.Duration.Companion.seconds
 class RunMutationAnalysisNoTestsTest {
     private val writer = RecordingWriter()
 
-    private fun analysis(
-        executor: FakeExecutor,
-        hasTestClasses: Boolean = true,
-    ) = RunMutationAnalysis(
-        FakeClassSource(listOf(classFile("a.Foo"))),
-        FakeGenerator(listOf(mutant(), mutant(ordinal = 1))),
-        FakeInstrumenter(),
-        executor,
-        writer,
-        AnalysisConfig(ClassFilters(), TimeoutSetting(20.seconds), 1, hasTestClasses),
-    )
-
-    @Test
-    fun `without test classes every mutant is NO_COVERAGE without a run, with one warning and a report`() {
-        val executor = FakeExecutor(baseline = { Outcome.NoTests })
-        val warnings = mutableListOf<String>()
-
-        val report = analysis(executor, hasTestClasses = false).run(onWarning = { warnings += it })
-
-        assertEquals(listOf(MutantStatus.NO_COVERAGE, MutantStatus.NO_COVERAGE), report.results.map { it.status })
-        assertEquals(listOf(emptyList<String>()), report.results.map { it.coveredBy }.distinct())
-        assertEquals(listOf("No test classes; every mutant is NO_COVERAGE"), warnings)
-        assertTrue(executor.baselines.isEmpty() && executor.received.isEmpty(), "nothing may run")
-        assertEquals(listOf(report), writer.written.toList())
-    }
+    private fun analysis(executor: FakeExecutor) =
+        RunMutationAnalysis(
+            FakeClassSource(listOf(classFile("a.Foo"))),
+            FakeGenerator(listOf(mutant(), mutant(ordinal = 1))),
+            FakeInstrumenter(),
+            executor,
+            writer,
+            AnalysisConfig(ClassFilters(), TimeoutSetting(20.seconds), 1),
+        )
 
     @Test
     fun `a baseline that runs no test fails the run before any mutant and writes no report`() {

@@ -108,6 +108,17 @@ JDBC drivers are one such JDK static that MutKt handles: `java.sql.DriverManager
 
 `@QuarkusTest` is not supported: Quarkus starts the application in its own class loader, built from the build's class directories, so those tests run the original classes rather than the mutant and every mutant they reach would survive. Tag them and leave them out with `excludeTags`; plain unit tests in a Quarkus project run as usual.
 
+## Why are TestKit and spawned-JVM tests not counted?
+
+A test that runs the code in another JVM does not reach the mutants. Gradle TestKit (`GradleRunner`) runs the build in a separate Gradle daemon, and a test that starts a process (a `java` command, a Docker container, an instrumentation test on a device) runs its code there. MutKt loads the mutated classes only in its own child JVMs, so that code runs the original classes, and the coverage recorded in the child JVMs never sees it. A mutant that no in-process test reaches is NO_COVERAGE with the reason `No test reached this code`, and it counts as not detected even when an out-of-process test runs its code.
+
+What you can do:
+
+- Test the logic in-process: for a Gradle plugin, `ProjectBuilder.builder().build()` gives a project inside the test JVM. Apply the plugin to it and check its tasks and extensions there; those tests run against the mutants.
+- Keep the TestKit or container tests for end-to-end behaviour, and leave them out with `excludeTests` or `excludeTags` when they fail in the baseline.
+- Mutate only what in-process tests reach: `targetClasses` or `excludedClasses` skip code that only out-of-process tests run (a task action, a container entry point), so it yields no mutants.
+- Mark such code with `@SuppressMutations` and a `reason` ([Equivalent mutants](#equivalent-mutants)).
+
 ## Why was a class skipped?
 
 MutKt recomputes the stack frames of every class it mutates, which needs the supertypes of the types its branches join. It finds them in the test runtime classpath, the main compile classpath (so `compileOnly` types resolve) and the JDK running Gradle. A type missing from all of them, such as a JDK class newer than the Gradle JVM, makes MutKt skip that class: the build log shows `Skipped <class>: cannot resolve <type> to compute stack frames`, and the class has no mutants in the reports. Every other class is still analysed. Running Gradle on the same JDK as the tests avoids this.

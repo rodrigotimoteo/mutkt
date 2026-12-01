@@ -6,13 +6,15 @@ import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 
 private const val MAX_NAMED_TESTS = 3
 
+private val TEST_SUFFIXES = listOf("Test", "Tests", "Spec")
+
 /** The viewer's statusReason for [result], whose mutant made the [change]; null when there is nothing to say. */
 internal fun statusReason(
     result: MutantResult,
     change: String,
 ): String? =
     result.detail
-        ?: result.killedBy?.let { "Killed by $it${kind(result.killKind)}" }
+        ?: result.killedBy?.let { "Killed by $it${kind(result.killKind)}${alsoCovered(result, it)}" }
         ?: when (result.status) {
             MutantStatus.SURVIVED -> survived(result, change)
             MutantStatus.NO_COVERAGE -> "No test reached this code"
@@ -37,6 +39,32 @@ private fun passed(coveredBy: List<String>?): String =
             coveredBy.take(MAX_NAMED_TESTS).joinToString(", ") + " and ${coveredBy.size - MAX_NAMED_TESTS} more"
         else -> coveredBy.dropLast(1).joinToString(", ") + " and " + coveredBy.last()
     }
+
+// killedBy is the first failure in run order, often a test of another class that happens to run first; the mutated
+// class's own test class (FooTest, FooTests or FooSpec for Foo or its facade FooKt), when it reached the mutant too, is
+// where a reader looks for the test that checks this code. A kill that names no covering test class (a JVM exit) is
+// not a test, so there is nothing to point away from.
+private fun alsoCovered(
+    result: MutantResult,
+    killedBy: String,
+): String {
+    val subject = simpleName(result.mutant.className).removeSuffix("Kt")
+    val own =
+        result.coveredBy
+            .orEmpty()
+            .map { it.substringBefore('$') }
+            .distinct()
+            .filter { simpleName(it) in TEST_SUFFIXES.map { suffix -> subject + suffix } }
+    val byTest = result.coveredBy.orEmpty().any { names(killedBy, it) }
+    return if (own.isEmpty() || !byTest || own.any { names(killedBy, it) }) "" else "; also covered by ${passed(own)}"
+}
+
+private fun names(
+    killedBy: String,
+    testClass: String,
+): Boolean = killedBy == testClass || killedBy.startsWith("$testClass.") || killedBy.startsWith("$testClass$")
+
+private fun simpleName(className: String): String = className.substringBefore('$').substringAfterLast('.')
 
 private fun kind(kind: KillKind?): String =
     when (kind) {

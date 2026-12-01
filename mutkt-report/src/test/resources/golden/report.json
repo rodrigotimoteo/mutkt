@@ -13,6 +13,11 @@
     "omittedByCap": 2
   },
   "files": {
+    "demo/Bare": {
+      "language": "kotlin",
+      "source": "",
+      "mutants": []
+    },
     "demo/Calc.kt": {
       "language": "kotlin",
       "source": "package demo\n\nclass Calc {\n    fun add(a: Int, b: Int): Int = a + b\n\n    fun max(a: Int, b: Int): Int {\n        return if (a > b) a else b\n    }\n}",
@@ -32,11 +37,12 @@
             }
           },
           "status": "Killed",
-          "statusReason": "Killed by demo.CalcTest.adds() (assertion)",
+          "statusReason": "Killed by demo.MaxTest.sums() (assertion); also covered by demo.CalcTest",
           "killedBy": [
-            "demo.CalcTest.adds()"
+            "demo.MaxTest.sums()"
           ],
           "coveredBy": [
+            "demo.MaxTest",
             "demo.CalcTest"
           ]
         },
@@ -154,6 +160,11 @@
           "statusReason": "No debug info; every test class still passed. Hint: no test asserts on the computed value."
         }
       ]
+    },
+    "demo/Shapes.kt": {
+      "language": "kotlin",
+      "source": "package demo\n\nclass Square(val side: Int)\n\nfun unit(): Nothing = throw UnsupportedOperationException()",
+      "mutants": []
     }
   },
   "testFiles": {
