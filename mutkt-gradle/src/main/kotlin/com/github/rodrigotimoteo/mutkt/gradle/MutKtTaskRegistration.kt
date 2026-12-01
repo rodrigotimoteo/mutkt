@@ -91,7 +91,7 @@ private fun <T : MutKtTask> Project.configureMutkt(
     task.readTestSettings(test)
     // What the tests need (generated resources, a local repository) is built first; Test tasks among those
     // dependencies would run tests, which mutkt replaces.
-    task.dependsOn(test.map { tests -> tests.taskDependencies.getDependencies(tests).filterNot { it is Test } })
+    task.dependsOn(test.map { tests -> listOf(tests.inputs.files, withoutTestTasks(tests.dependsOn)) })
     task.historyFile.set(extension.historyFile)
     task.generatedSourcesDir.set(layout.buildDirectory.dir("generated"))
     task.reportsDir.set(layout.buildDirectory.dir("reports/mutkt"))
@@ -99,6 +99,15 @@ private fun <T : MutKtTask> Project.configureMutkt(
         providers.environmentVariable("GITHUB_WORKSPACE").orElse(layout.projectDirectory.asFile.absolutePath),
     )
     task.githubAnnotations.set(providers.environmentVariable("GITHUB_ACTIONS").map { it == "true" }.orElse(false))
+}
+
+// Reading Test.taskDependencies from the build logic is not allowed with isolated projects, so what it holds is
+// handed to Gradle to resolve: the declared dependencies and the producers of the task's inputs.
+private fun Project.withoutTestTasks(declared: Set<Any>): List<Any> {
+    val testTasks = tasks.withType(Test::class.java).names
+    return declared.filterNot {
+        it is Test || (it is TaskProvider<*> && it.name in testTasks) || (it is String && it in testTasks)
+    }
 }
 
 // The test task's JVM settings, read lazily.
