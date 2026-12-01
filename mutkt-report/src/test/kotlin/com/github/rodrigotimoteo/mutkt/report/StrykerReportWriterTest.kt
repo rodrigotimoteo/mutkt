@@ -4,7 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.github.rodrigotimoteo.mutkt.application.port.SourceLookup
 import com.github.rodrigotimoteo.mutkt.domain.DeadlineCap
+import com.github.rodrigotimoteo.mutkt.domain.MutantResult
+import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -111,10 +114,10 @@ class StrykerReportWriterTest {
                 it.get("description").asText() to it.get("coveredBy")?.map(JsonNode::asText)
             }
 
-        assertEquals(listOf("demo.CalcTest"), coveredBy["Replaced + with -"])
-        assertEquals(listOf("demo.MaxTest", "demo.CalcTest"), coveredBy["Negated conditional"])
+        assertEquals(listOf("demo.CalcTest"), coveredBy["Replaced + with - (1 of 3 on this line)"])
+        assertEquals(listOf("demo.MaxTest", "demo.CalcTest"), coveredBy["if_icmple -> if_icmpgt"])
         assertEquals(emptyList<String>(), coveredBy["Replaced return value"])
-        assertEquals(null, coveredBy["Replaced + with *"])
+        assertEquals(null, coveredBy["Replaced + with * (2 of 3 on this line)"])
         assertEquals(
             """{"demo.CalcTest":{"tests":[{"id":"demo.CalcTest","name":"demo.CalcTest"}]},""" +
                 """"demo.MaxTest":{"tests":[{"id":"demo.MaxTest","name":"demo.MaxTest"}]}}""",
@@ -123,17 +126,93 @@ class StrykerReportWriterTest {
     }
 
     @Test
-    fun `a survivor's status reason is the hint of its operator`() {
-        val reasons =
-            ObjectMapper().readTree(render(fixtureReport(dir))).get("files").flatMap { it.get("mutants") }.associate {
-                it.get("description").asText() to it.get("statusReason")?.asText()
-            }
+    fun `a survivor's status reason names the change and the tests that passed, then its operator's hint`() {
+        val reasons = byDescription(render(fixtureReport(dir)), "statusReason")
 
-        assertEquals("No test checks what happens on both sides of the condition", reasons["Negated conditional"])
-        assertEquals("No test asserts on the computed value", reasons["No debug info"])
-        assertEquals("Killed by demo.CalcTest.adds() (assertion)", reasons["Replaced + with -"])
-        assertEquals(null, reasons["Replaced return value"])
+        assertEquals(
+            "The `>` / `<=` test was negated; demo.MaxTest and demo.CalcTest still passed. " +
+                "Hint: no test checks what happens on both sides of the condition.",
+            reasons["if_icmple -> if_icmpgt"],
+        )
+        assertEquals(
+            "No debug info; every test class still passed. Hint: no test asserts on the computed value.",
+            reasons["No debug info"],
+        )
+        assertEquals("Killed by demo.CalcTest.adds() (assertion)", reasons["Replaced + with - (1 of 3 on this line)"])
     }
+
+    @Test
+    fun `a survivor names at most three covering test classes`() {
+        val fixture = fixtureReport(dir)
+        val tests = listOf("a.ATest", "a.BTest", "a.CTest", "a.DTest", "a.ETest")
+        val report = fixture.copy(results = fixture.results.map { it.copy(coveredBy = tests) })
+
+        assertEquals(
+            "The `>` / `<=` test was negated; a.ATest, a.BTest, a.CTest and 2 more still passed. " +
+                "Hint: no test checks what happens on both sides of the condition.",
+            byDescription(render(report), "statusReason")["if_icmple -> if_icmpgt"],
+        )
+    }
+
+    @Test
+    fun `a mutant no test reached says so`() {
+        val reasons = byDescription(render(fixtureReport(dir)), "statusReason")
+
+        assertEquals("No test reached this code", reasons["Replaced return value"])
+    }
+
+    @Test
+    fun `no mutant has a replacement, which the viewer would show in place of its whole line`() {
+        val replacements = byDescription(render(fixtureReport(dir)), "replacement")
+
+        assertTrue(replacements.values.all { it == null }, replacements.toString())
+    }
+
+    @Test
+    fun `mutants of one operator on one line are numbered in their description`() {
+        val descriptions = byDescription(render(fixtureReport(dir)), "description").keys
+        val numbered =
+            listOf(
+                "Replaced + with - (1 of 3 on this line)",
+                "Replaced + with * (2 of 3 on this line)",
+                "Replaced + with / (3 of 3 on this line)",
+                "if_icmple -> if_icmpgt",
+            )
+
+        assertTrue(descriptions.containsAll(numbered), descriptions.toString())
+    }
+
+    @Test
+    fun `mutants without a line are not numbered, since they have no line to count on`() {
+        val fixture = fixtureReport(dir)
+        val lineless = fixture.results.filter { it.mutant.line == null }.map { it.mutant }
+        val twin = lineless.single().let { it.copy(id = it.id.copy(ordinal = 1)) }
+        val report = fixture.copy(results = fixture.results + MutantResult(twin, MutantStatus.SURVIVED))
+        val descriptions = byDescription(render(report), "description").keys
+
+        assertTrue("No debug info" in descriptions, descriptions.toString())
+        assertTrue(descriptions.none { it.startsWith("No debug info (") }, descriptions.toString())
+    }
+
+    @Test
+    fun `the config names timeoutMs and whether it is the default`() {
+        val default = render(fixtureReport(dir).copy(timeout = TimeoutSetting(60.seconds, isDefault = true)))
+        val set = render(fixtureReport(dir).copy(timeout = TimeoutSetting(2.seconds, isDefault = false)))
+
+        assertEquals(emptyList<String>(), SchemaValidator(schemaText()).validate(default))
+        val config = ObjectMapper().readValue(default, Map::class.java)["config"] as Map<*, *>
+        assertEquals(listOf(60_000, "default"), listOf(config["timeoutMs"], config["timeoutSource"]))
+        val configured = ObjectMapper().readValue(set, Map::class.java)["config"] as Map<*, *>
+        assertEquals(listOf(2_000, "configured"), listOf(configured["timeoutMs"], configured["timeoutSource"]))
+    }
+
+    private fun byDescription(
+        json: String,
+        field: String,
+    ): Map<String, String?> =
+        ObjectMapper().readTree(json).get("files").flatMap { it.get("mutants") }.associate {
+            it.get("description").asText() to it.get(field)?.asText()
+        }
 
     @Test
     fun `a report without coverage has no testFiles`() {

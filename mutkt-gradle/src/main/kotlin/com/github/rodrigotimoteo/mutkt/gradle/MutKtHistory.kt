@@ -41,7 +41,7 @@ internal fun MutKtTask.historyReuse(
             engines = engines.get(),
             includeTags = includeTags.get(),
             excludeTags = excludeTags.get(),
-            timeout = config.timeout,
+            timeout = config.timeout.limit,
             threads = config.parallelism,
             jvmArgs = testJvmArgs.get(),
             java = testJavaRuntime.get(),

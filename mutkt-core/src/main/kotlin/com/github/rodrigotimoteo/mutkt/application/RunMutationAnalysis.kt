@@ -60,25 +60,25 @@ public class RunMutationAnalysis(
             filters.limit(
                 generator.discover(classes, targets).filter { filters.acceptsMethod(it.className, it.methodName) },
             )
-        if (mutants.isEmpty()) return MutationReport(emptyList(), omitted).also(writer::write)
+        val timeout = config.timeout
+        if (mutants.isEmpty()) return MutationReport(emptyList(), omitted, timeout = timeout).also(writer::write)
         val instrumented = instrumenter.instrument(classes, mutants)
         // Without a green suite every failing test would count as a kill, so nothing is scored.
         val baseline = baseline(instrumented, onWarning)
         // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
         val needed = neededDeadline(baseline.elapsed)
         val cap =
-            DeadlineCap(config.timeout, baseline.elapsed, needed)
-                .takeIf { needed > config.timeout }
+            DeadlineCap(timeout.limit, baseline.elapsed, needed)
+                .takeIf { needed > timeout.limit }
                 ?.also(onDeadlineCap)
         val probed = instrumented.classes.mapTo(HashSet()) { it.name }
-        val map =
-            CoverageMap(instrumented.probes, baseline.coverage, probed, config.timeout, needed)
+        val map = CoverageMap(instrumented.probes, baseline.coverage, probed, timeout, needed)
         val reuse =
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
         val confirmation = KillConfirmation(executor, classes.associate { it.name to it.bytes })
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
-        return MutationReport(evaluated.map { it.result }, omitted, cap).also(writer::write)
+        return MutationReport(evaluated.map { it.result }, omitted, cap, timeout).also(writer::write)
     }
 
     // The green baseline, with coverage when the instrumented classes pass too. Probes must not change behavior, but if
@@ -103,7 +103,7 @@ public class RunMutationAnalysis(
 
     // The baseline when the suite is green, else a failure that says why it is not.
     private fun greenBaseline(instrumented: Instrumented?): Result<Baseline> {
-        val deadline = config.timeout * BASELINE_TIMEOUT_FACTOR
+        val deadline = config.timeout.limit * BASELINE_TIMEOUT_FACTOR
         val baseline =
             try {
                 executor.baseline(deadline, instrumented)

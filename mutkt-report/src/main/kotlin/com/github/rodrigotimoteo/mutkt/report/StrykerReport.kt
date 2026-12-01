@@ -1,10 +1,10 @@
 package com.github.rodrigotimoteo.mutkt.report
 
 import com.github.rodrigotimoteo.mutkt.application.port.SourceLookup
-import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
+import com.github.rodrigotimoteo.mutkt.domain.OperatorId
 
 private const val SCHEMA_VERSION = "2"
 private const val HIGH_THRESHOLD = 80
@@ -18,8 +18,8 @@ internal fun strykerReport(
     buildMap {
         put("schemaVersion", SCHEMA_VERSION)
         put("thresholds", mapOf("high" to HIGH_THRESHOLD, "low" to LOW_THRESHOLD))
-        // The schema leaves config free-form; this keeps the status counts, the cap omission, a capped deadline and the
-        // results reused from history visible outside the console summary.
+        // The schema leaves config free-form; this keeps the status counts, the cap omission, timeoutMs, a capped
+        // deadline and the results reused from history visible outside the console summary.
         put("config", config(report))
         put(
             "files",
@@ -55,6 +55,10 @@ private fun config(report: MutationReport): Map<String, Any> =
         COUNTED.forEach { (key, status) -> put(key, byStatus[status] ?: 0) }
         if (report.omitted > 0) put("omittedByCap", report.omitted)
         if (report.reused > 0) put("reused", report.reused)
+        report.timeout?.let {
+            put("timeoutMs", it.limit.inWholeMilliseconds)
+            put("timeoutSource", if (it.isDefault) "default" else "configured")
+        }
         report.deadlineCap?.let { cap ->
             put("deadlineCappedAtMs", cap.timeout.inWholeMilliseconds)
             put("baselineMs", cap.baseline.inWholeMilliseconds)
@@ -77,44 +81,57 @@ private fun fileResult(
     val first = results.first().mutant
     val source = sources.sourceText(first.className, first.sourceFile).orEmpty()
     val lines = source.split('\n')
+    val sorted = results.sortedWith(MUTANT_ORDER)
     return mapOf(
         "language" to if (first.sourceFile?.endsWith(".java") == true) "java" else "kotlin",
         "source" to source,
-        "mutants" to
-            results
-                .sortedWith(
-                    compareBy({ it.mutant.line ?: 0 }, { it.mutant.id.toString() }),
-                ).map { mutant(it, lines) },
+        "mutants" to sorted.zip(occurrences(sorted)) { result, occurrence -> mutant(result, lines, occurrence) },
     )
+}
+
+// By line, then id; the ordinal compares as a number, so the tenth site of a method sorts after the second.
+private val MUTANT_ORDER =
+    compareBy<MutantResult>(
+        { it.mutant.line ?: 0 },
+        { it.mutant.operator.value },
+        { it.mutant.className },
+        { it.mutant.methodName },
+        { it.mutant.methodDescriptor },
+        { it.mutant.id.ordinal },
+    )
+
+// Bytecode has no columns, so mutants of one operator on one line would read alike: each gets "(n of m on this line)".
+// A mutant without a line has no line to count on.
+private fun occurrences(sorted: List<MutantResult>): List<String> {
+    val key = { result: MutantResult -> result.mutant.operator to result.mutant.line }
+    val totals = sorted.groupingBy(key).eachCount()
+    val seen = HashMap<Pair<OperatorId, Int?>, Int>()
+    return sorted.map { result ->
+        val total = totals.getValue(key(result))
+        val n = seen.merge(key(result), 1, Int::plus)
+        if (total > 1 && result.mutant.line != null) " ($n of $total on this line)" else ""
+    }
 }
 
 private fun mutant(
     result: MutantResult,
     lines: List<String>,
+    occurrence: String,
 ): Map<String, Any?> {
     val mutant = result.mutant
     return buildMap {
         put("id", mutant.id.toString())
         put("mutatorName", mutant.operator.value)
-        put("description", mutant.description)
+        put("description", mutant.description + occurrence)
         put("location", location(mutant.line, lines))
         put("status", status(result.status))
-        (
-            result.detail ?: result.killedBy?.let {
-                "Killed by $it${kind(result)}"
-            } ?: hint(result)
-        )?.let { put("statusReason", it) }
+        // The viewer shows statusReason with the mutant, so the change and a survivor's hint land there. No
+        // "replacement": the viewer puts it in place of the location, here the whole line.
+        statusReason(result, changePhrase(mutant))?.let { put("statusReason", it) }
         result.killedBy?.let { put("killedBy", listOf(it)) }
         result.coveredBy?.let { put("coveredBy", it) }
     }
 }
-
-// The viewer shows statusReason with the mutant, so a survivor's hint lands there without custom HTML.
-private fun hint(result: MutantResult): String? =
-    result.mutant.operator
-        .takeIf { result.status == MutantStatus.SURVIVED }
-        ?.let(::operatorHint)
-        ?.replaceFirstChar(Char::uppercaseChar)
 
 // Bytecode only knows the line, so the mutant spans that line's text, at least one column (end is exclusive). A
 // missing line, a missing source (one empty line) or a line past the end is clamped so the viewer can place it.
@@ -130,13 +147,6 @@ private fun location(
         "end" to mapOf("line" to clamped, "column" to maxOf(start + 1, text.length + 1)),
     )
 }
-
-private fun kind(result: MutantResult): String =
-    when (result.killKind) {
-        KillKind.ASSERTION -> " (assertion)"
-        KillKind.EXCEPTION -> " (exception)"
-        null -> ""
-    }
 
 private fun status(status: MutantStatus): String =
     when (status) {
