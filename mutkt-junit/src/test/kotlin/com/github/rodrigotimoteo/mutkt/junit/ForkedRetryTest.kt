@@ -2,6 +2,7 @@ package com.github.rodrigotimoteo.mutkt.junit
 
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutionStopped
+import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -48,6 +49,47 @@ class ForkedRetryTest {
         assertKilledBy("CalcTest.adds", pool.run(mutantOf(), mutantBytes(), 60.seconds))
         assertFalse(first.isAlive)
         assertEquals(2, pool.startedChildren)
+    }
+
+    // ImageIO's registry, a ServiceLoader cache or a JDBC driver registered by an earlier run keeps that run's class
+    // loader, which is closed by then, so a class a later run in the child loads lazily cannot be found. The first run
+    // here leaves such a closed loader in a JVM-wide property.
+    @Test
+    fun `a class that cannot be found in a reused child is retried on a fresh child, whose result counts`() {
+        val test =
+            "class CalcTest { @Test fun adds() { val props = System.getProperties(); " +
+                "val stale = props[\"mutkt.stale\"] as java.net.URLClassLoader?; " +
+                "if (stale == null) props[\"mutkt.stale\"] = " +
+                "java.net.URLClassLoader(arrayOf(Test::class.java.protectionDomain.codeSource.location), null)" +
+                ".also { it.close() } else stale.loadClass(\"org.junit.jupiter.api.DisplayName\"); " +
+                "assertEquals(5, Calc().add(2, 3)) } }"
+        val pool = pool(test)
+        assertEquals(Outcome.Survived, pool.run(mutantOf(), mutantBytes(CALC), 60.seconds))
+        val stale = pool.liveProcesses.single()
+
+        val outcome = pool.run(mutantOf(), mutantBytes(), 60.seconds)
+        assertKilledBy("CalcTest.adds", outcome)
+        assertEquals(KillKind.ASSERTION, (outcome as Outcome.Killed).kind)
+        assertFalse(outcome.missingClass)
+        assertEquals(2, pool.startedChildren)
+        // The stale child is discarded, not left idle beside the fresh one: the pool never outgrows its parallelism.
+        assertFalse(stale.isAlive)
+        assertEquals(1, pool.liveProcesses.size)
+    }
+
+    @Test
+    fun `a mutant that breaks a class name stays killed when a fresh child fails the same way`() {
+        val test =
+            "class CalcTest { @Test fun adds() { " +
+                "Class.forName(if (Calc().add(2, 3) == 5) \"java.lang.String\" else \"a.Missing\") } }"
+        val pool = pool(test)
+        assertEquals(Outcome.Survived, pool.run(mutantOf(), mutantBytes(CALC), 60.seconds))
+
+        val outcome = pool.run(mutantOf(), mutantBytes(), 60.seconds)
+        assertKilledBy("CalcTest.adds", outcome)
+        assertTrue((outcome as Outcome.Killed).missingClass)
+        assertEquals(2, pool.startedChildren)
+        assertEquals(1, pool.liveProcesses.size)
     }
 
     @Test

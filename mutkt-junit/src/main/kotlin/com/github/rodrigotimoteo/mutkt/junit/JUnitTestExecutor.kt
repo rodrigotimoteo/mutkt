@@ -236,7 +236,8 @@ public class JUnitTestExecutor(
             }
             testsStarted += listener.started
             listener.killedBy?.let {
-                failures += Outcome.Killed(it, listener.kind, listener.cause, TestId(selected.type.name))
+                failures +=
+                    Outcome.Killed(it, listener.kind, listener.cause, TestId(selected.type.name), listener.missingClass)
                 listener.trace?.let { trace -> request.traces[selected.type.name] = trace }
                 if (!request.everyClass) return failures.single()
             }

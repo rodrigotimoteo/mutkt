@@ -13,6 +13,7 @@ import com.github.rodrigotimoteo.mutkt.junit.fork.ForkReply
 import com.github.rodrigotimoteo.mutkt.junit.fork.ForkRequest
 import com.github.rodrigotimoteo.mutkt.junit.fork.PreparationStalled
 import com.github.rodrigotimoteo.mutkt.junit.fork.ProbedClasses
+import com.github.rodrigotimoteo.mutkt.junit.fork.keepsChild
 import com.github.rodrigotimoteo.mutkt.junit.fork.mayBeLeftover
 import com.github.rodrigotimoteo.mutkt.junit.fork.newToken
 import com.github.rodrigotimoteo.mutkt.junit.fork.writeClassFiles
@@ -43,8 +44,8 @@ private const val TMPDIR = "java.io.tmpdir"
  * [runIsolated] runs on a new child, which then takes an idle one's place in the pool.
  * A child whose memory is past its limits after a run (a run's class loader stays reachable while a library thread or
  * static holds it) is replaced too. With Robolectric on the classpath no child is reused (see [hasRobolectric]).
- * A reused child that runs out of memory may do so from what earlier runs left behind (a leak), so that mutant runs
- * again on a fresh child, whose outcome counts; so does a reused child that fails on its own ([ForkReply.Failed]).
+ * A reused child that runs out of memory or cannot find a class (a leak, a stale loader) is discarded and that mutant
+ * runs again on a fresh child, whose outcome counts; so does a reused child that fails on its own ([ForkReply.Failed]).
  * [MAX_START_FAILURES] failed starts or [MAX_STALLS] runs with no Started within the preparation limit, each in a row,
  * stop the analysis ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared
  * by all children
@@ -147,14 +148,14 @@ public class ForkedTestExecutor(
             val pooled = if (fresh) null else pooled()
             val first =
                 try {
-                    runOnChild(pooled ?: start(), request(timeoutMillis), context, timeoutMillis)
+                    runOnChild(pooled ?: start(), request(timeoutMillis), context, timeoutMillis, pooled != null)
                 } catch (e: ChildFailed) {
                     // Like a leftover, a reused child's own failure may come from earlier runs: a fresh one decides.
                     if (pooled == null) throw e else null
                 }
             val outcome =
                 first?.takeUnless { pooled != null && it.mayBeLeftover() }
-                    ?: runOnChild(start(), request(timeoutMillis), context, timeoutMillis)
+                    ?: runOnChild(start(), request(timeoutMillis), context, timeoutMillis, false)
             // A child that close() killed mid-run looks like a kill by the mutant.
             check(!closed) { CLOSED }
             return outcome
@@ -171,6 +172,7 @@ public class ForkedTestExecutor(
         request: ForkRequest,
         context: String,
         timeoutMillis: Long,
+        reused: Boolean,
     ): ForkReply.Result {
         var reusable = false
         try {
@@ -187,7 +189,7 @@ public class ForkedTestExecutor(
                 }
             stalls.set(0)
             // A child that timed out may still be running the abandoned mutant thread; one that died is replaced.
-            reusable = !robolectric && outcome.outcome != Outcome.Timeout && child.isAlive && !child.retiring
+            reusable = !robolectric && child.isAlive && !child.retiring && outcome.keepsChild(reused)
             return outcome
         } finally {
             if (reusable) idle.push(child)
