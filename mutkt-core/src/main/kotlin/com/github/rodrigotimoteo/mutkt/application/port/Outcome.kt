@@ -13,6 +13,8 @@ public sealed interface Outcome {
         val cause: String? = null,
         /** The test class that failed; null when none is known, as when a child process died. */
         val test: TestId? = null,
+        /** True when a `ClassNotFoundException` is in the failure's cause chain; a reused child reruns such a kill. */
+        val missingClass: Boolean = false,
     ) : Outcome
 
     public data object Survived : Outcome

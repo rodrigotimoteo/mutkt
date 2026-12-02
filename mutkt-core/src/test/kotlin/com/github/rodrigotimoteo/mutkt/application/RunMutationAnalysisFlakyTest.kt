@@ -53,6 +53,25 @@ class RunMutationAnalysisFlakyTest {
             run(FakeExecutor(behavior = { KILLED }, original = { KILLED })),
         )
 
+    // A kill by a class that cannot be found is confirmed like any other: the rerun decides, not the marker.
+    @Test
+    fun `confirms a kill by a missing class on the original classes`() {
+        val missing =
+            KILLED.copy(
+                by = "a.FooTest.adds",
+                cause = "java.lang.ClassNotFoundException: a.B",
+                missingClass = true,
+            )
+        assertEquals(
+            MutantResult(m, MutantStatus.KILLED, killedBy = "a.FooTest.adds", killKind = KillKind.ASSERTION),
+            run(FakeExecutor(behavior = { missing }, original = { Outcome.Survived })),
+        )
+        assertEquals(
+            MutantResult(m, MutantStatus.ERROR, "flaky test a.FooTest.adds"),
+            run(FakeExecutor(behavior = { missing }, original = { missing })),
+        )
+    }
+
     @Test
     fun `keeps a kill when the killing test passes on the original classes`() =
         assertEquals(
