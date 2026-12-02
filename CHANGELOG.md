@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+## [0.6.1-rc.1] - 2026-12-02
+
 ### Added
 
 - `testTask`: the Test task whose JVM arguments, system properties, working directory, Java launcher, classpath and test classes the mutants' test runs use (default `test`; on Android the `variant`'s unit-test task). A build whose `test` task only depends on other Test tasks (one per database, say) failed the baseline because MutKt read `test`'s settings; `mutkt { testTask = "testH2" }` reads that task's. A name that is missing or not a Test task fails the build with the names of the project's Test tasks ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md)).
