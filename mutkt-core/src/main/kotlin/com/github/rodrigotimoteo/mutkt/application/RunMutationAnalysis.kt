@@ -64,25 +64,24 @@ public class RunMutationAnalysis(
         val targets = classes.filter { filters.acceptsClass(it.name) }
         val (mutants, omitted) = discovered(classes, targets)
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
-        val bound = config.timeout.ceiling()
+        val timeout = config.timeout
+        val bound = timeout.ceiling()
+        val logOnly = generator.logOnlySkipped
         val unmutated = unmutated(targets, mutants)
         if (mutants.isEmpty()) {
-            if (targets.isNotEmpty()) onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
+            if (targets.isNotEmpty()) {
+                onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
+            }
             return MutationReport(
                 emptyList(),
                 omitted,
                 timeout = bound,
                 unmutated = unmutated,
-                logOnlySkipped = generator.logOnlySkipped,
+                logOnlySkipped = logOnly,
             ).also(writer::write)
         }
         val instrumented = instrumenter.instrument(classes, mutants)
-        val baseline =
-            BaselineRun(
-                executor,
-                config.timeout.baselineDeadline(),
-                onBaselineWait,
-            ).green(instrumented, onWarning)
+        val baseline = BaselineRun(executor, timeout.baselineDeadline(), onBaselineWait).green(instrumented, onWarning)
         val cap = deadlineCap(bound, baseline.elapsed)?.also(onDeadlineCap)
         val map = CoverageMap(instrumented, baseline.coverage, bound, baseline.elapsed, baseline.excluded)
         val reuse =
@@ -91,16 +90,7 @@ public class RunMutationAnalysis(
         val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline)
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
-        return MutationReport(
-            evaluated.map {
-                it.result
-            },
-            omitted,
-            cap,
-            bound,
-            unmutated,
-            generator.logOnlySkipped,
-        ).also(writer::write)
+        return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated, logOnly).also(writer::write)
     }
 
     private fun discovered(
