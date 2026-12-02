@@ -35,7 +35,11 @@ class FakeMutantGenerator(
 
     override fun materialize(mutant: Mutant): ByteArray = bytes[mutant] ?: error("No bytes registered for $mutant")
 
-    override fun sourceFile(target: ClassFile): String? = null
+    // Mirrors the real rule: a regenerated inline class belongs to no project file.
+    override fun sourceFile(target: ClassFile): String? {
+        if ("\$\$inlined\$" in target.name) return null
+        return target.name.substringAfterLast('.').substringBefore('$') + ".kt"
+    }
 }
 
 /**

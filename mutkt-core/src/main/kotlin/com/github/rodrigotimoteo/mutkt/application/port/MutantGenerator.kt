@@ -19,6 +19,9 @@ public interface MutantGenerator {
      */
     public fun materialize(mutant: Mutant): ByteArray
 
-    /** The `SourceFile` name compiled into [target], null when it has none. */
+    /**
+     * The project file [target] was compiled from, null when it has none or is a copy of library or inline code that
+     * no file of the project holds. Valid after [discover].
+     */
     public fun sourceFile(target: ClassFile): String?
 }

@@ -13,7 +13,7 @@
     "omittedByCap": 2
   },
   "files": {
-    "demo/Bare": {
+    "demo/Bare.kt": {
       "language": "kotlin",
       "source": "",
       "mutants": []
