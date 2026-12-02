@@ -25,6 +25,7 @@ nav:
   - Home: index.md
   - Getting started: getting-started.md
   - Android: ANDROID.md
+  - Kotlin Multiplatform: kmp.md
   - Gradle DSL: dsl.md
   - Operators: operators.md
   - FAQ: faq.md

@@ -34,6 +34,8 @@ pluginPublish = "2.2.1"
 dokka = "2.3.0"
 # The minimum supported AGP (docs/adr/0006-android.md): compiled against, never a newer one.
 agp = "8.4.2"
+# The minimum supported KGP for Kotlin Multiplatform (docs/adr/0007-kmp.md): compiled against, never a newer one.
+kgp = "2.1.10"
 # Only the Android sample (samples/android).
 robolectric = "4.18.1"
 junit4 = "4.13.2"
@@ -71,6 +73,7 @@ konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 kover-gradle-plugin = { module = "org.jetbrains.kotlinx:kover-gradle-plugin", version.ref = "kover" }
 dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 agp-api = { module = "com.android.tools.build:gradle-api", version.ref = "agp" }
+kgp-api = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin-api", version.ref = "kgp" }
 junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }

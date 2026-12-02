@@ -78,6 +78,9 @@ public abstract class MutKtExtension {
     /** Android only: the variant whose unit tests run against the mutants. */
     public abstract val variant: Property<String>
 
+    /** Kotlin Multiplatform only: the JVM target whose classes are mutated; unset means the only JVM target. */
+    public abstract val target: Property<String>
+
     /** The `reports { }` block. */
     @get:Nested
     public abstract val reports: ReportsSpec

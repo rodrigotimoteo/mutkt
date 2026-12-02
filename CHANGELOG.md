@@ -6,7 +6,6 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Added
 
-<<<<<<< HEAD
 - `logFunctions`: loggers (`pkg.Class` or `pkg.Class#method`) added to the defaults (slf4j, `android.util.Log`, Timber, kotlin-logging, `java.util.logging`) whose calls only log. Sites that only serve logging are no longer mutated: the message lambda of `log.info { ... }`, the lambda of a listed inline helper, and a guard whose block only builds and makes log calls (`if (x < 0) log.warn("...")`). On two backend libraries 57% of the survivors were log-only. Only pure code goes (it builds the message and makes listed calls); a lambda that is also stored or passed on, code that writes a field, an array element or captured state or calls other code, and a guard that also does other work stay mutated. An inline helper is matched by name only for entries the user lists (`pkg.Class#name`), never for a default name. An entry ending in `#` fails the run. The summary ends the score line with `N log-only sites skipped` and the JSON report has `config.logOnlySkipped`; a change of `logFunctions` drops the result history ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#log-only-code), [dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md)).
 
 - An Android baseline that fails with `Resources$NotFoundException` now lists the resource APKs under the module's `build/` with their sizes and says whether a Test task was in the task graph. `mutkt` leaves Test tasks out of the graph, so a plugin that wires resources only when one is in it builds a placeholder `apk-for-local-test.ap_` that the unit-test task's run does not. Requesting the unit-test task in the same invocation (`./gradlew :app:testDebugUnitTest --tests '*SomeTest' :app:mutkt`) makes the baseline read the real APK ([Android](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/ANDROID.md#troubleshooting)).
@@ -22,14 +21,14 @@ All notable changes to this project are documented here. Format: Keep a Changelo
   - `logical-connectives`: swaps `&&` and `||` between two adjacent conditions of a compiled condition, by negating the first jump and sending it to the other exit. Only two operands joined by straight-line code are sites; nested conditions, ternary operands, range tests and operands with stores are not. A survivor shows no test makes one operand decide alone.
   - `precondition-removal`: removes an inlined `require`, `check`, `requireNotNull` or `checkNotNull`: the condition always passes, and the `NotNull` forms still produce their value (null included). A survivor shows no test passes the input the precondition rejects. Hand-written `throw` and `error(...)` are not sites.
 
-=======
 - Progress while the mutants run: a plain line about every 15 seconds or 5% of the mutants, `MutKt: 340/1331 mutants (25%) | killed 250 survived 60 timeout 4 no coverage 20 | elapsed 4m12s, about 12m left`, and with `--info` one line per finished class, `Parser 23 mutants, 91% (2 survived)` ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
 
 ### Changed
 
 - The console summary groups survivors by source file, the file with the most first, one line per survivor with its covering test classes (`line 42  negate-conditionals  ifeq -> ifne  covered by ParserTest`), lists at most 10 files and ends with `Next: add tests for` the three files with the most survivors. It was grouped by method. The `statusReason` wording is clearer: `Killed by <test> (assertion failed)` or `(threw an exception)` (was `(assertion)`, `(exception)`), `No test ran this code: add a test that calls it` and `No test ran the branch or call this mutant changes; other code on this line did run` (was `No test reached ...`).
 
->>>>>>> mutkt-318-console-output
+- Kotlin Multiplatform: `mutkt` mutates the JVM target of a build that applies `org.jetbrains.kotlin.multiplatform` (KGP 2.1.10 or later) and runs that target's `<target>Test` task against the mutants. The common source sets compiled into the target are mutated and their survivors show source. Until now MutKt registered no task on such a build and printed nothing. With several JVM targets, `mutkt { target = "desktop" }` picks one; a build with several and no `target`, or with no JVM target (native, JS and wasm are not supported), fails with the names of its targets. KGP must be declared in the same `plugins { }` block as MutKt or in a parent project's ([Kotlin Multiplatform](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/kmp.md), [ADR 0007](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0007-kmp.md)).
+
 ## [0.6.1] - 2026-12-02
 
 ### Added
