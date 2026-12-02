@@ -100,7 +100,7 @@ public class RunMutationAnalysis(
         return targets
             .filter { it.name !in mutated }
             .sortedBy { it.name }
-            .map { UnmutatedClass(it.name, generator.sourceFile(it)) }
+            .mapNotNull { target -> generator.sourceFile(target)?.let { UnmutatedClass(target.name, it) } }
     }
 
     // Results are keyed by discovery index so completion order never leaks into the report.

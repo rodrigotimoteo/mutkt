@@ -72,7 +72,17 @@ public class AsmMutantGenerator internal constructor(
         return mutate(planned.original, planned.operator, planned.found, current.hierarchy, current.templates)
     }
 
-    override fun sourceFile(target: ClassFile): String? = sourceFileOf(target.bytes)
+    // A copy kotlinc regenerated for an inline function names the library's file, or none, so it has no place in the
+    // project's files; its mutants are attributed by the SMAP and a template has none.
+    override fun sourceFile(target: ClassFile): String? {
+        val current = checkNotNull(plan) { "discover must run before sourceFile" }
+        val node = parse(target.bytes)
+        return if ("\$\$inlined\$" in node.name || current.templates.isTemplate(node)) {
+            null
+        } else {
+            SourceMap(node).position(null)?.file
+        }
+    }
 
     // Frames are recomputed for the whole class, so one type missing from the hierarchy (on no classpath given, or
     // a JDK type newer than this JVM) rules out every mutant of it; the rest of the run goes on.

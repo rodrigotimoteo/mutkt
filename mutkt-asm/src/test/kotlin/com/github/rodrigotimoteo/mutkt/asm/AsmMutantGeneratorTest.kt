@@ -294,6 +294,8 @@ class AsmMutantGeneratorTest {
 
     @Test
     fun `a target's source file is the one it was compiled from, so a target without mutants can be placed`() {
-        assertEquals(setOf("Source.kt"), files.map { generator().sourceFile(it) }.toSet())
+        val generator = generator().also { it.discover(files) }
+
+        assertEquals(setOf("Source.kt"), files.map { generator.sourceFile(it) }.toSet())
     }
 }

@@ -14,9 +14,10 @@ class RunMutationAnalysisUnmutatedTest {
         classes: List<String>,
         mutants: List<Mutant>,
         filters: ClassFilters = ClassFilters(),
+        unplaced: Set<String> = emptySet(),
     ) = RunMutationAnalysis(
         FakeClassSource(classes.map(::classFile)),
-        FakeGenerator(mutants),
+        FakeGenerator(mutants, unplaced = unplaced),
         FakeInstrumenter(),
         FakeExecutor(),
         writer,
@@ -37,6 +38,15 @@ class RunMutationAnalysisUnmutatedTest {
             report.unmutated,
         )
         assertEquals(listOf(report), writer.written.toList())
+    }
+
+    @Test
+    fun `a class the generator places in no file is not listed`() {
+        val classes = listOf("a.Foo", "a.Foo\$\$inlined\$map\$1", "a.Bar")
+
+        val report = analysis(classes, emptyList(), unplaced = setOf("a.Foo\$\$inlined\$map\$1")).run()
+
+        assertEquals(listOf(UnmutatedClass("a.Bar", "Bar.kt"), UnmutatedClass("a.Foo", "Foo.kt")), report.unmutated)
     }
 
     @Test
