@@ -7,7 +7,7 @@ import org.gradle.api.Project
 /** The `timeoutMs` a build that does not set it gets: a floor that grows with the tests, see the DSL docs. */
 internal const val DEFAULT_TIMEOUT_MS = 60_000L
 
-/** Registers the `mutkt` extension and the `mutkt` task, for the java plugin or for one Android variant. */
+/** Registers the `mutkt` extension and task: for the java plugin, one Android variant or one KMP JVM target. */
 public class MutKtPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val mutkt = project.extensions.create("mutkt", MutKtExtension::class.java)
@@ -23,36 +23,52 @@ public class MutKtPlugin : Plugin<Project> {
 
         // Only `java` creates source sets: a java-base-only project passes the check below but has no model.
         project.pluginManager.withPlugin("java") {
-            project.registerMutktModel(mutkt.testTask)
-            project.registerMutktTask(mutkt)
+            // Kotlin Multiplatform applies java only for withJava(), and wires its JVM target itself.
+            if (!project.pluginManager.hasPlugin(MULTIPLATFORM_PLUGIN)) {
+                project.registerMutktModel(mutkt.testTask)
+                project.registerMutktTask(mutkt)
+            }
         }
 
-        ANDROID_PLUGINS.forEach { id -> project.pluginManager.withPlugin(id) { project.activateAndroid(mutkt) } }
+        ANDROID_PLUGINS.forEach { id ->
+            project.pluginManager.withPlugin(id) {
+                project.activate("the Android Gradle plugin") { wireAndroid(mutkt) }
+            }
+        }
+        project.pluginManager.withPlugin(MULTIPLATFORM_PLUGIN) {
+            project.activate("the Kotlin Gradle plugin") { wireMultiplatform(mutkt) }
+        }
 
         var jvmPluginApplied = false
-        // The Kotlin JVM and Android plugins apply java-base too, so one hook covers all three.
+        // The Kotlin JVM, Kotlin Multiplatform and Android plugins apply java-base too, so one hook covers all four.
         project.pluginManager.withPlugin("java-base") { jvmPluginApplied = true }
         // Plugin order is free, so the check can only run once the build script has been evaluated.
         project.afterEvaluate {
-            if (!jvmPluginApplied) throw GradleException("MutKt requires the Java, Kotlin JVM or Android plugin")
+            if (!jvmPluginApplied) {
+                throw GradleException(
+                    "MutKt requires the Java, Kotlin JVM, Kotlin Multiplatform or Android plugin",
+                )
+            }
         }
     }
 
-    // A separate function, so AGP's classes load only when an Android plugin is applied. MutKt's class loader sees
-    // them only when AGP is declared in the same or a parent plugins { } scope.
-    private fun Project.activateAndroid(mutkt: MutKtExtension) =
-        try {
-            wireAndroid(mutkt)
-        } catch (missing: NoClassDefFoundError) {
-            throw GradleException(
-                "MutKt cannot load the Android Gradle plugin's classes: declare the Android Gradle plugin in " +
-                    "the same plugins { } block as MutKt or in a parent project's " +
-                    "(for example in the root with apply false)",
-                missing,
-            )
-        }
+    // The wiring is a separate function, so AGP's or KGP's classes load only when their plugin is applied. MutKt's
+    // class loader sees them only when the plugin is declared in the same or a parent plugins { } scope.
+    private fun Project.activate(
+        plugin: String,
+        wire: Project.() -> Unit,
+    ) = try {
+        wire()
+    } catch (missing: NoClassDefFoundError) {
+        throw GradleException(
+            "MutKt cannot load $plugin's classes: declare $plugin in the same plugins { } block as MutKt or in a " +
+                "parent project's (for example in the root with apply false)",
+            missing,
+        )
+    }
 
     private companion object {
         val ANDROID_PLUGINS = listOf("com.android.application", "com.android.library")
+        const val MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
     }
 }

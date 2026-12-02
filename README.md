@@ -6,9 +6,9 @@ Mutation testing for Kotlin/JVM and Android. Add the Gradle plugin, run your exi
 
 ## Quick start
 
-Supported: JDK 17 and 21, Gradle 8.11 or later (including 9.x), and Android unit tests on AGP 8.4 through 9.x ([Android setup](docs/ANDROID.md)). Instrumented Android tests are not supported.
+Supported: JDK 17 and 21, Gradle 8.11 or later (including 9.x), Android unit tests on AGP 8.4 through 9.x ([Android setup](docs/ANDROID.md)), and the JVM target of Kotlin Multiplatform projects on KGP 2.1.10 or later ([Kotlin Multiplatform](docs/kmp.md)). Instrumented Android tests, and native, JS and wasm targets, are not supported.
 
-In `build.gradle.kts` of a project that applies `kotlin("jvm")`, `java` or an Android plugin and has JUnit 5 tests, replace `<version>` with the latest release:
+In `build.gradle.kts` of a project that applies `kotlin("jvm")`, `kotlin("multiplatform")`, `java` or an Android plugin and has JUnit 5 tests, replace `<version>` with the latest release:
 
 ```kotlin
 plugins {
@@ -57,6 +57,7 @@ The guides and the API reference are published at <https://rodrigotimoteo.github
 
 - [Getting started](docs/getting-started.md)
 - [Android](docs/ANDROID.md)
+- [Kotlin Multiplatform](docs/kmp.md)
 - [DSL reference](docs/dsl.md)
 - [Operators](docs/operators.md)
 - [FAQ](docs/faq.md)

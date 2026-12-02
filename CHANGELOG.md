@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- Kotlin Multiplatform: `mutkt` mutates the JVM target of a build that applies `org.jetbrains.kotlin.multiplatform` (KGP 2.1.10 or later) and runs that target's `<target>Test` task against the mutants. The common source sets compiled into the target are mutated and their survivors show source. Until now MutKt registered no task on such a build and printed nothing. With several JVM targets, `mutkt { target = "desktop" }` picks one; a build with several and no `target`, or with no JVM target (native, JS and wasm are not supported), fails with the names of its targets. KGP must be declared in the same `plugins { }` block as MutKt or in a parent project's ([Kotlin Multiplatform](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/kmp.md), [ADR 0007](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0007-kmp.md)).
+
 ## [0.6.1] - 2026-12-02
 
 ### Added
