@@ -16,6 +16,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 - `mutation-report.md`: a Markdown page for pull request comments with the score line, the status counts and the survivors by file (at most 30 files, 10 survivors each, three covering test classes named; no source snippets), under 60 KB. It is written on every run next to the other reports; [getting-started](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/getting-started.md#github-actions) shows a workflow step that posts it ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
 
+### Fixed
+
+- The log-only filter no longer drops the guards of a logging facade method (a void method whose only effects are guarded log calls, `if (level == LogLevel.DEBUG) Log.d(tag, msg)`): there the guard is the behaviour and the facade's own test asserts the suppression. Guards in methods that also do other work are still dropped ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#log-only-code)).
+
 ### Changed
 
 - The summary's score line says `12 log-only sites skipped, not scored`: the log-only filter removes those sites before they become mutants, so the score already leaves them out.

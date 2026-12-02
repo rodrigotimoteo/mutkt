@@ -22,7 +22,8 @@ import org.objectweb.asm.tree.MethodNode
  * - the lambda passed to an inline function the user listed (known by its name alone, as its marker `$i$a$-name-`
  *   says; the default loggers are not matched this way): all its instructions, nested inline lambdas included;
  * - a forward jump whose guarded block is pure, ends in a listed call and falls through
- *   (`if (x == null) log.warn("...")`): the jump and the block. With `&&` every jump to the end qualifies.
+ *   (`if (x == null) log.warn("...")`): the jump and the block. With `&&` every jump to the end qualifies. Not in a
+ *   logging facade method, where the guard is the behaviour (see [LogFacade]).
  *
  * Lambdas compiled to classes (`-Xlambdas=class`) are not seen. [skipped] counts the sites discovery dropped.
  */
@@ -30,6 +31,7 @@ internal class LogOnlyFilter(
     private val functions: LogFunctions,
 ) {
     private val purity = LogPurity(functions)
+    private val facade = LogFacade(functions)
 
     var skipped: Int = 0
         private set
@@ -86,10 +88,13 @@ internal class LogOnlyFilter(
     // `$i$a$-warn-Caller$method$1` is the lambda of an inlined `warn`.
     private fun inlineName(marker: String) = marker.removePrefix(LAMBDA_MARKER).removePrefix("-").substringBefore('-')
 
-    private fun guards(method: MethodNode): List<AbstractInsnNode> =
-        method.instructions.filterIsInstance<JumpInsnNode>().filter { it.opcode != GOTO }.flatMap { jump ->
-            guardedBlock(method, jump)?.let { listOf(jump) + it }.orEmpty()
-        }
+    private fun guards(method: MethodNode): List<AbstractInsnNode> {
+        val guards =
+            method.instructions.filterIsInstance<JumpInsnNode>().filter { it.opcode != GOTO }.flatMap { jump ->
+                guardedBlock(method, jump)?.let { listOf(jump) + it }.orEmpty()
+            }
+        return if (facade.isFacade(method, guards.toSet())) emptyList() else guards
+    }
 
     private fun guardedBlock(
         method: MethodNode,

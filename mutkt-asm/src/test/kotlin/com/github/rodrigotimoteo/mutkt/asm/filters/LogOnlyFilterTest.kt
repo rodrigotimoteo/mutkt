@@ -182,6 +182,62 @@ class LogOnlyFilterTest {
         }
     }
 
+    private val facades =
+        compileKotlin(
+            """
+            package org.slf4j
+
+            class Logger {
+                fun warn(msg: String) {}
+                fun debug(msg: String, value: Any?) {}
+            }
+            enum class Level { DEBUG, WARN }
+
+            object Facade {
+                var level = Level.WARN
+                var count = 0
+                private val log = Logger()
+                fun work() { count++ }
+                fun compute(x: Int): Int = x * 2
+
+                fun d(tag: String, msg: String) { if (level == Level.DEBUG) { log.debug(tag, msg) } }
+                fun w(tag: String, msg: String) { if (listOf(Level.DEBUG, Level.WARN).contains(level)) { log.warn(msg) } }
+                fun levels(msg: String) {
+                    if (level == Level.DEBUG) log.debug(msg, null)
+                    if (level == Level.WARN) log.warn(msg)
+                }
+                fun withMessage(x: Int) { if (level == Level.DEBUG) log.warn("n=" + (x + 1)) }
+
+                fun mixedField(x: Int) { if (x < 0) log.warn("n"); count++ }
+                fun mixedCall(x: Int) { if (x < 0) log.warn("n"); work() }
+                fun mixedResult(x: Int): Int { if (x < 0) log.warn("n"); return compute(x) }
+                fun mixedThrow(x: Int) { if (x < 0) log.warn("n"); if (x > 9) throw IllegalStateException() }
+                fun mixedArray(x: Int, out: IntArray) { if (x < 0) log.warn("n"); out[0] = x }
+            }
+            """.trimIndent(),
+        ).getValue("org.slf4j.Facade")
+
+    private fun facadeSkipped(method: String) =
+        discover(facades, NegateConditionalsOperator, logs = null).count { it.methodName == method } -
+            discover(facades, NegateConditionalsOperator, logs = LogOnlyFilter(LogFunctions())).count {
+                it.methodName == method
+            }
+
+    @Test
+    fun `a logging facade keeps its guards, since the gate is what the method does`() {
+        listOf("d", "w", "levels", "withMessage").forEach {
+            assertTrue(discover(facades, NegateConditionalsOperator, logs = null).any { s -> s.methodName == it }, it)
+            assertEquals(0, facadeSkipped(it), it)
+        }
+    }
+
+    @Test
+    fun `a guard in a method that also writes, calls, throws or returns a result is still dropped`() {
+        listOf("mixedField", "mixedCall", "mixedResult", "mixedThrow", "mixedArray").forEach {
+            assertEquals(1, facadeSkipped(it), it)
+        }
+    }
+
     @Test
     fun `the generator counts the dropped sites and materialises the sites that stay`() {
         val files = classes.map { (name, bytes) -> ClassFile(name, bytes) }
