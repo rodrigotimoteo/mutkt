@@ -6,7 +6,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import java.nio.file.Path
 
-internal const val PROTOCOL_VERSION: Int = 16
+internal const val PROTOCOL_VERSION: Int = 17
 
 internal sealed interface ForkRequest {
     /**
@@ -106,3 +106,7 @@ internal data class ProbedClasses(
  */
 internal fun ForkReply.Result.mayBeLeftover(): Boolean =
     outcome is Outcome.Killed && (outcome.missingClass || (outcome.by == OUT_OF_MEMORY && outcome.cause == null))
+
+/** False when the child is not worth reusing: it timed out, or it is reused and its result is rerun on a fresh one. */
+internal fun ForkReply.Result.keepsChild(reused: Boolean): Boolean =
+    outcome != Outcome.Timeout && !(reused && mayBeLeftover())
