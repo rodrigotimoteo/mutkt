@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal class InlineTemplates(
     private val hierarchy: Hierarchy,
+    private val projectClasses: Set<String> = emptySet(),
 ) {
     private class Enclosing(
         val inlineMethods: Set<String>,
@@ -21,6 +22,9 @@ internal class InlineTemplates(
     )
 
     private val enclosings = ConcurrentHashMap<String, Enclosing>()
+
+    /** True when [internalName] is one of the analysed classes, so an inline function it holds is the project's. */
+    fun isProjectClass(internalName: String): Boolean = internalName in projectClasses
 
     /** True when [node] is declared in an inline function or in a class that is. */
     fun isTemplate(node: ClassNode): Boolean = isTemplate(node, listOf(node.name))

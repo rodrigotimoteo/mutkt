@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.asm
 
+import com.github.rodrigotimoteo.mutkt.asm.filters.InlinedBodyFilter
 import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.MethodNode
 
@@ -26,7 +27,9 @@ internal fun sitesOf(
 ): List<Site> {
     val sites = op.sites(method, cls)
     if (sites.isEmpty()) return sites
-    val noise = SiteFilters.all.flatMapTo(HashSet()) { it.noise(cls.internalName, method) }
+    val noise =
+        SiteFilters.all.flatMapTo(HashSet()) { it.noise(cls.internalName, method) } +
+            InlinedBodyFilter.noise(method, sources)
     return sites.filterNot {
         it.instruction in noise || it.instruction in logOnly || sources.position(lineOf(it.instruction)) == null
     }

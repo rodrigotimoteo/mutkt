@@ -99,6 +99,10 @@ The annotation is `com.github.rodrigotimoteo.mutkt.annotations.SuppressMutations
 
 A property initialised from a constructor default (`val excludes: List<String> = listOf()`) has a getter and a default value that are real code, and MutKt does not filter them. Their mutants survive when no test builds the object with a non-default value. Set a non-default value in a test and assert it, or suppress the class with `@SuppressMutations`.
 
+## Where are the mutants of my `inline` functions?
+
+In the callers. kotlinc copies an `inline fun` into each call site, so MutKt skips the function's own method (no test reaches it, and its mutants would survive for that reason) and mutates each caller's copy, reported at the function's file and line: a function called from three places has up to three mutants per site. A survivor there means the tests that run that caller do not pin that behaviour. Library inline functions (`map`, `filter`, `let`, `use`) are not mutated, only the lambdas you pass to them. A function nothing in the module calls has no mutant. See [operators](operators.md#inline-functions-of-the-project).
+
 ## Why is code a passing test calls NO_COVERAGE?
 
 Coverage records the code that runs, not the code a test mentions. A test that hands its code to a library, such as a lambda or composable passed to a screenshot or snapshot capture, reaches it only if the library calls it. Tests that call the code directly (a Compose rule's `setContent`, for instance) are not affected.

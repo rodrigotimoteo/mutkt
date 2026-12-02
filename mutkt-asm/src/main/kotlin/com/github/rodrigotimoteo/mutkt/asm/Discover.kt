@@ -19,7 +19,7 @@ internal fun discover(
 ): List<Found> {
     val node = parse(bytes)
     val cls = node.info(hierarchy)
-    val sources = SourceMap(node)
+    val sources = SourceMap(node, templates::isProjectClass)
     val logOnly = logs?.noise(node).orEmpty()
     // The operator contract test calls this without suppressions on purpose: it checks operators, not filtering.
     val methods =

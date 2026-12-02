@@ -38,14 +38,18 @@ private val RANGE =
  * The Kotlin stratum of a class's SMAP (JSR-045 `SourceDebugExtension`). kotlinc numbers code it inlines from
  * another file after the class's own lines and maps each range back. A class regenerated for an inline function
  * (`Caller$f$$inlined$map$1`) has the library's `SourceFile`; only lines from the caller's outermost class are
- * project code, anything inlined from elsewhere is a copy. An SMAP line that cannot be read fails, naming the class.
+ * project code, anything inlined from elsewhere is a copy. A file is the project's when its class is the caller's
+ * outermost class or one of the analysed classes ([isProjectClass], an internal name), so the body of an inline
+ * function the project declares in another file is located at its own file and line. An SMAP line that cannot be
+ * read fails, naming the class.
  */
 internal class SourceMap(
     cls: ClassNode,
+    isProjectClass: (String) -> Boolean = { false },
 ) {
     private val sourceFile = cls.sourceFile
     private val stratum = cls.sourceDebug?.let(::kotlinStratum).orEmpty()
-    private val files = filesOf(stratum.section("*F"), cls)
+    private val files = filesOf(stratum.section("*F"), cls, isProjectClass)
     private val ranges = rangesOf(stratum.section("*L"), cls.name)
 
     // The first file is the class's own; a regenerated class's own file is the library's.
@@ -59,19 +63,33 @@ internal class SourceMap(
                 ?.name
         }
 
+    private fun hit(line: Int?): Pair<LineRange, MappedFile>? =
+        line?.let { n ->
+            ranges.firstNotNullOfOrNull { r ->
+                files[r.file]?.takeIf { r.inputOf(n) != null }?.let {
+                    r to
+                        it
+                }
+            }
+        }
+
     /** The project position of output [line]; null when the line was inlined from a library or another class. */
     fun position(line: Int?): SourcePosition? {
-        val hit =
-            line?.let { n ->
-                ranges.firstNotNullOfOrNull { r -> files[r.file]?.let { f -> r.inputOf(n)?.let { f to it } } }
-            }
+        val hit = hit(line)
         return when {
             files.isEmpty() -> SourcePosition(sourceFile, line)
             hit == null -> SourcePosition(own, null)
-            hit.first.isProject -> SourcePosition(hit.first.name, hit.second)
+            hit.second.isProject -> SourcePosition(hit.second.name, hit.first.inputOf(checkNotNull(line)))
             else -> null
         }
     }
+
+    /**
+     * True when output [line] belongs to the body of an inline function of the project copied into this class: a
+     * project file's line past the first range, which kotlinc keeps for the class's own lines.
+     */
+    fun isProjectCopy(line: Int?): Boolean =
+        hit(line)?.let { (range, file) -> file.isProject && range !== ranges.first() } == true
 }
 
 private fun unreadable(
@@ -84,6 +102,7 @@ private fun unreadable(
 private fun filesOf(
     lines: List<String>,
     cls: ClassNode,
+    isProjectClass: (String) -> Boolean,
 ): Map<Int, MappedFile> {
     val outermost = cls.name.substringBefore('$')
     val files = linkedMapOf<Int, MappedFile>()
@@ -94,7 +113,13 @@ private fun filesOf(
         val id = entry.first().toIntOrNull()
         val path = if (withPath) lines.getOrNull(i + 1) else null
         require(id != null && entry.size == 2 && (path != null || !withPath)) { unreadable(cls.name, lines[i]) }
-        val isProject = path?.substringBefore('$')?.equals(outermost) ?: (entry[1] == cls.sourceFile)
+        val isProject =
+            path?.let {
+                it.substringBefore('$') == outermost ||
+                    isProjectClass(it) ||
+                    isProjectClass(it.substringBefore('$'))
+            }
+                ?: (entry[1] == cls.sourceFile)
         files[id] = MappedFile(entry[1], isProject)
         i += if (withPath) 2 else 1
     }

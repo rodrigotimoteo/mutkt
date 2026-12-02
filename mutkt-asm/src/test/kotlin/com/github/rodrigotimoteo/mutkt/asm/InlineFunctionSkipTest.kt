@@ -54,15 +54,16 @@ class InlineFunctionSkipTest {
     private fun noiseOpcodes(
         className: String,
         method: MethodNode,
-    ) = InlinedBodyFilter.noise(className, method).map { it.opcode }
+    ) = InlinedBodyFilter.noise(method, SourceMap(parse(sameName.getValue(className)))).map { it.opcode }
 
     @Test
-    fun `no inline function body is mutated, ordinary code and callers are`() {
+    fun `no inline function is mutated where it is declared, ordinary code and the copies in callers are`() {
         val found = discover(file, ToyOperator)
 
         assertEquals(setOf("ordinary", "caller"), found.map { it.methodName }.toSet())
         assertEquals(listOf(0), found.filter { it.methodName == "ordinary" }.map { it.ordinal })
-        assertEquals(listOf(0, 1, 2), found.filter { it.methodName == "caller" }.map { it.ordinal })
+        // The sums of the copies of twice (1), hidden (2) and dbl (1), then the caller's own three.
+        assertEquals((0..6).toList(), found.filter { it.methodName == "caller" }.map { it.ordinal })
     }
 
     @Test
@@ -87,13 +88,14 @@ class InlineFunctionSkipTest {
     }
 
     @Test
-    fun `a regular method named like the inline function it calls stays mutable and its inlined copy is noise`() {
+    fun `a regular method named like the inline function it calls stays mutable and carries the project's copy`() {
         val foo = method("SourceKt", "foo", "()I")
         val found = discover(sameName.getValue("SourceKt"), ToyOperator).filter { it.methodName == "foo" }
 
         assertEquals(true, isMutable(foo))
-        assertEquals(1, noiseOpcodes("SourceKt", foo).count { it == Opcodes.IADD })
-        assertEquals(listOf("()I"), found.map { it.descriptor })
+        assertEquals(0, noiseOpcodes("SourceKt", foo).count { it == Opcodes.IADD })
+        // x + x of the copy, then the caller's + 1.
+        assertEquals(listOf("()I", "()I"), found.map { it.descriptor })
         assertEquals(false, isMutable(method("SourceKt", "foo", "(I)I")))
     }
 

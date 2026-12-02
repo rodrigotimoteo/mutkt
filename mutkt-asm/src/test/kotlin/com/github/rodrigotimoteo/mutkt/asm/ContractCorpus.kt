@@ -207,6 +207,15 @@ private val SOURCE =
     inline fun inlineMake(crossinline f: () -> Int) = object : InlineCb { override fun call() = f() + 1 }
     fun inlinedObject(n: Int): Int = inlineMake { n + 2 }.call()
     fun inlinedStdlib(l: List<String>): List<String> = l.sortedBy { it.length + 1 }.map { it + "!" }
+    // Project inline functions mutated in their copies: a try and catch in a loop, a reified type test.
+    inline fun <T> retried(times: Int, block: () -> T): T? {
+        var n = 0
+        while (n < times) { try { return block() } catch (e: Exception) { n++ } }
+        return null
+    }
+    inline fun <reified T> asOrNull(x: Any): T? = if (x is T) x else null
+    fun retrying(x: Int): Int? = retried(2) { 10 / x }
+    fun casting(x: Any): String? = asOrNull<String>(x)
     fun byName(s: String): Int = when (s) { "a" -> 1 + 0; "b" -> 2 + 0; "c" -> 3 + 0; else -> 4 }
     // Suspend calls: a state machine, a tail call, wide arguments, an instance receiver.
     suspend fun leaf(a: Int): Int = a + 1
