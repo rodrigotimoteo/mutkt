@@ -64,3 +64,7 @@ MutKt sees AGP's classes only when AGP is declared in the same or a parent `plug
 ## Benchmark page
 
 `python3 -I tools/e2e/benchmark.py <reports dir>` writes `docs/benchmark.md` from one Stryker report per repo (`<repo>.json`), `corpus.json` and `benchmark-run.json` (wall times and machine, which the reports do not hold). Run it after the release gate (docs/release.md).
+
+## Corpus benchmark page
+
+`python3 -I tools/e2e/benchmark_report.py --reports <reports dir> --corpus <corpus.json> --state <STATE.md> > docs/benchmark-0.6.1.md` writes the benchmark of a larger corpus run: one row per tested repo (mutants and statuses from its Stryker report, type and module from the corpus file, status and minutes from the results table of `STATE.md`), skipped repos with their reasons, totals, median and mean score and time, survivors by operator and the NO_COVERAGE share. The sections that need a person (setup, noise before and after, what the run found, test gaps, limits) are copied from `docs/benchmark-findings-0.6.1.md` (`--findings` picks another file). The script exits 1 when the numbers do not add up (a report's counts against its own `config`, survivors by operator against the Survived total, a row that is neither PASS, FAIL nor SKIP). Its test: `python3 -I tools/e2e/selftest/benchmark_report_test.py`.
