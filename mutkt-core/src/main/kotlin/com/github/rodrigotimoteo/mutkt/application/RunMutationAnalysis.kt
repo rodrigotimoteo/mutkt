@@ -72,6 +72,7 @@ public class RunMutationAnalysis(
         val unmutated = unmutated(targets, mutants)
         val logOnly = generator.logOnlySkipped
         if (mutants.isEmpty()) {
+            if (targets.isNotEmpty()) onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
             return MutationReport(
                 emptyList(),
                 omitted,
@@ -97,6 +98,14 @@ public class RunMutationAnalysis(
         reuse?.let { history?.history?.write(it.next(evaluated)) }
         return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated, logOnly).also(writer::write)
     }
+
+    // Not an error: a module of generated or constant-only classes is legitimate, but a silent exit 0 reads as a bug.
+    private fun noMutants(
+        count: Int,
+        targeted: Boolean,
+    ) = "${if (targeted) "targetClasses matched" else "The module has"} $count classes, but none produced a mutant: " +
+        "they are generated classes (lambda adapters, serializers), excluded, suppressed or have no mutable code; " +
+        "the report lists them as unmutated"
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
     // run never analysed.

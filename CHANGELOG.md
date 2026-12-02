@@ -8,6 +8,11 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 - `logFunctions`: loggers (`pkg.Class` or `pkg.Class#method`) added to the defaults (slf4j, `android.util.Log`, Timber, kotlin-logging, `java.util.logging`) whose calls only log. Sites that only serve logging are no longer mutated: the message lambda of `log.info { ... }`, the lambda of a listed inline helper, and a guard whose block only builds and makes log calls (`if (x < 0) log.warn("...")`). On two backend libraries 57% of the survivors were log-only. Only pure code goes (it builds the message and makes listed calls); a lambda that is also stored or passed on, code that writes a field, an array element or captured state or calls other code, and a guard that also does other work stay mutated. An inline helper is matched by name only for entries the user lists (`pkg.Class#name`), never for a default name. An entry ending in `#` fails the run. The summary ends the score line with `N log-only sites skipped` and the JSON report has `config.logOnlySkipped`; a change of `logFunctions` drops the result history ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#log-only-code), [dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md)).
 
+### Changed
+
+- A run whose target classes all yield no mutant (generated classes, excluded or suppressed code, classes without mutable code) warns `targetClasses matched N classes, but none produced a mutant` and points to the report's unmutated list, instead of ending with `Mutants: 0` alone.
+- A survivor's `statusReason` for a return replaced inside a lambda starts with `in a lambda body,`.
+
 ## [0.6.1-rc.1] - 2026-12-02
 ## [0.6.1] - 2026-12-02
 
