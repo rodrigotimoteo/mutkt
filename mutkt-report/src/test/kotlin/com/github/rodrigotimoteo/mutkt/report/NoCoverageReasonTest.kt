@@ -52,7 +52,7 @@ class NoCoverageReasonTest {
 
         assertEquals(
             "No test reached this part of the line: the branch or call that this mutant changes never ran " +
-                "(the rest of the line did)",
+                "(other code on this line did)",
             reasons["unreached"],
         )
     }

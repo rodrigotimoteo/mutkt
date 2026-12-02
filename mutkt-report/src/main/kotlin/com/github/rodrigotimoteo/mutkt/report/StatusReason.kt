@@ -9,7 +9,7 @@ private const val MAX_NAMED_TESTS = 3
 // Coverage is per instruction, so an untaken branch, a lazy default or a catch block can sit on a line that ran.
 private const val PARTLY_REACHED =
     "No test reached this part of the line: the branch or call that this mutant changes never ran " +
-        "(the rest of the line did)"
+        "(other code on this line did)"
 
 private val TEST_SUFFIXES = listOf("Test", "Tests", "Spec")
 
