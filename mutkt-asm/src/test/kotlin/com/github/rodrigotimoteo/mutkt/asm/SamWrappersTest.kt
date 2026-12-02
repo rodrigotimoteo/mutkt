@@ -85,6 +85,48 @@ class SamWrappersTest {
         assertEquals(bodies, mutable)
     }
 
+    // It has a wrapper's descriptor, body and line; only its variable names differ (a wrapper's are $tmp0, p0, ...).
+    // Without variable names a wrapper cannot be told from that lambda, so both are skipped.
+    @Test
+    fun `without debug info a lambda capturing a function value is skipped like a wrapper`() {
+        val node =
+            parse(
+                compileKotlin(
+                    """
+                    import java.util.function.IntUnaryOperator
+                    fun capture(f: (Int) -> Int): IntUnaryOperator = IntUnaryOperator { x -> f(x) }
+                    """.trimIndent(),
+                ).getValue("SourceKt"),
+            )
+        node.methods.forEach { it.localVariables = null }
+
+        assertEquals(
+            emptyList<String>(),
+            node.mutableMethods(InlineTemplates(NoClasses)).map { it.name }.filter {
+                "\$lambda\$" in
+                    it
+            },
+        )
+    }
+
+    @Test
+    fun `a lambda capturing a function value stays mutable`() {
+        val bytes =
+            compileKotlin(
+                """
+                import java.util.function.IntUnaryOperator
+                fun capture(f: (Int) -> Int): IntUnaryOperator = IntUnaryOperator { x -> f(x) }
+                fun convert(f: (Int) -> Int): IntUnaryOperator = IntUnaryOperator(f)
+                """.trimIndent(),
+            ).getValue("SourceKt")
+
+        assertEquals(setOf("(Lkotlin/jvm/functions/Function1;I)I"), lambdaDescs(bytes, mutable = false))
+        assertEquals(
+            listOf("capture\$lambda\$0"),
+            parse(bytes).mutableMethods(InlineTemplates(NoClasses)).map { it.name }.filter { "\$lambda\$" in it },
+        )
+    }
+
     @Test
     fun `return-vals finds a primitive SAM lambda once, in its body`() {
         val classes = compiled("")

@@ -55,15 +55,18 @@ private fun loopBody(
     return loop + preamble(insns.get(top))
 }
 
-// The iterator of a copied for loop: `ALOAD x; iterator(); ASTORE y` right before the loop, with no line number of
-// its own. Anything else before the loop is the caller's.
+// The iterator of a copied for loop: `ALOAD x; [CHECKCAST Iterable;] iterator(); ASTORE y` right before the loop, with
+// no line number of its own (the cast is there when the function is called on a List). Anything else before the loop is
+// the caller's.
 private fun preamble(top: AbstractInsnNode): List<AbstractInsnNode> {
     val before = generateSequence(top.previous) { it.previous }.filter { it !is LabelNode && it !is FrameNode }
-    val (store, call, load) =
+    val (store, call, first) =
         before.take(PREAMBLE_SIZE).toList().takeIf { it.size == PREAMBLE_SIZE }
             ?: return emptyList()
-    val isShape = load.opcode == Opcodes.ALOAD && isIteratorCall(call) && store.opcode == Opcodes.ASTORE
-    return if (isShape) listOf(load, call, store) else emptyList()
+    val cast = first.takeIf { it.opcode == Opcodes.CHECKCAST }
+    val load = if (cast == null) first else before.elementAtOrNull(PREAMBLE_SIZE)
+    val isShape = load?.opcode == Opcodes.ALOAD && isIteratorCall(call) && store.opcode == Opcodes.ASTORE
+    return if (isShape) listOfNotNull(load, cast, call, store) else emptyList()
 }
 
 private const val PREAMBLE_SIZE = 3

@@ -18,6 +18,8 @@ class InlinedClassFilterTest {
             inline fun make(crossinline f: () -> Int) = object : Cb { override fun call() = f() + 1 }
             fun made(n: Int): Int = make { n + 2 }.call()
             fun sorted(l: List<String>) = l.sortedBy { it.length + 1 }
+            inline fun `make$2`(crossinline f: () -> Int) = object : Cb { override fun call() = f() + 1 }
+            fun madeDollar(n: Int): Int = `make$2` { n + 2 }.call()
             """.trimIndent(),
         )
     private val copy = "SourceKt\$made\$\$inlined\$make\$1"
@@ -47,6 +49,15 @@ class InlinedClassFilterTest {
         )
         // it.length + 1 is the lambda, twice.
         assertEquals(2, discover(classes.getValue(sortedCopy), ToyOperator).size)
+    }
+
+    // The class name ends in the callee and the object's ordinal: the callee may hold a $ itself.
+    @Test
+    fun `a callee whose name holds a dollar keeps its lambda body`() {
+        val dollarCopy = classes.keys.single { "madeDollar" in it && "\$\$inlined\$" in it }
+
+        assertEquals("SourceKt\$madeDollar\$\$inlined\$make\$2\$1", dollarCopy)
+        assertEquals(1, discover(classes.getValue(dollarCopy), ToyOperator).size)
     }
 
     @Test

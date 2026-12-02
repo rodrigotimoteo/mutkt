@@ -5,7 +5,10 @@ import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 import com.github.rodrigotimoteo.mutkt.testing.loadAndInvoke
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.tree.ClassNode
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -99,6 +102,27 @@ class InlineTemplatesTest {
             1,
             discover(classes.getValue("SourceKt\$plain\$1"), ToyOperator, hierarchy = noDebug).size,
         )
+    }
+
+    // Malformed input: the walk along EnclosingMethod must end.
+    @Test
+    fun `classes declared in each other fail with their names`() {
+        val loop =
+            listOf("A" to "B", "B" to "A").associate { (name, outer) ->
+                name to
+                    ClassNode()
+                        .apply {
+                            version = Opcodes.V17
+                            this.name = name
+                            superName = "java/lang/Object"
+                            outerClass = outer
+                        }.toBytes()
+            }
+
+        val error =
+            assertThrows<IllegalStateException> { InlineTemplates(loop::get).isTemplate(parse(loop.getValue("A"))) }
+
+        assertEquals("Classes are declared in each other: A, B, A", error.message)
     }
 
     @Test
