@@ -45,6 +45,10 @@ private val CALLS =
         "replace call with default: " to { call -> "`$call` is not called: its result is a default value" },
         "replace copy with its receiver: " to { call -> "`$call` returns its receiver unchanged" },
         "skip coroutine call: " to { call -> "the coroutine call `$call` is skipped" },
+        "remove precondition: " to
+            { name -> "the `$name` check was removed: the code after it runs whatever it tested" },
+        "replace && with ||" to { _ -> "`&&` in the condition became `||`: one true operand now suffices" },
+        "replace || with &&" to { _ -> "`||` in the condition became `&&`: both operands must now be true" },
     )
 
 /**

@@ -46,6 +46,9 @@ class ChangePhraseTest {
         replace call with default: Foo.size | `Foo.size` is not called: its result is a default value
         replace copy with its receiver: P.copy | `P.copy` returns its receiver unchanged
         skip coroutine call: K.launch | the coroutine call `K.launch` is skipped
+        remove precondition: requireNotNull | the `requireNotNull` check was removed: the code after it runs whatever it tested
+        'replace && with ||' | '`&&` in the condition became `||`: one true operand now suffices'
+        'replace || with &&' | '`||` in the condition became `&&`: both operands must now be true'
         CollectionsKt.first -> last | `CollectionsKt.first` became `last`
         '"a -> b" -> ""' | `"a -> b"` became `""`
         something odd | something odd""",
