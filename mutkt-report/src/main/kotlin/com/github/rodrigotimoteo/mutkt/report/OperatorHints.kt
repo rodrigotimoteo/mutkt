@@ -15,7 +15,7 @@ internal val operatorHints: Map<String, String> =
         "false-returns" to "no test expects this method to return true",
         "constructor-calls" to "no test uses the object built here",
         "increments" to "no test checks the value the counter reaches",
-        "void-method-calls" to "no test checks the effect of the removed call",
+        "void-method-calls" to "no test depends on the side effect of this call",
         "non-void-method-calls" to "no test depends on the result of the replaced call",
         "sealed-when" to "no test takes this when branch and checks its result",
         "null-safety" to "no test covers the null case or the failing null check",
