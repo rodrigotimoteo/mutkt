@@ -2,11 +2,12 @@ package com.github.rodrigotimoteo.mutkt.asm.filters
 
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.AbstractInsnNode
+import org.objectweb.asm.tree.FrameNode
 import org.objectweb.asm.tree.JumpInsnNode
+import org.objectweb.asm.tree.LabelNode
 import org.objectweb.asm.tree.LocalVariableNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
-import org.objectweb.asm.tree.VarInsnNode
 
 // Standard library functions that are @InlineOnly, take a lambda and loop over their receiver or a range.
 private val LOOPING_INLINE_ONLY = Regex("find|findLast|repeat|firstNotNullOf(OrNull)?|sumOf.*|(max|min)Of.*")
@@ -16,7 +17,7 @@ private val LOOPING_INLINE_ONLY = Regex("find|findLast|repeat|firstNotNullOf(OrN
  * markers of the inline functions nested in it, so `find { }` (a `firstOrNull`) leaves a bare iterator loop
  * around the lambda's `$i$a$` marker. For the lambdas of the functions in [LOOPING_INLINE_ONLY] without a
  * marker of their own, the body is the innermost loop around the lambda (its last copy, for a function that
- * repeats the call before the loop) minus the lambda, plus the loads, stores and `iterator()` call before it.
+ * repeats the call before the loop) minus the lambda, plus the `iterator()` call that starts it.
  */
 internal fun inlineOnlyLoopBodies(method: MethodNode): Set<AbstractInsnNode> {
     val vars = method.localVariables.orEmpty()
@@ -54,11 +55,18 @@ private fun loopBody(
     return loop + preamble(insns.get(top))
 }
 
-private fun preamble(top: AbstractInsnNode): List<AbstractInsnNode> =
-    generateSequence(top.previous) { it.previous }
-        .filter { it.opcode >= 0 }
-        .takeWhile { it is VarInsnNode || it.opcode == Opcodes.CHECKCAST || isIteratorCall(it) }
-        .toList()
+// The iterator of a copied for loop: `ALOAD x; iterator(); ASTORE y` right before the loop, with no line number of
+// its own. Anything else before the loop is the caller's.
+private fun preamble(top: AbstractInsnNode): List<AbstractInsnNode> {
+    val before = generateSequence(top.previous) { it.previous }.filter { it !is LabelNode && it !is FrameNode }
+    val (store, call, load) =
+        before.take(PREAMBLE_SIZE).toList().takeIf { it.size == PREAMBLE_SIZE }
+            ?: return emptyList()
+    val isShape = load.opcode == Opcodes.ALOAD && isIteratorCall(call) && store.opcode == Opcodes.ASTORE
+    return if (isShape) listOf(load, call, store) else emptyList()
+}
+
+private const val PREAMBLE_SIZE = 3
 
 private fun isIteratorCall(insn: AbstractInsnNode) =
     insn is MethodInsnNode && insn.name == "iterator" && insn.desc == "()Ljava/util/Iterator;"

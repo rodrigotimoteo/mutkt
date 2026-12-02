@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.asm
 
 import com.github.rodrigotimoteo.mutkt.asm.operators.NegateConditionalsOperator
+import com.github.rodrigotimoteo.mutkt.asm.operators.NonVoidMethodCallsOperator
 import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -18,6 +19,32 @@ class NestedLibraryInlineSitesTest {
             fun viaSumOf(l: List<String>, n: Int) = l.sumOf { if (it.length > n) 1 else 0 }
             fun viaRepeat(n: Int) = repeat(n) { if (it > 2) println(it) }
             fun viaNested(l: List<String>, n: Int) = l.find { s -> s.length > n && l.any { it.length > s.length } }
+            fun forFind(ls: List<List<String>>, n: Int): Int {
+                var r = 0
+                for (l in ls) {
+                    if (l.find { it.length > n } != null) r++
+                }
+                return r
+            }
+            fun forSumOf(ls: List<List<String>>, n: Int): Int {
+                var r = 0
+                for (l in ls) r += l.sumOf { if (it.length > n) 1 else 0 }
+                return r
+            }
+            fun forRepeat(ls: List<String>, n: Int): Int {
+                var r = 0
+                for (s in ls) repeat(n) { if (it > 2) r++ }
+                return r
+            }
+            fun ownIterator(l: List<String>, n: Int): String? {
+                val i = l.iterator()
+                return l.find { it.length > n }
+            }
+            inline fun <T> List<T>.find(p: (T) -> Boolean): T? {
+                for (e in this) if (p(e)) return e
+                return null
+            }
+            fun userFind(l: List<String>, n: Int) = l.find { it.length > n }
             fun viaLoop(l: List<String>, n: Int): Int {
                 var r = 0
                 for (s in l) {
@@ -35,6 +62,27 @@ class NestedLibraryInlineSitesTest {
     fun `a lambda inside a chain of library inline functions is the only site`() {
         listOf("viaFind", "viaFirstOrNull", "viaFirst", "viaAny", "viaFindLast", "viaArray", "viaSumOf", "viaRepeat")
             .forEach { method -> assertEquals(1, sites(method).size, method) }
+    }
+
+    @Test
+    fun `a user's for around the function keeps its loop sites`() {
+        // The user's hasNext test and the lambda's comparison.
+        listOf("forFind", "forSumOf", "forRepeat").forEach { method ->
+            assertEquals(listOf("ifeq -> ifne", "if_icmple -> if_icmpgt"), sites(method).map { it.second }, method)
+        }
+    }
+
+    @Test
+    fun `an iterator the caller took earlier keeps its call site`() {
+        val calls = discover(file, NonVoidMethodCallsOperator).filter { it.methodName == "ownIterator" }
+
+        assertEquals(1, calls.count { "iterator" in it.description })
+        assertEquals(1, sites("ownIterator").size)
+    }
+
+    @Test
+    fun `a function the project defines under the same name is not matched by name`() {
+        assertEquals(1, sites("userFind").size)
     }
 
     @Test
