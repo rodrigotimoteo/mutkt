@@ -26,6 +26,8 @@ On this page: [Settings](#settings), [Class selection](#class-globs), [Test sele
 | `threads` | Int | unset (available processors, resolved at run time) | Parallel test runs; more than the cores can cause false TIMEOUTs, since deadlines scale from a baseline run alone. Set `1` when tests share a fixed file path, port or database, which concurrent runs would clobber (see the [FAQ](faq.md#what-about-flaky-tests)) |
 | `timeoutMs` | Long | 60000 | Upper bound of the per-mutant deadline in milliseconds, also of the rerun that confirms a TIMEOUT. Unset, 60000 is only a floor; set, even to 60000, it is a hard bound (see [Timeouts](#timeouts)) |
 | `maxMutantsPerClass` | Int | unset (unlimited) | Cap on mutants per class, keeping the first of each class in discovery order (omissions are shown in the summary, see [Score line](#score-line)) |
+| `samplePercent` | Int | unset (all mutants) | Share of the mutants to run in percent (1..100), a fixed pseudo-random subset (see [Sampling and time budget](#sampling-and-time-budget)) |
+| `timeBudgetMinutes` | Int | unset (no limit) | Minutes after the first mutant starts when no new mutant is started; the rest are reported as not evaluated (see [Sampling and time budget](#sampling-and-time-budget)) |
 | `failBelowScore` | Int | unset (no gate) | Minimum score in percent (0..100); the build fails below it (see [Score gate](#score-gate)) |
 | `failOnNewSurvivors` | Boolean | false | Fail the build on survivors that the committed `mutkt-baseline.json` does not accept (see [Survivor baseline](#survivor-baseline)) |
 | `engines` | Set<String> | `junit-jupiter` | JUnit Platform engine ids to run (`junit-jupiter`, `junit-vintage`; see [Engines](#engines)) |
@@ -280,7 +282,7 @@ The task writes all five (none for a module without test classes) and the direct
 
 - **Statuses** map to `Killed`, `Survived`, `Timeout`, `NoCoverage` and `RuntimeError` (ERROR, with its cause as `statusReason`).
 - **`coveredBy`** lists the test classes that reached each mutant (empty for NO_COVERAGE, absent when it ran every test class), each defined under `testFiles` so the viewer can show them.
-- **`config`** counts each status in `config.killed`, `config.timedOut`, `config.survived`, `config.noCoverage` and `config.error`, so the kills and the timeouts the score counts alike are seen apart. `config.omittedByCap` (a cap omission), `config.logOnlySkipped` (sites skipped as log-only) and `config.reused` (see [Result history](#result-history)) appear only when above zero.
+- **`config`** counts each status in `config.killed`, `config.timedOut`, `config.survived`, `config.noCoverage` and `config.error`, so the kills and the timeouts the score counts alike are seen apart. `config.omittedByCap` (a cap omission), `config.sampleRatio` (a fraction) and `config.sampledOut` (a sample), `config.timeBudgetMs` and `config.notEvaluated` (a time budget, the mutants it left unstarted), `config.logOnlySkipped` (sites skipped as log-only) and `config.reused` (see [Result history](#result-history)) appear only when above zero.
 - **`config.timeoutMs`** is the per-mutant deadline's upper bound the run used (600000 when an unset `timeoutMs` grew to its 10 minutes at most, never the 60000 floor) and `config.timeoutSource` says whether it is `default` (`timeoutMs` unset) or `configured` (set, even to 60000). The deadline-cap values are in [Timeouts](#timeouts).
 - **Position.** Bytecode has no columns, so a mutant spans the text of its line (at least one column). Mutants of one operator on one line end their `description` with `(n of m on this line)`, numbered by class, method name and descriptor, then by the site's position in the method's bytecode (a mutant without a line number is not numbered). The report leaves out the optional `replacement` field: the viewer shows it in place of the mutant's span, which is the whole line. A mutant without line numbers, without a source file or with a line past the end of the file is placed on the first or last line.
 - **Files.** A source file whose analysed classes have no mutant (only `throw` bodies, or every method excluded) is still listed, with its source and no mutants, so it reads apart from a file outside `targetClasses`. A class that no file of the project holds (one kotlinc regenerated for an inline function, `Caller$f$$inlined$map$1`, a class declared in an inline function, or one without a `SourceFile`) is not listed.
@@ -310,6 +312,9 @@ A killed mutant's `killedBy` is the first test to fail in run order, possibly on
 
 - When any mutant timed out, the score line names the kills and the timeouts it counts, `Score: 87.5% (13 killed, 1 timed out)`.
 - When `maxMutantsPerClass` omits any, it reads `Score: 100.0% (1 evaluated, 2 omitted by the cap)`. Evaluated counts every mutant that ran, ERROR included, and omitted counts the mutants left after `excludedClasses` and `excludedMethods` that the cap skipped.
+- When `samplePercent` drops any, it reads `8 mutants left out by sampling`, and a line `Sample: 20% of 1331 mutants` follows the score.
+- Sites skipped as log-only ([Log-only code](operators.md#log-only-code)) are counted too, `12 log-only sites skipped`.
+- All share one parenthesis: `Score: 66.7% (1 killed, 1 timed out; 3 evaluated, 2 omitted by the cap; 12 log-only sites skipped)`.
 - Sites skipped as log-only ([Log-only code](operators.md#log-only-code)) are counted too, `12 log-only sites skipped, not scored`: they are removed before they become mutants, so the score already leaves them out and no separate adjusted score exists.
 - All share one parenthesis: `Score: 66.7% (1 killed, 1 timed out; 3 evaluated, 2 omitted by the cap; 12 log-only sites skipped, not scored)`.
 - The score and `failBelowScore` use the evaluated mutants only.
@@ -335,6 +340,23 @@ Mutation score 62.50% is below the threshold of 80.00% (report: <path>)
 - A score equal to the threshold passes, and a value outside 0..100 fails the build.
 - A failed task is never up to date, so it fails again until the score or the setting changes.
 - When no mutant is scorable (none generated, or all errored) there is no score: the build succeeds with a warning and `failBelowScore` is not applied.
+
+### Sampling and time budget
+
+On a module with thousands of mutants, `samplePercent` and `timeBudgetMinutes` give a partial answer in a bounded time:
+
+```kotlin
+mutkt {
+    samplePercent = 20
+    timeBudgetMinutes = 20
+}
+```
+
+- **Sample.** `samplePercent` keeps that share of the mutants (rounded up) after `maxMutantsPerClass` applied, chosen by a hash of each mutant id: the same code gives the same sample, run after run, on every machine. A mutant that changes is a new id; the others keep their place. The summary says so: `Sample: 20% of 1331 mutants`, and the score line counts what was left out (`1065 mutants left out by sampling`). Mutants are drawn across the module, not per class, so a small class can have none of its mutants run.
+- **Budget.** With `timeBudgetMinutes`, mutants start one class at a time in turn (classes by name, each in discovery order), so a partial run spreads over the module. The budget is counted from the first mutant, not the baseline. Once spent, no new mutant starts and the ones running finish: `Time budget of 20 min spent: 640 of 1331 mutants evaluated`. Mutants that did not start are in no result: they are not NO_COVERAGE or SURVIVED and not in the score, and the JSON `config.notEvaluated` counts them. A budget not spent changes nothing.
+- **History.** Neither setting is part of the history's fingerprint. A result keeps its key whatever the sample, and a mutant that did not run keeps its stored result, so a later run with a larger sample or a longer budget reuses what ran before ([Result history](#result-history)).
+- **Gate.** The score and `failBelowScore` use the evaluated mutants only, so a sampled score is an estimate of the module's.
+- **Failures.** A `samplePercent` outside 1 to 100 or a `timeBudgetMinutes` below 1 fails the build before any test runs.
 
 ### Changed classes only
 

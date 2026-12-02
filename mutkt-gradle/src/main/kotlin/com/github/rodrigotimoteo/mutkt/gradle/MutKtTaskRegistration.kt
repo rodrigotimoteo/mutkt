@@ -81,6 +81,8 @@ private fun <T : MutKtTask> Project.configureMutkt(
     task.threads.set(extension.threads)
     task.timeoutMs.set(extension.timeoutMs)
     task.maxMutantsPerClass.set(extension.maxMutantsPerClass)
+    task.samplePercent.set(extension.samplePercent)
+    task.timeBudgetMinutes.set(extension.timeBudgetMinutes)
     task.operators.set(extension.operators)
     task.logFunctions.set(extension.logFunctions)
     task.engines.set(extension.engines)

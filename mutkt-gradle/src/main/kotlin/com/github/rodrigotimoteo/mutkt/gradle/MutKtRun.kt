@@ -26,10 +26,11 @@ import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.minutes
 
 internal fun MutKtTask.runAnalysis(): AnalysisResult {
     checkTestJava()
-    checkThresholdRange(failBelowScore.orNull)
+    checkRunLimits(this)
     checkEnginesRegistered()
     val production = stage(classesDirs.files, File(temporaryDir, "classes"))
     val tests = stage(testClassesDirs.files, File(temporaryDir, "test-classes"))
@@ -169,6 +170,8 @@ private fun MutKtTask.analysisConfig(source: ClassSource) =
         timeoutSetting(),
         threads.orNull ?: Runtime.getRuntime().availableProcessors(),
         sinceScope(),
+        sampleRatio(),
+        timeBudgetMinutes.orNull?.minutes,
     )
 
 // Each generated class is excluded by its exact name, which escapes '$' like any other literal.

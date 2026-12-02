@@ -71,6 +71,24 @@ class MutKtTestKitTest {
     }
 
     @OnGradleVersions
+    fun `the summary names a sample and the time budget is accepted`(version: String) {
+        val project = TestKitProject(dir, version)
+        val sources =
+            mapOf(
+                "demo/Calc.java" to
+                    "package demo;\npublic class Calc {\n" +
+                    "    public int add(int a, int b) { return a + b; }\n" +
+                    "    public int sub(int a, int b) { return a - b; }\n}\n",
+            )
+        project.setUp("mutkt { samplePercent = 50; timeBudgetMinutes = 30 }", sources)
+        val result = project.build()
+
+        assertTrue(Regex("Sample: 50% of \\d+ mutants").containsMatchIn(result.output), result.output)
+        assertTrue("left out by sampling" in project.report.readText(), project.report.readText())
+        assertTrue("Time budget" !in result.output, result.output)
+    }
+
+    @OnGradleVersions
     fun `fails below the threshold and keeps failing on the next run`(version: String) {
         val project = TestKitProject(dir, version)
         project.setUp(
