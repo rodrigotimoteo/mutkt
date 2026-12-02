@@ -15,7 +15,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 STATUSES = ["Killed", "Survived", "NoCoverage", "Timeout", "RuntimeError"]
 TIME = re.compile(r"(\d+)m\s*(\d+)s|(\d+(?:\.\d+)?)\s*min")
-TODO = "_To be written._"
 
 
 def load(path):
@@ -93,10 +92,15 @@ def repo_cell(r):
     return f"[{r['name']}]({r['url']})" if r["url"] else r["name"]
 
 
-def tested_table(tested):
+def stopped_causes(text):
+    """Hand-written causes: one "- repo: cause" line per run that stopped before a report."""
+    return dict(re.findall(r"^- ([\w.-]+): (.+)$", text, re.M))
+
+
+def tested_table(ran):
     head = ["Repo", "Type", "Module", "Mutants", "Killed", "Survived", "No coverage", "Timeout", "Error", "Score", "Minutes", "Status"]
     body = []
-    for r in sorted(tested, key=lambda r: r["name"]):
+    for r in sorted(ran, key=lambda r: r["name"]):
         c, n = r["counts"], sum(r["counts"].values())
         counted = [str(c[s]) if n else "-" for s in STATUSES]
         s = score(c)
@@ -154,45 +158,70 @@ def sections(path):
     return {title.strip(): body.strip() for title, body in zip(parts[1::2], parts[2::2])}
 
 
-def build(reports, corpus, state, findings):
-    rows = collect(reports, corpus, state)
+REQUIRED = ["Runs that did not finish", "Setup", "Noise", "What the run found", "Examples of test gaps", "Limits"]
+METHOD = [
+    "- Repos: public Kotlin projects on GitHub, chosen for popularity and for a Gradle module with its own JUnit tests.",
+    "- Run: MutKt ran on one module of the repo. A run that produced a mutation report is in the results table; "
+    "one that stopped before a report is listed with its cause, and a repo that was not run under skipped.",
+    "- Harness: tools/e2e/run.sh with a corpus file (see Reproduction); MutKt built from this repository's master "
+    "(see Setup), one module and one or more packages per repo (targetClasses).",
+    "- Score: (Killed + Timeout) / (mutants - Error); NoCoverage counts against it.",
+    "- Minutes: wall time of the run, dependency download and build included, as noted in the run log (not published).",
+]
+REPRODUCTION = (
+    "The corpus file (with the commit of each repo) and the run log are not published; the per-repo numbers are in the "
+    "results table. `tools/e2e/run.sh --corpus <corpus.json> <name>` runs one repo from a corpus file in the format of "
+    "`tools/e2e/corpus.json`, and the tables above come from `tools/e2e/benchmark_report.py` (see `tools/e2e/README.md`)."
+)
+
+
+def fail(message):
+    sys.exit("benchmark_report self-check failed: " + message)
+
+
+def classify(rows, hand):
+    """Splits the rows by outcome and returns the causes of the stopped runs; exits 1 when an input is incomplete."""
     by = {s: [r for r in rows if r["status"] == s] for s in ("PASS", "FAIL", "SKIP")}
-    tested = by["PASS"] + by["FAIL"]
-    ran = [r for r in tested if r["counts"]]
-    if len(tested) + len(by["SKIP"]) != len(rows):
-        sys.exit("benchmark_report self-check failed: a STATE.md row is neither PASS, FAIL nor SKIP")
+    if sum(len(v) for v in by.values()) != len(rows):
+        fail("a STATE.md row is neither PASS, FAIL nor SKIP")
+    if [r["name"] for r in by["PASS"] if not r["counts"]]:
+        fail("a PASS row has no report")
+    missing = [s for s in REQUIRED if not hand.get(s)]
+    if missing:
+        fail(f"the findings file has no section {missing}")
+    stopped = [r for r in by["FAIL"] if not r["counts"]]
+    causes = stopped_causes(hand["Runs that did not finish"])
+    if [r["name"] for r in stopped if r["name"] not in causes]:
+        fail(f"no cause for the stopped runs {[r['name'] for r in stopped if r['name'] not in causes]} in the findings file")
+    return by, stopped, causes
+
+
+def build(reports, corpus, state, findings):
     hand = sections(findings)
-    types = Counter(r["type"] for r in tested)
+    by, stopped, causes = classify(collect(reports, corpus, state), hand)
+    ran = [r for r in by["PASS"] + by["FAIL"] if r["counts"]]
+    types = Counter(r["type"] for r in ran)
+    stopped_rows = [[r["name"], r["type"], cell(causes[r["name"]])] for r in stopped]
+    skipped_rows = [[r["name"], r["type"], cell(short(r["notes"]))] for r in by["SKIP"]]
     out = [
         "# Corpus benchmark, MutKt 0.6.1", "",
         "MutKt run on popular open-source Kotlin JVM and Android projects, with each project's own tests and no change to them.", "",
-        "## Method", "",
-        "- Repos: public Kotlin projects on GitHub, chosen for popularity and for a Gradle module with its own JUnit tests.",
-        "- Tested: MutKt ran on one module of the repo (PASS: finished, FAIL: the run stopped, cause in the table). "
-        "A repo that was not run is listed under skipped, with the reason.",
-        "- Harness: tools/e2e/run.sh with a corpus file (see Reproduction); MutKt built from the working tree, "
-        "one module and one or more packages per repo (targetClasses).",
-        "- Score: (Killed + Timeout) / (mutants - Error); NoCoverage counts against it.",
-        "- Minutes: wall time of the run, dependency download and build included, as noted in the run log (STATE.md).",
-        "", hand.get("Setup", TODO), "",
+        "## Method", "", *METHOD, "",
+        "## Setup", "", hand["Setup"], "",
         "## Summary", "",
-        f"Repos tested (MutKt ran): {len(tested)} ({len(by['PASS'])} PASS, {len(by['FAIL'])} FAIL)", "",
-        "Types tested: " + ", ".join(f"{t} {n}" for t, n in types.most_common()), "",
         f"Repos with a mutation report: {len(ran)}", "",
+        f"Ran but stopped before a report: {len(stopped)} (causes in the table)", "",
         f"Skipped: {len(by['SKIP'])}", "",
-        "## Results", "", *tested_table(tested), "",
-        "### Runs that did not finish", "",
-        *table(["Repo", "Type", "Cause"], [[r["name"], r["type"], cell(short(r["notes"]))] for r in by["FAIL"]]), "",
-        "### Skipped", "",
-        *table(["Repo", "Type", "Reason"], [[r["name"], r["type"], cell(short(r["notes"]))] for r in by["SKIP"]]), "",
+        "Types with a report: " + ", ".join(f"{t} {n}" for t, n in types.most_common()), "",
+        "## Results", "", *tested_table(ran), "",
+        "### Ran but stopped before a report", "", *table(["Repo", "Type", "Cause"], stopped_rows), "",
+        "### Skipped", "", *table(["Repo", "Type", "Reason"], skipped_rows), "",
         "## Aggregates", "", *aggregates(ran), "",
-        "### Generated-code noise before and after the 0.6.1 filters", "", hand.get("Noise", TODO), "",
-        "## What the run found", "", hand.get("What the run found", TODO), "",
-        "## Examples of test gaps", "", hand.get("Examples of test gaps", TODO), "",
-        "## Limits", "", hand.get("Limits", TODO), "",
-        "## Reproduction", "",
-        "`tools/e2e/run.sh --corpus <corpus.json> <name>` runs one repo; the table above comes from "
-        "`tools/e2e/benchmark_report.py` (see `tools/e2e/README.md`).", "",
+        "### Generated-code noise", "", hand["Noise"], "",
+        "## What the run found", "", hand["What the run found"], "",
+        "## Examples of test gaps", "", hand["Examples of test gaps"], "",
+        "## Limits", "", hand["Limits"], "",
+        "## Reproduction", "", REPRODUCTION, "",
     ]
     return "\n".join(out)
 
