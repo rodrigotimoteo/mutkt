@@ -31,9 +31,9 @@ class MutKtCoverageTest {
 
         assertSummaryLines(summary, "Mutants: 3", "KILLED       0", "SURVIVED     2", "NO_COVERAGE  1")
         // A full run survives both: nothing checks the product's size or the display name.
-        assertTrue("demo.Shop.total(II)I" in summary, summary)
-        assertTrue("demo.Labels.next(I)I" in summary, summary)
-        assertTrue("demo.Shop.refund" !in summary, summary)
+        assertTrue("Survivors (2 in 2 files)" in summary, summary)
+        assertTrue("demo/Shop.java  1 survivor" in summary, summary)
+        assertTrue("demo/Labels.java  1 survivor" in summary, summary)
     }
 
     private companion object {

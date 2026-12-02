@@ -153,7 +153,7 @@ class StrykerReportWriterTest {
             reasons["No debug info"],
         )
         assertEquals(
-            "Killed by demo.MaxTest.sums() (assertion); also covered by demo.CalcTest",
+            "Killed by demo.MaxTest.sums() (assertion failed); also covered by demo.CalcTest",
             reasons["Replaced + with - (1 of 3 on this line)"],
         )
     }
@@ -176,8 +176,7 @@ class StrykerReportWriterTest {
         val reasons = byDescription(render(fixtureReport(dir)), "statusReason")
 
         assertEquals(
-            "No test reached this part of the line: the branch or call that this mutant changes never ran " +
-                "(other code on this line did)",
+            "No test ran the branch or call this mutant changes; other code on this line did run",
             reasons["Replaced return value"],
         )
     }

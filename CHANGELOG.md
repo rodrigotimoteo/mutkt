@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- Progress while the mutants run: a plain line about every 15 seconds or 5% of the mutants, `MutKt: 340/1331 mutants (25%) | killed 250 survived 60 timeout 4 no coverage 20 | elapsed 4m12s, about 12m left`, and with `--info` one line per finished class, `Parser 23 mutants, 91% (2 survived)` ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
+
+### Changed
+
+- The console summary groups survivors by source file, the file with the most first, one line per survivor with its covering test classes (`line 42  negate-conditionals  ifeq -> ifne  covered by ParserTest`), lists at most 10 files and ends with `Next: add tests for` the three files with the most survivors. It was grouped by method. The `statusReason` wording is clearer: `Killed by <test> (assertion failed)` or `(threw an exception)` (was `(assertion)`, `(exception)`), `No test ran this code: add a test that calls it` and `No test ran the branch or call this mutant changes; other code on this line did run` (was `No test reached ...`).
+
 ## [0.6.1] - 2026-12-02
 
 ### Added

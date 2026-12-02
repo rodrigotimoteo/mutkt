@@ -60,7 +60,7 @@ If the launcher cannot be resolved (offline, for instance), the mutants run on t
 ./gradlew mutkt
 ```
 
-MutKt mutates the `main` classes with the eight default operators and runs the `test` classes against each mutant, in child JVMs set up like the `test` task. The build log shows the counts per status, the score, a table per class and the survivors grouped by method, with their source lines, covering test classes and a hint per operator:
+MutKt mutates the `main` classes with the eight default operators and runs the `test` classes against each mutant, in child JVMs set up like the `test` task. The build log shows the counts per status, the score, a table per class and the survivors grouped by source file, worst first, with their source lines, covering test classes, a hint per operator and the files to add tests to first. While it runs the log also shows a progress line every 15 seconds or 5% of the mutants ([dsl.md](dsl.md#progress)):
 
 ```text
 Mutation report
@@ -77,15 +77,17 @@ Class                Detected  Score
 com.example.Parser       9/10  90.0%
 com.example.Pricing       5/6  83.3%
 
-Survivors (2 in 2 methods)
-com.example.Parser.parse(Ljava/lang/String;)I  1 survivor, covered by ParserTest
-  line 42  negate-conditionals  ifeq -> ifne
+Survivors (2 in 2 files)
+com/example/Parser.kt  1 survivor
+  line 42  negate-conditionals  ifeq -> ifne  covered by ParserTest
         41 | val text = input.trim()
     >   42 | if (text.isEmpty()) {
 ...
 
 Hints
   negate-conditionals: no test checks what happens on both sides of the condition
+
+Next: add tests for Parser.kt (1 survivor), Pricing.kt (1 survivor)
 ```
 
 Score = (KILLED + TIMEOUT) / (all mutants − ERROR). A survivor is a change to your code that no test noticed: add or tighten a test, or, if the change cannot alter behavior, suppress it (see [faq.md](faq.md#equivalent-mutants)).

@@ -42,7 +42,7 @@ No setting was removed or renamed. What can change in an existing build, with th
 ### Report wording
 
 - TIMEOUT: `Timed out twice, after 12.4 s (...) and after 24.8 s on a rerun`; the JSON `config` has `timeoutSource`.
-- Survivors and NO_COVERAGE: a `statusReason` that names the change and the covering tests, and `No test reached this part of the line` when other code on the line ran.
+- Survivors and NO_COVERAGE: a `statusReason` that names the change and the covering tests, and `No test ran the branch or call this mutant changes` when other code on the line ran.
 - Killed: `; also covered by <own test class>` when another class's test killed it first; `killedBy` names are cut at 100 characters.
 - `(n of m on this line)` ends the `description` of several mutants of one operator on one line.
 - ERROR: `<name> killed the mutant but also fails on the original classes when run alone, so the kill is not trusted`; `Forked test JVM failed (exit code 3) while running a mutant: ...`; error messages end with `Last output:`.

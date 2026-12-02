@@ -286,8 +286,8 @@ The task writes all four (none for a module without test classes) and the direct
 | Status | `statusReason` |
 |---|---|
 | SURVIVED | What the mutant changed, in source terms where the bytecode allows, the covering test classes that still passed (at most three named, or `every test class`), then its operator's hint |
-| NO_COVERAGE | `No test reached this code`, or `No test reached this part of the line: the branch or call that this mutant changes never ran (other code on this line did)` when a test reached another mutant on its line |
-| KILLED | `Killed by <test> (assertion)` or `(exception)`: whether that test failed with an `AssertionError` or any other throwable; the first failing test is also `killedBy` |
+| NO_COVERAGE | `No test ran this code: add a test that calls it`, or `No test ran the branch or call this mutant changes; other code on this line did run` when a test reached another mutant on its line |
+| KILLED | `Killed by <test> (assertion failed)` or `(threw an exception)`: whether that test failed with an `AssertionError` or any other throwable; the first failing test is also `killedBy` |
 | TIMEOUT | Both deadlines and where the first came from (see [TIMEOUT confirmation](#timeout-confirmation)) |
 | ERROR | The cause |
 
@@ -297,8 +297,8 @@ A killed mutant's `killedBy` is the first test to fail in run order, possibly on
 
 ### Console summary
 
-- It groups survivors by method, the method with the most first, each with the test classes that reached it (at most three named, or `the whole suite`).
-- It lists at most 10 methods and 5 survivors per method, names how many more there are (all are in the HTML report), and ends with a one-line hint per operator of the listed survivors.
+- It groups survivors by source file, the file with the most first, then one line per survivor: `line 42  negate-conditionals  ifeq -> ifne  covered by ParserTest` (at most three test classes named, or `the whole suite`).
+- It lists at most 10 files and 5 survivors per file, names how many more there are (`... and 3 more files (3 survivors), see the HTML report`; all are in the HTML report), then a one-line hint per operator of the listed survivors and `Next: add tests for` the three files with the most survivors.
 - Mutants that ended in ERROR are listed after the survivors as `<mutant id>: <cause>` (the first line of the cause, at most 200 characters, for example a `VerifyError` or `exit code 7` of a child JVM that died before the tests started; one that dies after is KILLED by `JVM exit 7`, see the [FAQ](faq.md)), at most 10 of them followed by `... and N more`.
 - Each survivor shows the source lines around it when its file is found under the main source directories by the compiled `SourceFile` name (so `Prices.kt` for `PricesKt`, an `@file:JvmName` facade or a class in a differently named file): at `<package directory>/<name>`, else the only file with that name in all source directories. Several same-named files outside the package directory, no file, or a class compiled without the attribute show only the location.
 
@@ -308,6 +308,16 @@ A killed mutant's `killedBy` is the first test to fail in run order, possibly on
 - When `maxMutantsPerClass` omits any, it reads `Score: 100.0% (1 evaluated, 2 omitted by the cap)`. Evaluated counts every mutant that ran, ERROR included, and omitted counts the mutants left after `excludedClasses` and `excludedMethods` that the cap skipped.
 - Both share one parenthesis: `Score: 66.7% (1 killed, 1 timed out; 3 evaluated, 2 omitted by the cap)`.
 - The score and `failBelowScore` use the evaluated mutants only.
+
+### Progress
+
+While the mutants run, the build log (`lifecycle` level, plain lines, no cursor control) gets a line about every 15 seconds or every 5% of the mutants, and one at the end:
+
+```text
+MutKt: 340/1331 mutants (25%) | killed 250 survived 60 timeout 4 no coverage 20 | elapsed 4m12s, about 12m left
+```
+
+The forecast is the elapsed time per finished mutant times the mutants left; results reused from the [history](#result-history) finish at once and make it too short. `error N` follows `no coverage` once a mutant ended in ERROR. With `--info`, each class also logs one line when its last mutant finishes: `Parser 23 mutants, 91% (2 survived)` (the score as the report counts it, ERROR left out). `reports.console = false` does not silence these lines.
 
 ### Score gate
 

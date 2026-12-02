@@ -51,8 +51,7 @@ class NoCoverageReasonTest {
             )
 
         assertEquals(
-            "No test reached this part of the line: the branch or call that this mutant changes never ran " +
-                "(other code on this line did)",
+            "No test ran the branch or call this mutant changes; other code on this line did run",
             reasons["unreached"],
         )
     }
@@ -67,9 +66,9 @@ class NoCoverageReasonTest {
                 result(MutantStatus.SURVIVED, 9, "other line", listOf("demo.CalcTest")),
             )
 
-        assertEquals("No test reached this code", reasons["alone"])
-        assertEquals("No test reached this code", reasons["first"])
-        assertEquals("No test reached this code", reasons["second"])
+        assertEquals("No test ran this code: add a test that calls it", reasons["alone"])
+        assertEquals("No test ran this code: add a test that calls it", reasons["first"])
+        assertEquals("No test ran this code: add a test that calls it", reasons["second"])
     }
 
     @Test
@@ -80,7 +79,7 @@ class NoCoverageReasonTest {
                 result(MutantStatus.NO_COVERAGE, 7, "unreached", emptyList()),
             )
 
-        assertEquals("No test reached this code", reasons["unreached"])
+        assertEquals("No test ran this code: add a test that calls it", reasons["unreached"])
     }
 
     @Test
@@ -91,6 +90,6 @@ class NoCoverageReasonTest {
                 result(MutantStatus.NO_COVERAGE, 7, "unreached", emptyList()),
             )
 
-        assertEquals("No test reached this code", reasons["unreached"])
+        assertEquals("No test ran this code: add a test that calls it", reasons["unreached"])
     }
 }

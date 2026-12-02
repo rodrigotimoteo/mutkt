@@ -48,12 +48,14 @@ public class RunMutationAnalysis(
      * tests the original ones pass (those test classes are left out, or coverage is not used when the failures cannot
      * be pinned on them),
      * [onBaselineWait] with the time since the baseline started, every minute it lasts, on another thread,
+     * [onMutants] with the mutants about to run, once after the baseline, on the calling thread,
      * [progress] on the calling thread once per finished mutant, in completion order.
      */
     public fun run(
         onDeadlineCap: (DeadlineCap) -> Unit = {},
         onWarning: (String) -> Unit = {},
         onBaselineWait: (Duration) -> Unit = {},
+        onMutants: (List<Mutant>) -> Unit = {},
         progress: (MutantResult) -> Unit = {},
     ): MutationReport {
         val filters = config.filters
@@ -86,6 +88,7 @@ public class RunMutationAnalysis(
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
         val originals = classes.associate { it.name to it.bytes }
         val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline)
+        onMutants(mutants)
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
         return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated).also(writer::write)

@@ -12,13 +12,14 @@ import java.util.Locale
 private const val STATUS_WIDTH = 13
 private const val LINE_WIDTH = 4
 private const val MAX_ERRORS = 10
-private const val MAX_METHODS = 10
-private const val MAX_SURVIVORS_PER_METHOD = 5
+private const val MAX_FILES = 10
+private const val MAX_SURVIVORS_PER_FILE = 5
+private const val NEXT_FILES = 3
 private const val MAX_TESTS = 3
 private const val PERCENT = 100
 
 /**
- * Writes a plain-text summary, per-class table and the survivors grouped by method, with hints, to [out];
+ * Writes a plain-text summary, per-class table and the survivors grouped by source file, with hints, to [out];
  * [excludedTestClasses] counts the test classes the test class globs left out.
  */
 public class ConsoleReportWriter(
@@ -62,31 +63,41 @@ public class ConsoleReportWriter(
     }
 
     private fun survivors(report: MutationReport) {
-        val groups = survivorsByMethod(report.results)
+        val groups = survivorsByFile(report.results)
         if (groups.isEmpty()) return
-        val shown = groups.take(MAX_METHODS)
-        val rest = groups.drop(MAX_METHODS)
+        val shown = groups.take(MAX_FILES)
+        val rest = groups.drop(MAX_FILES)
         out.appendLine()
-        out.appendLine("Survivors (${groups.sumOf { it.survivors.size }} in ${count(groups.size, "method")})")
-        shown.forEach(::method)
+        out.appendLine("Survivors (${groups.sumOf { it.survivors.size }} in ${count(groups.size, "file")})")
+        shown.forEach(::file)
         if (rest.isNotEmpty()) {
             val survivors = count(rest.sumOf { it.survivors.size }, "survivor")
-            out.appendLine("... and ${count(rest.size, "more method")} ($survivors) in the HTML report")
+            out.appendLine("... and ${count(rest.size, "more file")} ($survivors), see the HTML report")
         }
-        hints(shown.flatMap { it.survivors.take(MAX_SURVIVORS_PER_METHOD) })
+        hints(shown.flatMap { it.survivors.take(MAX_SURVIVORS_PER_FILE) })
+        next(groups.take(NEXT_FILES))
     }
 
-    private fun method(group: MethodSurvivors) {
-        val survivors = count(group.survivors.size, "survivor")
-        out.appendLine("${group.method}  $survivors" + tests(group.coveredBy).orEmpty())
-        group.survivors.take(MAX_SURVIVORS_PER_METHOD).forEach { survivor ->
+    private fun file(group: FileSurvivors) {
+        out.appendLine("${group.file}  ${count(group.survivors.size, "survivor")}")
+        group.survivors.take(MAX_SURVIVORS_PER_FILE).forEach { survivor ->
             val mutant = survivor.mutant
             val line = mutant.line?.let { "line $it" } ?: "no line"
-            out.appendLine("  $line  ${mutant.operator}  ${mutant.description}")
+            out.appendLine("  $line  ${mutant.operator}  ${mutant.description}${tests(survivor.coveredBy).orEmpty()}")
             mutant.line?.let { snippet(mutant, it) }
         }
-        val hidden = group.survivors.size - MAX_SURVIVORS_PER_METHOD
+        val hidden = group.survivors.size - MAX_SURVIVORS_PER_FILE
         if (hidden > 0) out.appendLine("  ... and $hidden more")
+    }
+
+    private fun next(files: List<FileSurvivors>) {
+        out.appendLine()
+        out.appendLine(
+            "Next: add tests for " +
+                files.joinToString(
+                    ", ",
+                ) { "${it.file.substringAfterLast('/')} (${count(it.survivors.size, "survivor")})" },
+        )
     }
 
     private fun hints(survivors: List<MutantResult>) {
@@ -130,11 +141,11 @@ public class ConsoleReportWriter(
 // A survivor always had a test run, so an empty list is not expected; it gets no clause rather than an empty one.
 private fun tests(coveredBy: List<String>?): String? =
     when {
-        coveredBy == null -> ", covered by the whole suite"
+        coveredBy == null -> "  covered by the whole suite"
         coveredBy.isEmpty() -> null
         coveredBy.size > MAX_TESTS ->
-            ", covered by ${coveredBy.take(MAX_TESTS).joinToString(", ")} and ${coveredBy.size - MAX_TESTS} more"
-        else -> ", covered by ${coveredBy.joinToString(", ")}"
+            "  covered by ${coveredBy.take(MAX_TESTS).joinToString(", ")} and ${coveredBy.size - MAX_TESTS} more"
+        else -> "  covered by ${coveredBy.joinToString(", ")}"
     }
 
 private fun count(
