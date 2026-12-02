@@ -45,6 +45,7 @@ class ComposeFilterTest {
     fun `only the user's branches and calls stay in a composable`() {
         assertEquals(
             listOf(
+                "3 -> 4",
                 "body -> return",
                 "concat part 1/2 (String) -> dropped",
                 "concat part 2/2 (int) -> dropped",
@@ -62,6 +63,9 @@ class ComposeFilterTest {
         assertEquals(
             listOf(
                 "\"x\" -> \"\"",
+                "2 -> 3",
+                "5 -> 4",
+                "5 -> 6",
                 "body -> return",
                 "if_icmple -> if_icmpgt",
                 "if_icmple -> if_icmplt",
@@ -75,6 +79,12 @@ class ComposeFilterTest {
     fun `remember keeps only the calculation the user wrote`() {
         assertEquals(
             listOf(
+                "0 -> -1",
+                "0 -> 1",
+                "1 -> 0",
+                "1 -> 2",
+                "2 -> 1",
+                "2 -> 3",
                 "body -> return 0",
                 "iadd -> isub",
                 "ifle -> ifgt",
@@ -92,6 +102,10 @@ class ComposeFilterTest {
     fun `remember without a key keeps only the calculation`() {
         assertEquals(
             listOf(
+                "1 -> 0",
+                "1 -> 2",
+                "3 -> 2",
+                "3 -> 4",
                 "body -> return 0",
                 "imul -> idiv",
                 "ireturn -> 0",
@@ -108,6 +122,8 @@ class ComposeFilterTest {
     fun `remember with two keys keeps only the calculation`() {
         assertEquals(
             listOf(
+                "2 -> 1",
+                "2 -> 3",
                 "body -> return 0",
                 "iadd -> isub",
                 "imul -> idiv",
@@ -142,6 +158,7 @@ class ComposeFilterTest {
         assertEquals(
             listOf(
                 "\"y\" -> \"\"",
+                "1 -> 2",
                 "body -> return",
                 "if_icmple -> if_icmpgt",
                 "if_icmple -> if_icmplt",
@@ -158,6 +175,7 @@ class ComposeFilterTest {
         assertEquals(
             listOf(
                 "\"a\" -> \"\"",
+                "1 -> 2",
                 "body -> return null",
                 "if_icmple -> if_icmpgt",
                 "if_icmple -> if_icmplt",

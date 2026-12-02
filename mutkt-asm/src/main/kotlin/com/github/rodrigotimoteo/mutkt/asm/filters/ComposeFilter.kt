@@ -16,17 +16,21 @@ import org.objectweb.asm.Opcodes.IFNE
 import org.objectweb.asm.Opcodes.IF_ICMPEQ
 import org.objectweb.asm.Opcodes.IF_ICMPLE
 import org.objectweb.asm.Opcodes.ILOAD
+import org.objectweb.asm.Opcodes.INVOKEDYNAMIC
 import org.objectweb.asm.Opcodes.IOR
 import org.objectweb.asm.Opcodes.ISHL
 import org.objectweb.asm.Opcodes.ISHR
 import org.objectweb.asm.Opcodes.ISTORE
 import org.objectweb.asm.Opcodes.IUSHR
 import org.objectweb.asm.Opcodes.IXOR
+import org.objectweb.asm.Opcodes.LDC
+import org.objectweb.asm.Opcodes.NEW
 import org.objectweb.asm.Opcodes.SIPUSH
 import org.objectweb.asm.Type
 import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.FieldInsnNode
 import org.objectweb.asm.tree.JumpInsnNode
+import org.objectweb.asm.tree.LabelNode
 import org.objectweb.asm.tree.LdcInsnNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
@@ -35,6 +39,9 @@ import org.objectweb.asm.tree.VarInsnNode
 private const val RUNTIME = "androidx/compose/runtime/"
 private const val COMPOSER = "L${RUNTIME}Composer;"
 private val BIT_OPS = setOf(IAND, IOR, IXOR, ISHL, ISHR, IUSHR)
+
+// Plugin calls whose int arguments are all generated: group and lambda keys, trace numbers.
+private val PLUGIN_ARGUMENT_CALLS = listOf("start", "trace", "composableLambda", "rememberComposableLambda")
 
 // Runtime classes only plugin output calls; a user's `remember` or `LocalX.current` reaches them through inlining.
 private val PLUGIN_OWNERS =
@@ -50,11 +57,11 @@ private val PLUGIN_OWNERS =
 /**
  * In a method that takes a `Composer` (a `@Composable` function or lambda), the code the Compose compiler plugin
  * inserts: calls on the runtime API it targets (groups, `changed`, `getSkipping`, tracing, `updateScope`) and the
- * trace and source information strings passed to them, the jumps
- * that test their results, the jumps that test `$changed`/`$default`/`$dirty` bits, and the `remember` cache
+ * trace and source information strings and the group keys passed to them, the jumps
+ * that test their results, the jumps that test `$changed`/`$default`/`$dirty` bits with the constants they
+ * compare, the `$changed`/`$default` constants a call passes to a composable, and the `remember` cache
  * around the user's calculation. The restart lambda generated for each restartable function is noise as a whole.
- * Bit operations and int constants are no operator's sites, so only the jumps that consume them are listed.
- * No debug info needed.
+ * Bit operations are no operator's sites. No debug info needed.
  */
 internal object ComposeFilter : SiteFilter {
     override fun noise(
@@ -82,7 +89,9 @@ internal object ComposeFilter : SiteFilter {
                         realAfter(it),
                     )
             }
-        return (method.instructions.filter(::isPluginCall) + jumps + strings).toSet()
+        val constants = method.instructions.filterIsInstance<MethodInsnNode>().flatMap(::passedConstants)
+        val compared = jumps.flatMap { bitTerms(it, slots) }.filter(::isIntConstant)
+        return (method.instructions.filter(::isPluginCall) + jumps + strings + constants + compared).toSet()
     }
 
     // `Greeting$lambda$1(name, count, $changed, $composer, $force)` re-invokes Greeting with updateChangedFlags.
@@ -117,7 +126,12 @@ internal object ComposeFilter : SiteFilter {
     private fun testsBits(
         jump: JumpInsnNode,
         slots: Set<Int>,
-    ): Boolean {
+    ) = bitTerms(jump, slots).isNotEmpty()
+
+    private fun bitTerms(
+        jump: JumpInsnNode,
+        slots: Set<Int>,
+    ): List<AbstractInsnNode> {
         var need =
             when (jump.opcode) {
                 in IFEQ..IFLE -> 1
@@ -129,7 +143,24 @@ internal object ComposeFilter : SiteFilter {
                 .takeWhile { need > 0 && isBitTerm(it, slots) }
                 .onEach { need += if (it.opcode in BIT_OPS) 1 else -1 }
                 .toList()
-        return need == 0 && operands.any { it is VarInsnNode }
+        return if (need == 0 && operands.any { it is VarInsnNode }) operands else emptyList()
+    }
+
+    // The ints of the plugin's argument calls (the pushes right before them), and the `$changed` and
+    // `$default` ints after the Composer in a call to a composable (one instruction each).
+    private fun passedConstants(call: MethodInsnNode): List<AbstractInsnNode> {
+        val types = Type.getArgumentTypes(call.desc)
+        val composer = types.indexOfFirst { it.descriptor == COMPOSER }
+        val before = generateSequence(realBefore(call), ::realBefore)
+        return when {
+            isPluginCall(call) && PLUGIN_ARGUMENT_CALLS.any(call.name::startsWith) ->
+                generateSequence(call.previous) { it.previous }
+                    .takeWhile(::isArgumentPush)
+                    .filter(::isIntConstant)
+                    .toList()
+            composer >= 0 -> before.take(types.size - 1 - composer).filter(::isIntConstant).toList()
+            else -> emptyList()
+        }
     }
 
     /**
@@ -155,6 +186,13 @@ private fun composerIndex(method: MethodNode) =
         it.descriptor ==
             COMPOSER
     }
+
+// Instructions that push a call's arguments: constants, loads, a lambda's invokedynamic. Anything else ends them.
+private fun isArgumentPush(insn: AbstractInsnNode) =
+    insn.opcode in ICONST_M1..LDC ||
+        insn.opcode in ILOAD..ALOAD ||
+        insn.opcode in setOf(INVOKEDYNAMIC, GETSTATIC, DUP, NEW) ||
+        (insn.opcode < 0 && insn !is LabelNode)
 
 private fun VarInsnNode.isLoadOf(slots: Set<Int>) = opcode == ILOAD && `var` in slots
 

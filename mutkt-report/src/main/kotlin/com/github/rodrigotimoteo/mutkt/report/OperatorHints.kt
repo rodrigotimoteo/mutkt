@@ -26,6 +26,8 @@ internal val operatorHints: Map<String, String> =
         "stdlib-swap" to "no test checks which element or part of the collection the call returns",
         "extreme" to "tests run this method but no assertion depends on what it does",
         "strings" to "no test checks this text (a message, log line or part of a template)",
+        "constants" to "no test depends on the exact value of this number",
+        "delay-zero" to "no test depends on how long this delay waits",
     )
 
 /** What a surviving mutant of [operator] usually says is missing from the tests; null for an operator without one. */

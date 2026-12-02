@@ -226,6 +226,9 @@ private val SOURCE =
     fun built(a: Long, d: Double): String = buildString { append("v="); append(a); append(';'); append(d) }
     fun keyed(): Class<*> = Class.forName("java.lang.String")
 
+    // A delay call, with a coroutine library on the classpath.
+    suspend fun pause(ms: Long): Long { kotlinx.coroutines.delay(ms); return ms + 1 }
+
     fun pick(flag: Boolean, a: Int): Int {
         val pet: Animal = if (flag) Dog() else Cat()
         return pet.legs() + a
@@ -233,4 +236,4 @@ private val SOURCE =
     """.trimIndent()
 
 /** Class bytes by binary name for a representative Kotlin program, compiled once for all operators. */
-internal val corpus: Map<String, ByteArray> by lazy { compileKotlin(SOURCE) }
+internal val corpus: Map<String, ByteArray> by lazy { compileKotlin(SOURCE, inheritClassPath = true) }
