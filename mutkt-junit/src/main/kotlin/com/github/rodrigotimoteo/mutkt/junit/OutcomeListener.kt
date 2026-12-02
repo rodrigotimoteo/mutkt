@@ -26,8 +26,8 @@ internal class OutcomeListener(
     var trace: String? = null
         private set
 
-    // Names the first class the failed test could not find, or is null: its loader or JVM is broken, not detecting.
-    var missingClass: String? = null
+    // A mutant can make a class unloadable (a mutated Class.forName name), but so can a reused JVM's stale loader.
+    var missingClass: Boolean = false
         private set
 
     override fun executionStarted(id: TestIdentifier) {
@@ -42,10 +42,7 @@ internal class OutcomeListener(
             killedBy = label(name(id))
             cause = result.throwable.map { describe(it) }.orElse(null)
             kind = kindOf(result.throwable.orElse(null))
-            missingClass =
-                chain(result.throwable.orElse(null))
-                    .firstOrNull { it is ClassNotFoundException }
-                    ?.let { "$killedBy failed on a class that cannot be found: ${describe(it)}" }
+            missingClass = chain(result.throwable.orElse(null)).any { it is ClassNotFoundException }
             if (traced) trace = result.throwable.map { it.boundedTrace() }.orElse(null)
         }
     }

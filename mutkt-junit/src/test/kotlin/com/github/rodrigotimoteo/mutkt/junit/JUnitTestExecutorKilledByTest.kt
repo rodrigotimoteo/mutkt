@@ -5,6 +5,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -128,18 +129,15 @@ class JUnitTestExecutorKilledByTest {
         assertEquals(KillKind.EXCEPTION, kindOf(killedBy(tests)))
     }
 
-    // A class a mutant run cannot find says the loader or the JVM is in a bad state, not that the mutant is detected.
+    // A mutant can break a class name too, so the kill stands; only a reused test JVM reruns it (ForkedRetryTest).
     @Test
-    fun `a test that fails on a class that cannot be found is a load error, not a kill`() {
+    fun `a test that fails on a class that cannot be found is still a kill, marked as such`() {
         val tests =
             "class CalcTest { @Test fun adds() { if (Calc().add(1, 1) != 2) " +
                 "throw java.lang.reflect.InvocationTargetException(NoClassDefFoundError(\"a/Missing\")" +
                 ".initCause(ClassNotFoundException(\"a.Missing\"))) } }"
         val outcome = killedBy(tests)
-        assertTrue(
-            outcome is Outcome.LoadError && "ClassNotFoundException: a.Missing" in outcome.message,
-            outcome.toString(),
-        )
+        assertTrue(outcome is Outcome.Killed && outcome.missingClass, outcome.toString())
     }
 
     @Test
@@ -147,7 +145,9 @@ class JUnitTestExecutorKilledByTest {
         val tests =
             "object Boom { init { error(\"boom\") } }\n" +
                 "class CalcTest { @Test fun adds() { if (Calc().add(1, 1) != 2) Boom.toString() } }"
-        assertEquals(KillKind.EXCEPTION, kindOf(killedBy(tests)))
+        val outcome = killedBy(tests)
+        assertEquals(KillKind.EXCEPTION, kindOf(outcome))
+        assertFalse((outcome as Outcome.Killed).missingClass)
     }
 
     private fun kindOf(outcome: Outcome) = (outcome as Outcome.Killed).kind

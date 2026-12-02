@@ -236,10 +236,10 @@ public class JUnitTestExecutor(
             }
             testsStarted += listener.started
             listener.killedBy?.let {
-                failures += Outcome.Killed(it, listener.kind, listener.cause, TestId(selected.type.name))
+                failures +=
+                    Outcome.Killed(it, listener.kind, listener.cause, TestId(selected.type.name), listener.missingClass)
                 listener.trace?.let { trace -> request.traces[selected.type.name] = trace }
-                // A mutant changes no class's existence: a missing one is a broken loader or JVM, not a kill.
-                if (!request.everyClass) return listener.missingClass?.let(Outcome::LoadError) ?: failures.single()
+                if (!request.everyClass) return failures.single()
             }
         }
         return failures.firstOrNull() ?: if (testsStarted == 0) Outcome.NoTests else Outcome.Survived
