@@ -14,7 +14,8 @@ private const val DRIVER_SERVICE = "META-INF/services/java.sql.Driver"
 // The JDBC drivers of one run. Created, it loads the drivers its loader's service files name (each registers itself as
 // its class initialises); closed, it deregisters them, so DriverManager does not keep the run's loader alive. The run's
 // project loader defines its own copy: DriverManager lets only a class whose loader sees a driver deregister it. JDK
-// classes only, as that loader may lack the Kotlin stdlib.
+// classes only, as that loader may lack the Kotlin stdlib. The first run of a JVM has no copy (see [JdbcDrivers]): its
+// drivers are DriverManager's own and stay registered, with that run's loader, until the JVM ends.
 internal class ProjectDrivers(
     failed: Consumer<String>?,
 ) : AutoCloseable {

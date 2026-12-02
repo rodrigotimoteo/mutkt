@@ -37,6 +37,9 @@ internal class FrameChannel(
 
     @Volatile private var socket: Socket? = null
 
+    // A connection that has not yet presented the token: close() must not wait for its hello timeout.
+    @Volatile private var candidate: Socket? = null
+
     // Used only after the handshake, which needs the child connected.
     private val output by lazy {
         DataOutputStream((socket ?: throw IOException("Child not connected")).getOutputStream().buffered())
@@ -67,7 +70,7 @@ internal class FrameChannel(
     fun stopAccepting() = closeQuietly(server)
 
     override fun close() {
-        listOfNotNull(server, socket).forEach(::closeQuietly)
+        listOfNotNull(server, socket, candidate).forEach(::closeQuietly)
     }
 
     private fun read() {
@@ -92,15 +95,18 @@ internal class FrameChannel(
 
     private fun accept(): DataInputStream {
         while (true) {
-            val candidate = server.accept()
-            val input = DataInputStream(candidate.getInputStream().buffered())
-            if (presentsToken(candidate, input)) {
+            val next = server.accept()
+            candidate = next
+            val input = DataInputStream(next.getInputStream().buffered())
+            if (presentsToken(next, input)) {
                 stopAccepting()
-                candidate.tcpNoDelay = true
-                socket = candidate
+                next.tcpNoDelay = true
+                socket = next
+                candidate = null
                 return input
             }
-            closeQuietly(candidate)
+            candidate = null
+            closeQuietly(next)
         }
     }
 

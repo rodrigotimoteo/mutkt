@@ -63,7 +63,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
                 } catch (e: TestExecutionStopped) {
                     throw GradleException(e.message.orEmpty(), e)
                 } catch (e: IllegalStateException) {
-                    throw analysisFailure(e, testShapes)
+                    throw analysisFailure(e, testShapes, leftOut)
                 }
             }
         }
@@ -100,11 +100,21 @@ private class ReportTexts {
     fun result(
         report: MutationReport,
         survivors: () -> List<Survivor>,
+    ): AnalysisResult {
+        val ran = report.ran()
+        return result(report, ran.size, ran.count { it.status == MutantStatus.ERROR }, survivors)
+    }
+
+    private fun result(
+        report: MutationReport,
+        ran: Int,
+        errors: Int,
+        survivors: () -> List<Survivor>,
     ) = AnalysisResult(
         summary.toString(),
         report.score,
-        report.results.size,
-        report.results.count { it.status == MutantStatus.ERROR },
+        ran,
+        errors,
         report.cappedBelowTests(),
         json.toString(),
         html.toString(),

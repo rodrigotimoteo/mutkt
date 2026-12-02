@@ -17,6 +17,21 @@ class FrameChannelTest {
     }
 
     @Test
+    fun `closing the channel closes a connection that has not yet presented the token`() {
+        val channel = FrameChannel("secret")
+        channel.connect().use { silent ->
+            silent.soTimeout = 3_000
+            // Let the reader take the connection and wait for its hello.
+            Thread.sleep(300)
+
+            channel.close()
+
+            // Without the close, the parent keeps it until the 10 s hello wait ends.
+            assertEquals(-1, silent.getInputStream().read())
+        }
+    }
+
+    @Test
     fun `only the connection that presents the token is the child's`() {
         FrameChannel("secret").use { channel ->
             channel.connect().use { other ->
