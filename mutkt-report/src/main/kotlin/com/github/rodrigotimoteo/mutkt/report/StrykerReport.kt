@@ -18,8 +18,8 @@ internal fun strykerReport(
     buildMap {
         put("schemaVersion", SCHEMA_VERSION)
         put("thresholds", mapOf("high" to HIGH_THRESHOLD, "low" to LOW_THRESHOLD))
-        // The schema leaves config free-form; this keeps the status counts, the cap omission, timeoutMs, a capped
-        // deadline and the results reused from history visible outside the console summary.
+        // The schema leaves config free-form; this keeps the status counts, the cap omission, sampling, the time
+        // budget, timeoutMs, a capped deadline and the results reused from history visible outside the console summary.
         put("config", config(report))
         put("files", files(report, sources))
         testFiles(report).takeIf { it.isNotEmpty() }?.let { put("testFiles", it) }
@@ -48,6 +48,14 @@ private fun config(report: MutationReport): Map<String, Any> =
         val byStatus = report.results.groupingBy { it.status }.eachCount()
         COUNTED.forEach { (key, status) -> put(key, byStatus[status] ?: 0) }
         if (report.omitted > 0) put("omittedByCap", report.omitted)
+        report.sample?.let {
+            put("sampleRatio", it.ratio)
+            put("sampledOut", it.leftOut)
+        }
+        report.budget?.let {
+            put("timeBudgetMs", it.limit.inWholeMilliseconds)
+            if (it.notEvaluated > 0) put("notEvaluated", it.notEvaluated)
+        }
         if (report.logOnlySkipped > 0) put("logOnlySkipped", report.logOnlySkipped)
         if (report.reused > 0) put("reused", report.reused)
         report.timeout?.let {

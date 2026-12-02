@@ -34,6 +34,8 @@ class MutKtPluginTest {
         assertEquals(listOf(GENERATED_SOURCES), mutkt.excludedClasses.get())
         assertTrue(mutkt.operators.get().isEmpty())
         assertFalse(mutkt.maxMutantsPerClass.isPresent)
+        assertFalse(mutkt.samplePercent.isPresent)
+        assertFalse(mutkt.timeBudgetMinutes.isPresent)
         assertFalse(mutkt.failBelowScore.isPresent)
         assertEquals("debug", mutkt.variant.get())
         assertEquals("test", mutkt.testTask.get())
