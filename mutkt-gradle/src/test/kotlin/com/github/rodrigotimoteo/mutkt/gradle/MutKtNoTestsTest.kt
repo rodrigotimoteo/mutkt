@@ -83,6 +83,35 @@ class MutKtNoTestsTest {
     }
 
     @Test
+    fun `class-file patterns of the Test task that leave out every test class are named instead of the engines`() {
+        val task = task(JUPITER_FIXTURE)
+        task.testClassExcludes.add("**/CalcTest.class")
+
+        val error = assertThrows<GradleException> { task.runAnalysis() }
+
+        assertEquals(
+            "No test ran in the baseline, so no mutant was scored: the Test task's include and exclude patterns " +
+                "leave out every test class (1 compiled; excludes = [**/CalcTest.class])",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `a Test task filter that leaves out every test class is named instead of the engines`() {
+        val task = task(JUPITER_FIXTURE)
+        task.testIncludePatterns.add("demo.Other")
+        task.testFailOnNoMatchingTests.set(false)
+
+        val error = assertThrows<GradleException> { task.runAnalysis() }
+
+        assertEquals(
+            "No test ran in the baseline, so no mutant was scored: the Test task's filter leaves out every test " +
+                "class (1 compiled; includeTestsMatching = [demo.Other])",
+            error.message,
+        )
+    }
+
+    @Test
     fun `tag filters are named next to the engines`() {
         val task = task(JUPITER_FIXTURE)
         task.includeTags.add("slow")

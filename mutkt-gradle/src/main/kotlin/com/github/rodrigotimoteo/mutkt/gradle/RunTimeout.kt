@@ -11,9 +11,14 @@ import kotlin.time.Duration.Companion.milliseconds
 internal fun MutKtTask.timeoutSetting() =
     TimeoutSetting((timeoutMs.orNull ?: DEFAULT_TIMEOUT_MS).milliseconds, isDefault = !timeoutMs.isPresent)
 
-// The cap, when every mutant is ERROR for being capped below the tests' time: no mutant ran, so the run says nothing.
+// The mutants some test reached: a NO_COVERAGE one never runs, so it says nothing about whether the others did.
+internal fun MutationReport.ran() = results.filter { it.status != MutantStatus.NO_COVERAGE }
+
+// The cap, when every mutant that could run is ERROR for being capped below the tests' time: none ran.
 internal fun MutationReport.cappedBelowTests(): DeadlineCap? =
     deadlineCap?.takeIf {
-        results.isNotEmpty() &&
-            results.all { r -> r.status == MutantStatus.ERROR && r.detail?.startsWith(CAPPED_BELOW_BASELINE) == true }
+        ran().let { ran ->
+            ran.isNotEmpty() &&
+                ran.all { r -> r.status == MutantStatus.ERROR && r.detail?.startsWith(CAPPED_BELOW_BASELINE) == true }
+        }
     }

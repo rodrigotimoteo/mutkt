@@ -81,3 +81,11 @@ ADR 0004: no JUnit extension API and no runner module. Existing tests run unchan
 - **Baseline run.** The selected tests run once on the original classes first; a red baseline fails the task before any mutant is scored.
 - **Reports.** Console summary, `mutkt.txt`, `mutation-report.html` and Stryker-schema `mutation-report.json` in `build/reports/mutkt/` (ADR 0003); the CSV, XML and graph formats are gone.
 - **Gradle.** The task is up to date when nothing changed and supports the configuration cache. Requires JDK 17 or 21 and Gradle 8.11 or later, including 9.x.
+
+## Upgrading from 0.6.0 to 0.6.1
+
+Builds that only apply the plugin need no change. Code that calls `mutkt-junit` directly (published API) has these changes:
+
+- `derivedEngineClasspath()` is renamed `mutktClasspath()`. It returns only MutKt's own jars or class directories; it no longer includes the JUnit Platform.
+- `ForkSettings.engineClasspath` is a required `List<Path>` argument, placed after `parallelism`; it was optional (`null` meant the derived classpath). It must now hold `mutktClasspath()`, the JUnit Platform jars and the vintage engine, as the plugin passes them.
+- `ForkSettings` and `JUnitTestExecutor` have a new `testNameFilter` parameter (default empty). A default parameter changes the constructor and `copy` signatures, so code compiled against 0.6.0 fails with `NoSuchMethodError`: rebuild it against 0.6.1.

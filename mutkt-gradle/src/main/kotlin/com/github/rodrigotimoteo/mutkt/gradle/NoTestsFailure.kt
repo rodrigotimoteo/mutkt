@@ -8,15 +8,23 @@ import org.gradle.api.GradleException
 import java.io.File
 
 // Test classes that run no test would score every mutant NO_COVERAGE; the cause is a setting, so name it.
+// [leftOut] is what the Test task's class-file patterns leave out.
 internal fun MutKtTask.noTestsFailure(
     e: NoTestsRanException,
     shapes: TestClassShapes,
+    leftOut: Set<String>,
 ): GradleException {
-    val classes = shapes.runnable
     val globs = ClassFilters(includeTests.get().map(::Glob), excludeTests.get().map(::Glob))
+    val classes = shapes.runnable
+    // Each setting narrows what the previous ones left; the one that leaves nothing is the cause.
+    val byGlobs = classes.filter(globs::acceptsClass)
+    val byPatterns = byGlobs.filter { it !in leftOut }
+    val byFilter = byPatterns.filter(testNameFilter()::mayIncludeClass)
     val cause =
         when {
-            classes.none(globs::acceptsClass) -> globsCause(classes.size)
+            byGlobs.isEmpty() -> globsCause(classes.size)
+            byPatterns.isEmpty() -> patternsCause(classes.size)
+            byFilter.isEmpty() -> filterCause(classes.size)
             else -> enginesCause()
         }
     return GradleException("${e.message}: $cause", e)
@@ -25,6 +33,19 @@ internal fun MutKtTask.noTestsFailure(
 private fun MutKtTask.globsCause(classes: Int): String {
     val set = setting("includeTests", includeTests.get()) + setting("excludeTests", excludeTests.get())
     return "the test class globs leave out every test class ($classes compiled; ${set.joinToString("; ")})"
+}
+
+private fun MutKtTask.patternsCause(classes: Int): String {
+    val set = setting("includes", testClassIncludes.get()) + setting("excludes", testClassExcludes.get())
+    return "the Test task's include and exclude patterns leave out every test class " +
+        "($classes compiled; ${set.joinToString("; ")})"
+}
+
+private fun MutKtTask.filterCause(classes: Int): String {
+    val set =
+        setting("includeTestsMatching", testIncludePatterns.get()) +
+            setting("excludeTestsMatching", testExcludePatterns.get())
+    return "the Test task's filter leaves out every test class ($classes compiled; ${set.joinToString("; ")})"
 }
 
 private fun MutKtTask.enginesCause(): String {
