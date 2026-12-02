@@ -18,7 +18,7 @@ plugins {
 ./gradlew mutkt
 ```
 
-The task runs your tests once on the original classes, then once per mutant, and prints the score and the surviving mutants in the build log ([a sample report](getting-started.md#run)). Reports land in `build/reports/mutkt/`: `mutation-report.html` (one offline page), `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0, for GitHub code scanning) and `mutkt.txt` (the printed summary).
+The task runs your tests once on the original classes, then once per mutant, and prints the score and the surviving mutants in the build log ([a sample report](getting-started.md#run)). Reports land in `build/reports/mutkt/`: `mutation-report.html` (one offline page), `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0, for GitHub code scanning), `mutation-report.md` (a short page for a pull request comment) and `mutkt.txt` (the printed summary).
 
 ## Next
 
