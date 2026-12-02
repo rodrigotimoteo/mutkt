@@ -19,7 +19,7 @@ class KilledByHintTest {
         val id = MutantId(op, className, "add", "(II)I", 0)
         val mutant = Mutant(id, op, className, "add", "(II)I", 4, "x", "Calc.kt")
         val result = MutantResult(mutant, MutantStatus.KILLED, killedBy = killedBy, coveredBy = coveredBy)
-        return statusReason(result.copy(killKind = KillKind.ASSERTION), "x")
+        return statusReason(result.copy(killKind = KillKind.ASSERTION), "x", lineReached = false)
     }
 
     @Test

@@ -172,10 +172,14 @@ class StrykerReportWriterTest {
     }
 
     @Test
-    fun `a mutant no test reached says so`() {
+    fun `a mutant no test reached, on a line another mutant's tests did reach, says so`() {
         val reasons = byDescription(render(fixtureReport(dir)), "statusReason")
 
-        assertEquals("No test reached this code", reasons["Replaced return value"])
+        assertEquals(
+            "No test reached this part of the line: the branch or call that this mutant changes never ran " +
+                "(other code on this line did)",
+            reasons["Replaced return value"],
+        )
     }
 
     @Test
