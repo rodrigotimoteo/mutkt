@@ -134,7 +134,7 @@
             }
           },
           "status": "Survived",
-          "statusReason": "Line past the end of the source; every test class still passed. Hint: no test asserts on the computed value."
+          "statusReason": "Line past the end of the source; every test class that ran still passed. Hint: no test asserts on the computed value."
         }
       ]
     },
@@ -157,7 +157,7 @@
             }
           },
           "status": "Survived",
-          "statusReason": "No debug info; every test class still passed. Hint: no test asserts on the computed value."
+          "statusReason": "No debug info; every test class that ran still passed. Hint: no test asserts on the computed value."
         }
       ]
     },

@@ -99,6 +99,7 @@ private fun fileEntry(
     val source = sources.sourceText(className, sourceFile).orEmpty()
     val lines = source.split('\n')
     val sorted = results.sortedWith(MUTANT_ORDER)
+    // A whole-suite mutant (coveredBy null) says nothing about its line, so only named covering tests count.
     val reached = results.filter { !it.coveredBy.isNullOrEmpty() }.mapNotNull { it.mutant.line }.toSet()
     return mapOf(
         "language" to if (sourceFile?.endsWith(".java") == true) "java" else "kotlin",

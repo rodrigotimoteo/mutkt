@@ -40,13 +40,7 @@ internal class BaselineRun(
         val kept = red?.let(::withoutFailedClasses)
         val lost = "The baseline on probed classes failed ($problem); $COVERAGE_LOST"
         onWarning(
-            if (kept ==
-                null
-            ) {
-                lost
-            } else {
-                "$LEFT_OUT:${listed(red.failures) { frames(red.traces[it.test?.className]) }}"
-            },
+            if (kept == null) lost else "$LEFT_OUT:${listed(red.failures) { frames(red.traces[it.test?.className]) }}",
         )
         return kept ?: GreenBaseline(plain.elapsed, null)
     }
