@@ -58,6 +58,14 @@ private val SOURCE =
     fun callOverInt(): List<Int> = over(1)
     fun callOverString(): List<String> = over("s")
     fun callItems(): List<String> = Holder().items()
+    @JvmInline value class Names(val list: List<String>)
+    fun noUBytes(): UByteArray = UByteArray(0)
+    fun noUInts(): UIntArray = UIntArray(0)
+    fun noULongs(): ULongArray = ULongArray(0)
+    fun noUShorts(): UShortArray = UShortArray(0)
+    fun noNames(): Names = Names(emptyList())
+    fun someUBytes(): UByteArray = UByteArray(3)
+    fun someNames(): Names = Names(listOf("a"))
     class Holder { fun items(): List<String> = listOf("x") }
     """.trimIndent()
 
@@ -143,6 +151,22 @@ class EmptyReturnsOperatorTest {
     fun `other return types have no site`(method: String) {
         assertEquals(emptyList<Any>(), sites(method))
     }
+
+    // Value classes are mangled ("noUBytes-xyz"): the underlying empty array or list is returned unboxed.
+    @ParameterizedTest
+    @ValueSource(strings = ["noUBytes", "noUInts", "noULongs", "noUShorts", "noNames"])
+    fun `an empty value class over an array or collection is not a site`(method: String) {
+        assertEquals(emptyList<Any>(), mangledSites(method))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["someUBytes", "someNames"])
+    fun `a value class over a non-empty value is still a site`(method: String) {
+        assertEquals(1, mangledSites(method).size)
+    }
+
+    private fun mangledSites(method: String) =
+        discover(file, EmptyReturnsOperator).filter { it.methodName.substringBefore('-') == method }
 
     @Test
     fun `a non-null String return becomes the empty string`() {

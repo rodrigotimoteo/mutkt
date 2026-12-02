@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.asm.filters
 import com.github.rodrigotimoteo.mutkt.asm.ToyOperator
 import com.github.rodrigotimoteo.mutkt.asm.discover
 import com.github.rodrigotimoteo.mutkt.asm.info
+import com.github.rodrigotimoteo.mutkt.asm.isMutable
 import com.github.rodrigotimoteo.mutkt.asm.mutate
 import com.github.rodrigotimoteo.mutkt.asm.parse
 import com.github.rodrigotimoteo.mutkt.asm.toBytes
@@ -27,10 +28,10 @@ class InlinedBodyFilterTest {
     private val noLookup: (String) -> ByteArray? = { null }
 
     @Test
-    fun `the original inline function keeps its body`() {
-        assertEquals(emptyList<String>(), InlinedBodyFilter.noiseIn(classes, "SourceKt", "twice"))
-        assertEquals(emptyList<String>(), InlinedBodyFilter.noiseIn(classes, "SourceKt", "clamp"))
-        assertEquals(emptyList<String>(), InlinedBodyFilter.noiseIn(classes, "SourceKt", "getDbl"))
+    fun `the original inline function is not mutable, so its body is never analysed`() {
+        listOf("twice", "clamp", "getDbl").forEach { name ->
+            assertEquals(false, isMutable(parse(file).methods.single { it.name == name }), name)
+        }
     }
 
     @Test

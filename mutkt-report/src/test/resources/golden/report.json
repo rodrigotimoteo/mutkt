@@ -13,7 +13,7 @@
     "omittedByCap": 2
   },
   "files": {
-    "demo/Bare": {
+    "demo/Bare.kt": {
       "language": "kotlin",
       "source": "",
       "mutants": []
@@ -116,7 +116,7 @@
             }
           },
           "status": "NoCoverage",
-          "statusReason": "No test reached this code",
+          "statusReason": "No test reached this part of the line: the branch or call that this mutant changes never ran (other code on this line did)",
           "coveredBy": []
         },
         {

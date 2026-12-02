@@ -5,16 +5,14 @@ import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.MethodNode
 
 /**
- * The body of an inline function copied into a caller. An inline function's own method carries the same marker
- * for its whole body, which is user code, as are lambda bodies inside any copy. A regular method named like the
- * inline function it calls has no such marker of its own, so its copy is noise.
+ * The body of an inline function copied into a caller: the code whose innermost kotlinc marker is a `$i$f$` one,
+ * and the loop of an @InlineOnly function, which has no marker ([inlineOnlyLoopBodies]). Lambda bodies inside
+ * any copy are user code. A user-defined inline function's own method is not analysed at all (`isMutable`).
  */
 internal object InlinedBodyFilter : SiteFilter {
     override fun noise(
         className: String,
         method: MethodNode,
-    ): Set<AbstractInsnNode> {
-        val own = (FUNCTION_MARKER + method.name).takeIf { isInlineFunctionOriginal(method) }
-        return innermostMarkers(method).filterValues { it.startsWith(FUNCTION_MARKER) && it != own }.keys.toSet()
-    }
+    ): Set<AbstractInsnNode> =
+        innermostMarkers(method).filterValues { it.startsWith(FUNCTION_MARKER) }.keys + inlineOnlyLoopBodies(method)
 }

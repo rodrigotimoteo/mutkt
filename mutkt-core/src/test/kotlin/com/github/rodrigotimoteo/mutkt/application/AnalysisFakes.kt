@@ -43,6 +43,7 @@ internal class FakeGenerator(
     private val mutants: List<Mutant>,
     private val failing: Set<Mutant> = emptySet(),
     private val failure: Throwable = IllegalStateException("cannot materialize"),
+    private val unplaced: Set<String> = emptySet(),
 ) : MutantGenerator {
     val discovered = ConcurrentLinkedQueue<List<String>>()
     val known = ConcurrentLinkedQueue<List<String>>()
@@ -61,7 +62,8 @@ internal class FakeGenerator(
         return mutant.id.toString().toByteArray()
     }
 
-    override fun sourceFile(target: ClassFile): String = target.name.substringAfterLast('.') + ".kt"
+    override fun sourceFile(target: ClassFile): String? =
+        if (target.name in unplaced) null else target.name.substringAfterLast('.') + ".kt"
 }
 
 /** Returns [probes] and the [probed] classes, and records what it was asked to instrument. */

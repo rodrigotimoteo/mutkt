@@ -22,6 +22,8 @@ import org.objectweb.asm.tree.TypeInsnNode
 
 private const val STRING = "Ljava/lang/String;"
 
+private val UNSIGNED_ARRAYS = setOf("kotlin/UByteArray", "kotlin/UShortArray", "kotlin/UIntArray", "kotlin/ULongArray")
+
 /** Replaces a returned array, List, Set, Map or Collection with an empty one, and a non-null String with "". */
 internal object EmptyReturnsOperator : Operator {
     override val id = OperatorId("empty-returns")
@@ -70,10 +72,24 @@ internal object EmptyReturnsOperator : Operator {
         values: ReturnedValues,
     ): Boolean =
         when (val pusher = values.pusher(ret)) {
-            is MethodInsnNode -> pusher.isEmptyFactoryCall()
+            is MethodInsnNode -> pusher.isEmptyFactoryCall() || wrapsEmpty(pusher, values)
             is TypeInsnNode -> pusher.opcode == ANEWARRAY && values.pusher(pusher)?.opcode == ICONST_0
             is IntInsnNode -> pusher.opcode == NEWARRAY && values.pusher(pusher)?.opcode == ICONST_0
             is LdcInsnNode -> pusher.cst == ""
             else -> false
         }
+
+    // A value class is erased to its underlying value, so its `constructor-impl` call returns what it takes: an
+    // unsigned array of size 0 (`UByteArray(0)`), or a wrapped value that is itself already empty.
+    private fun wrapsEmpty(
+        call: MethodInsnNode,
+        values: ReturnedValues,
+    ): Boolean {
+        val argument = Type.getArgumentTypes(call.desc).singleOrNull()
+        return when {
+            call.name != "constructor-impl" || argument == null -> false
+            argument == Type.INT_TYPE -> call.owner in UNSIGNED_ARRAYS && values.pusher(call)?.opcode == ICONST_0
+            else -> argument == Type.getReturnType(call.desc) && returnsEmptyAlready(call, values)
+        }
+    }
 }

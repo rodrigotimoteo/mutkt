@@ -31,7 +31,7 @@ fun unit(): Nothing = throw UnsupportedOperationException()
 
 private val UNMUTATED =
     listOf(
-        UnmutatedClass("demo.Bare", null),
+        UnmutatedClass("demo.Bare", "Bare.kt"),
         UnmutatedClass("demo.Calc\$Companion", "Calc.kt"),
         UnmutatedClass("demo.ShapesKt", "Shapes.kt"),
         UnmutatedClass("demo.Square", "Shapes.kt"),

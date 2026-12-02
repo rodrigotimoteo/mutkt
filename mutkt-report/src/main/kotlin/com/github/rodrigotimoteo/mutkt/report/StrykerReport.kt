@@ -99,10 +99,14 @@ private fun fileEntry(
     val source = sources.sourceText(className, sourceFile).orEmpty()
     val lines = source.split('\n')
     val sorted = results.sortedWith(MUTANT_ORDER)
+    val reached = results.filter { !it.coveredBy.isNullOrEmpty() }.mapNotNull { it.mutant.line }.toSet()
     return mapOf(
         "language" to if (sourceFile?.endsWith(".java") == true) "java" else "kotlin",
         "source" to source,
-        "mutants" to sorted.zip(occurrences(sorted)) { result, occurrence -> mutant(result, lines, occurrence) },
+        "mutants" to
+            sorted.zip(occurrences(sorted)) { result, occurrence ->
+                mutant(result, lines, occurrence, result.mutant.line in reached)
+            },
     )
 }
 
@@ -134,6 +138,7 @@ private fun mutant(
     result: MutantResult,
     lines: List<String>,
     occurrence: String,
+    lineReached: Boolean,
 ): Map<String, Any?> {
     val mutant = result.mutant
     return buildMap {
@@ -144,7 +149,7 @@ private fun mutant(
         put("status", status(result.status))
         // The viewer shows statusReason with the mutant, so the change and a survivor's hint land there. No
         // "replacement": the viewer puts it in place of the location, here the whole line.
-        statusReason(result, changePhrase(mutant))?.let { put("statusReason", it) }
+        statusReason(result, changePhrase(mutant), lineReached)?.let { put("statusReason", it) }
         result.killedBy?.let { put("killedBy", listOf(it)) }
         result.coveredBy?.let { put("coveredBy", it) }
     }

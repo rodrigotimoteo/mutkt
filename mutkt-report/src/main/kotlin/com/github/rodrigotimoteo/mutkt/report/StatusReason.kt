@@ -6,18 +6,27 @@ import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 
 private const val MAX_NAMED_TESTS = 3
 
+// Coverage is per instruction, so an untaken branch, a lazy default or a catch block can sit on a line that ran.
+private const val PARTLY_REACHED =
+    "No test reached this part of the line: the branch or call that this mutant changes never ran " +
+        "(other code on this line did)"
+
 private val TEST_SUFFIXES = listOf("Test", "Tests", "Spec")
 
-/** The viewer's statusReason for [result], whose mutant made the [change]; null when there is nothing to say. */
+/**
+ * The viewer's statusReason for [result], whose mutant made the [change]; null when there is nothing to say.
+ * [lineReached] is true when a test reached another mutant on the same line.
+ */
 internal fun statusReason(
     result: MutantResult,
     change: String,
+    lineReached: Boolean,
 ): String? =
     result.detail
         ?: result.killedBy?.let { "Killed by $it${kind(result.killKind)}${alsoCovered(result, it)}" }
         ?: when (result.status) {
             MutantStatus.SURVIVED -> survived(result, change)
-            MutantStatus.NO_COVERAGE -> "No test reached this code"
+            MutantStatus.NO_COVERAGE -> if (lineReached) PARTLY_REACHED else "No test reached this code"
             else -> null
         }
 
