@@ -1,10 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
-import java.io.ByteArrayInputStream
 import java.net.URL
 import java.net.URLClassLoader
-import java.net.URLConnection
-import java.net.URLStreamHandler
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.CodeSigner
@@ -55,22 +52,7 @@ internal class MutantClassLoader(
         return CodeSource(location.toUri().toURL(), null as Array<CodeSigner>?)
     }
 
-    // A class file a test reads as a resource must be the definition loadClass gives, never a parent copy.
-    private val classBytes =
-        object : URLStreamHandler() {
-            override fun openConnection(url: URL): URLConnection =
-                object : URLConnection(url) {
-                    override fun connect() = Unit
-
-                    private val bytes = mutatedClasses.getValue(classNameOf(url.path))
-
-                    override fun getInputStream() = ByteArrayInputStream(bytes)
-
-                    override fun getContentLength() = bytes.size
-
-                    override fun getContentLengthLong() = bytes.size.toLong()
-                }
-        }
+    private val resources = ClassResources(this.mutatedClasses, ::findResource)
 
     private fun classNameOf(resource: String) = resource.removePrefix("/").removeSuffix(CLASS_SUFFIX).replace('/', '.')
 
@@ -78,17 +60,16 @@ internal class MutantClassLoader(
     private fun isMapped(resource: String) =
         !resource.startsWith("/") && resource.endsWith(CLASS_SUFFIX) && classNameOf(resource) in mutatedClasses
 
-    // URL(..., handler) is deprecated since JDK 20 but URL.of does not exist on 17.
-    @Suppress("DEPRECATION")
     override fun getResource(name: String): URL? =
-        if (isMapped(name)) URL("mutkt-class", null, -1, "/$name", classBytes) else super.getResource(name)
+        if (isMapped(name)) resources.url(name, classNameOf(name)) else super.getResource(name)
 
     override fun getResources(name: String): Enumeration<URL> =
-        if (isMapped(name)) Collections.enumeration(listOfNotNull(getResource(name))) else super.getResources(name)
+        if (isMapped(name)) Collections.enumeration(listOf(getResource(name))) else super.getResources(name)
 
     override fun close() {
         closed = true
         super.close()
+        resources.close()
     }
 
     private companion object {
