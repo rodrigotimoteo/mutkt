@@ -70,7 +70,6 @@ public class RunMutationAnalysis(
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
         val bound = timeout.ceiling()
         val unmutated = unmutated(targets, mutants)
-        val logOnly = generator.logOnlySkipped
         if (mutants.isEmpty()) {
             if (targets.isNotEmpty()) onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
             return MutationReport(
@@ -78,7 +77,7 @@ public class RunMutationAnalysis(
                 omitted,
                 timeout = bound,
                 unmutated = unmutated,
-                logOnlySkipped = logOnly,
+                logOnlySkipped = generator.logOnlySkipped,
             ).also(writer::write)
         }
         val instrumented = instrumenter.instrument(classes, mutants)
@@ -96,7 +95,16 @@ public class RunMutationAnalysis(
         val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline)
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
-        return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated, logOnly).also(writer::write)
+        return MutationReport(
+            evaluated.map {
+                it.result
+            },
+            omitted,
+            cap,
+            bound,
+            unmutated,
+            generator.logOnlySkipped,
+        ).also(writer::write)
     }
 
     // Not an error: a module of generated or constant-only classes is legitimate, but a silent exit 0 reads as a bug.
