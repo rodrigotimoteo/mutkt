@@ -82,9 +82,9 @@ class KotlinNullabilityShapesTest {
     }
 
     @Test
-    fun `a JvmStatic companion function and its static delegate both return ""`() {
+    fun `a JvmStatic companion function returns "" and its static forwarder does not`() {
         assertEquals(
-            listOf("empty-returns Owner.make areturn -> \"\"", "empty-returns Owner\$Companion.make areturn -> \"\""),
+            listOf("empty-returns Owner\$Companion.make areturn -> \"\""),
             mutants("Owner", "Owner\$Companion"),
         )
     }

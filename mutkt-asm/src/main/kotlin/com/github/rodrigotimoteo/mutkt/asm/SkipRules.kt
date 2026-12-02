@@ -47,7 +47,8 @@ internal fun isMutable(method: MethodNode): Boolean =
  * class, the members javac or kotlinc generates for an enum class, the forwarders of an interface implemented `by` a
  * delegate, the `@JvmOverloads` overloads, the kotlinx.serialization plugin's serializer accessors, the
  * kotlin-parcelize plugin's Parcelable members, the static wrappers that convert a function value to a Java SAM
- * interface and the forwarders of callable references converted to a Java SAM, and none of a SAM adapter, a
+ * interface, the forwarders of callable references converted to a Java SAM and the static forwarders of
+ * `@JvmStatic` companion members, and none of a SAM adapter, a
  * callable-reference class, a plugin-generated serializer or Parcelable creator, or a class declared in an inline
  * function ([InlineTemplates]). kotlinc (K2, and K1 with the JVM IR backend) writes no line number into data
  * members and forwarders; a member the user declares has its own.
@@ -70,6 +71,7 @@ internal fun ClassNode.mutableMethods(templates: InlineTemplates): List<MethodNo
                         isGeneratedSerializerAccessor(it) ||
                             isParcelizeMember(it) ||
                             isSamWrapper(it) ||
+                            isCompanionForwarder(name, it) ||
                             isReferenceForwarder(it)
                     )
             )

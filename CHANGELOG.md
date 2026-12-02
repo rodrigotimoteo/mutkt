@@ -22,6 +22,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - A run whose target classes all yield no mutant (generated classes, excluded or suppressed code, classes without mutable code) warns `targetClasses matched N classes, but none produced a mutant` and points to the report's unmutated list, instead of ending with `Mutants: 0` alone.
 - A survivor's `statusReason` for a return replaced inside a lambda starts with `in a lambda body,`.
 
+### Fixed
+
+- The static method kotlinc writes in a class for a `@JvmStatic` member of its companion (`companion object { @JvmStatic fun versionedPath(path: String) = ... }`, also a `@JvmStatic` property accessor) only forwards to the companion's method, so its mutants repeated the companion's and, when no test reached the forwarder, were reported `NO_COVERAGE` at line 1 although the companion's were killed. The forwarder is no longer mutated; the companion's method is, and so is a static method that does more than forward ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
+
 ## [0.6.1-rc.1] - 2026-12-02
 - `since` (`mutkt { since = "origin/master" }` or `-Pmutkt.since=origin/master`): mutate only the classes whose source file changed against a git ref, plus uncommitted changes, so a pull request job costs what the pull request touches. The summary counts the classes left out (`Classes not changed since origin/master: 41`), a task with `since` is never up to date, and a missing git, a project outside a repository or an unknown ref fails with one message. Results of mutants that did not run stay in the history ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
 

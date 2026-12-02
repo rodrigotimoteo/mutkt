@@ -79,11 +79,11 @@ class DefaultForwardersTest {
         assertTrue(found.isNotEmpty() && found.all { it.endsWith("(II)I") }, found.toString())
     }
 
-    // The companion's overloads have no lines; the static overloads of the outer class have the function's line.
+    // The outer class's static make only forwards to the companion's (JvmStatic), so it has none either.
     @Test
-    fun `companion overloads have no sites and the outer static ones keep theirs`() {
+    fun `companion overloads and the outer static forwarder have no sites`() {
         assertEquals(setOf("make(IJ)Ljava/lang/String;"), sites("Scanner\$Companion", "make"))
-        assertTrue(sites("Scanner", "make").isNotEmpty())
+        assertEquals(emptySet<String>(), sites("Scanner", "make"))
     }
 
     // Constructors are never mutated, overloads included.
