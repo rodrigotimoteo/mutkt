@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Fixed
 
+- A mutant was KILLED when a test failed with a `ClassNotFoundException` that came from the test JVM's state, not from the mutant. JVM-wide caches, such as the ImageIO plugin registry or a `ServiceLoader` result, keep the class loader of the run that filled them, which is closed after that run, so a later mutant run in the same child could not load classes lazily; Kotest then reported the failed spec construction as the synthetic test `<Spec>.SpecInstantiationException` and credited the kill to it. A test that fails with a `ClassNotFoundException` in its cause chain is no longer a kill: on a reused child the mutant runs again on a fresh child, whose result counts, and a failure that stays is ERROR `<test> failed on a class that cannot be found: <exception>`. The baseline is unchanged ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md)).
 - The overloads `@JvmOverloads` generates are also skipped when they start with the null checks of their non-null reference parameters (`Intrinsics.checkNotNullParameter`). The previous filter required every instruction before the `$default` call to be a load or a constant, so an overload such as `scan(scope: String)` of `scan(scope: String, extra: List<String> = emptyList())` was still mutated and reported at line 1 of the file ([docs/operators.md](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
 
 ### Added

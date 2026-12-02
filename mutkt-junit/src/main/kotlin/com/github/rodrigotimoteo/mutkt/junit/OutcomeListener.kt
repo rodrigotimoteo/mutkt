@@ -26,6 +26,10 @@ internal class OutcomeListener(
     var trace: String? = null
         private set
 
+    // Names the first class the failed test could not find, or is null: its loader or JVM is broken, not detecting.
+    var missingClass: String? = null
+        private set
+
     override fun executionStarted(id: TestIdentifier) {
         if (id.isTest) started++
     }
@@ -38,6 +42,10 @@ internal class OutcomeListener(
             killedBy = label(name(id))
             cause = result.throwable.map { describe(it) }.orElse(null)
             kind = kindOf(result.throwable.orElse(null))
+            missingClass =
+                chain(result.throwable.orElse(null))
+                    .firstOrNull { it is ClassNotFoundException }
+                    ?.let { "$killedBy failed on a class that cannot be found: ${describe(it)}" }
             if (traced) trace = result.throwable.map { it.boundedTrace() }.orElse(null)
         }
     }
@@ -46,11 +54,13 @@ internal class OutcomeListener(
     // Kotest, Mockito verification) all match it. Wrappers (an ExecutionException from a future) hide it in the cause
     // chain, which is walked to a bound because a chain can loop.
     private fun kindOf(throwable: Throwable?): KillKind =
-        if (generateSequence(throwable) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is AssertionError }) {
+        if (chain(throwable).any { it is AssertionError }) {
             KillKind.ASSERTION
         } else {
             KillKind.EXCEPTION
         }
+
+    private fun chain(throwable: Throwable?) = generateSequence(throwable) { it.cause }.take(MAX_CAUSE_DEPTH)
 
     private fun name(id: TestIdentifier): String =
         when (val source = id.source.orElse(null)) {

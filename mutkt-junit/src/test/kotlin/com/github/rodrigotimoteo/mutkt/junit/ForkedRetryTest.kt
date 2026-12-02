@@ -50,6 +50,22 @@ class ForkedRetryTest {
         assertEquals(2, pool.startedChildren)
     }
 
+    // ImageIO's registry, a ServiceLoader cache or a JDBC driver registered by an earlier run keeps its closed class
+    // loader, so a later run in that child cannot find a class the first one could.
+    @Test
+    fun `a class that cannot be found in a reused child is retried on a fresh child, whose result counts`() {
+        val test =
+            "class CalcTest { @Test fun adds() { val props = System.getProperties(); " +
+                "if (props[\"mutkt.stale\"] != null) throw NoClassDefFoundError(\"a/Missing\")" +
+                ".apply { initCause(ClassNotFoundException(\"a.Missing\")) }; " +
+                "props[\"mutkt.stale\"] = \"yes\"; assertEquals(5, Calc().add(2, 3)) } }"
+        val pool = pool(test)
+        assertEquals(Outcome.Survived, pool.run(mutantOf(), mutantBytes(CALC), 60.seconds))
+
+        assertKilledBy("CalcTest.adds", pool.run(mutantOf(), mutantBytes(), 60.seconds))
+        assertEquals(2, pool.startedChildren)
+    }
+
     @Test
     fun `a timeout in a reused child is not retried here, since the use case confirms every timeout`() {
         val test =

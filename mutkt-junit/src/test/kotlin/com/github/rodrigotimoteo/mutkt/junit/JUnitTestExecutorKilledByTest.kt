@@ -5,6 +5,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 private const val PARAMS_IMPORTS = "import org.junit.jupiter.params.*\nimport org.junit.jupiter.params.provider.*\n"
@@ -124,6 +125,28 @@ class JUnitTestExecutorKilledByTest {
     @Test
     fun `an exception that is not an assertion kills as an exception`() {
         val tests = "class CalcTest { @Test fun adds() { listOf(1)[Calc().add(1, 1) - 2] } }"
+        assertEquals(KillKind.EXCEPTION, kindOf(killedBy(tests)))
+    }
+
+    // A class a mutant run cannot find says the loader or the JVM is in a bad state, not that the mutant is detected.
+    @Test
+    fun `a test that fails on a class that cannot be found is a load error, not a kill`() {
+        val tests =
+            "class CalcTest { @Test fun adds() { if (Calc().add(1, 1) != 2) " +
+                "throw java.lang.reflect.InvocationTargetException(NoClassDefFoundError(\"a/Missing\")" +
+                ".initCause(ClassNotFoundException(\"a.Missing\"))) } }"
+        val outcome = killedBy(tests)
+        assertTrue(
+            outcome is Outcome.LoadError && "ClassNotFoundException: a.Missing" in outcome.message,
+            outcome.toString(),
+        )
+    }
+
+    @Test
+    fun `a static initializer that throws still kills`() {
+        val tests =
+            "object Boom { init { error(\"boom\") } }\n" +
+                "class CalcTest { @Test fun adds() { if (Calc().add(1, 1) != 2) Boom.toString() } }"
         assertEquals(KillKind.EXCEPTION, kindOf(killedBy(tests)))
     }
 
