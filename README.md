@@ -2,13 +2,13 @@
 
 Mutation testing for Kotlin/JVM and Android. Add the Gradle plugin, run your existing JUnit tests against mutated bytecode, get a mutation score. No test changes.
 
-**Status:** 0.6.0, a full rebuild with Android support, is on Maven Central and the Gradle Plugin Portal. The previous implementation is tag `v0.3.3` (branch `old-master`); [docs/migration.md](docs/migration.md) lists what changed. See [getting started](docs/getting-started.md) to apply the plugin.
+**Status:** pre-1.0. Releases are on Maven Central and the [Gradle Plugin Portal](https://plugins.gradle.org/plugin/io.github.rodrigotimoteo.mutkt); the latest version is the top entry of the [changelog](CHANGELOG.md). The previous implementation is tag `v0.3.3` (branch `old-master`); [docs/migration.md](docs/migration.md) lists what changed.
 
 ## Quick start
 
 Supported: JDK 17 and 21, Gradle 8.11 or later (including 9.x), and Android unit tests on AGP 8.4 through 9.x ([Android setup](docs/ANDROID.md)). Instrumented Android tests are not supported.
 
-In `build.gradle.kts` of a project that applies `kotlin("jvm")`, `java` or an Android plugin and has JUnit 5 tests:
+In `build.gradle.kts` of a project that applies `kotlin("jvm")`, `java` or an Android plugin and has JUnit 5 tests, replace `<version>` with the latest release:
 
 ```kotlin
 plugins {
@@ -20,21 +20,47 @@ plugins {
 ./gradlew mutkt
 ```
 
-The score and the surviving mutants are printed in the build log. Reports land in `build/reports/mutkt/`: `mutation-report.html` (one offline page), `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0, for GitHub code scanning) and `mutkt.txt` (the printed summary).
+The task runs your tests once on the original classes, then once per mutant, and prints the score and the surviving mutants:
+
+```text
+Mutation report
+Mutants: 16
+  KILLED       13
+  SURVIVED     2
+  TIMEOUT      1
+  NO_COVERAGE  0
+  ERROR        0
+Killed 13 (assertions 11, exceptions 2)
+Score: 87.5% (13 killed, 1 timed out)
+
+Class                Detected  Score
+com.example.Parser       9/10  90.0%
+com.example.Pricing       5/6  83.3%
+
+Survivors (2 in 2 methods)
+com.example.Parser.parse(Ljava/lang/String;)I  1 survivor, covered by ParserTest
+  line 42  negate-conditionals  ifeq -> ifne
+        41 | val text = input.trim()
+    >   42 | if (text.isEmpty()) {
+...
+```
+
+Reports land in `build/reports/mutkt/`: `mutation-report.html` (one offline page), `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0, for GitHub code scanning) and `mutkt.txt` (the printed summary). A survivor is a change to your code that no test noticed; [getting started](docs/getting-started.md) covers reading the report, Groovy DSL and CI.
 
 ## Benchmark
 
-How MutKt does on 10 real open-source repos, with mutant counts, scores and wall times: [docs/benchmark.md](docs/benchmark.md).
+MutKt 0.6.1 produced reports for 111 public Kotlin projects, 31,584 mutants in all, each run on a slice of one module with the project's own tests: [docs/benchmark-0.6.1.md](docs/benchmark-0.6.1.md). The 0.6.0 gate repos are in [docs/benchmark.md](docs/benchmark.md).
 
 ## Docs
 
 The guides and the API reference are published at <https://rodrigotimoteo.github.io/mutkt/>.
 
 - [Getting started](docs/getting-started.md)
+- [Android](docs/ANDROID.md)
 - [DSL reference](docs/dsl.md)
 - [Operators](docs/operators.md)
 - [FAQ](docs/faq.md)
-- [Migrating from 0.3.x](docs/migration.md)
+- [Migration](docs/migration.md)
 - [API reference](https://rodrigotimoteo.github.io/mutkt/api/)
 
 Contributor and agent rules: [AGENTS.md](AGENTS.md). License: [LICENSE](LICENSE).

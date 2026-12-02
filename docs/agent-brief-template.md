@@ -3,7 +3,7 @@
 Subagents start cold. Copy this, fill every field, paste into the Agent prompt.
 
 ```
-GOAL: <one sentence; link ROD-n>
+GOAL: <one sentence; link the issue>
 TIER: worker | implementer | deep   (from the issue label)
 FILES IN SCOPE: <exact paths to create/edit; read-only references>
 MUST NOT CHANGE: <modules, public API, other tasks' files>

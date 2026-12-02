@@ -14,7 +14,6 @@ exclude_docs: |
   adr/
   rc-evidence/
   agent-brief-template.md
-  orchestrator-prompt.md
   rc-checklist.md
   parity.md
   dogfood.md
@@ -30,7 +29,8 @@ nav:
   - Operators: operators.md
   - FAQ: faq.md
   - Benchmark: benchmark.md
-  - Migration from 0.3.x: migration.md
+  - Benchmark, 0.6.1: benchmark-0.6.1.md
+  - Migration: migration.md
   - Changelog: changelog.md
   # Dokka output the docs workflow copies in after this build, so strict mode cannot check a relative path.
   - API reference: https://rodrigotimoteo.github.io/mutkt/api/

@@ -126,8 +126,8 @@ Types with a report: jvm-lib 47, android-lib 42, android-app 13, gradle-plugin 7
 | [scrimage](https://github.com/sksamuel/scrimage) | jvm-lib | :scrimage-filters | 300 | 169 | 92 | 31 | 8 | 0 | 59.0% | 3.3 | PASS |
 | [sdmaid-se](https://github.com/d4rken-org/sdmaid-se) | android-lib | :app-common-data | 44 | 7 | 0 | 37 | 0 | 0 | 15.9% | 5.0 | PASS |
 | [segment](https://github.com/segmentio/analytics-kotlin) | jvm-lib | :core | 527 | 339 | 44 | 144 | 0 | 0 | 64.3% | 18.0 | PASS |
-| [sentry-java](https://github.com/getsentry/sentry-java) | jvm-lib | :sentry | 1120 | 817 | 91 | 201 | 9 | 2 | 73.9% | 18.2 | PASS |
-| [shadow](https://github.com/GradleUp/shadow) | gradle-plugin | : | 446 | 260 | 42 | 144 | 0 | 0 | 58.3% | 5.7 | PASS |
+| [sentry-java](https://github.com/getsentry/sentry-java) | jvm-lib | :sentry | 1120 | 814 | 94 | 201 | 9 | 2 | 73.6% | 18.0 | PASS |
+| [shadow](https://github.com/GradleUp/shadow) | gradle-plugin | : | 428 | 250 | 39 | 137 | 0 | 2 | 58.7% | 5.7 | PASS |
 | [signal](https://github.com/signalapp/Signal-Android) | jvm-lib | :core:util-jvm | 164 | 98 | 25 | 18 | 23 | 0 | 73.8% | 5.2 | PASS |
 | [simplenote-android](https://github.com/Automattic/simplenote-android) | android-app | :Simplenote | 91 | 59 | 8 | 24 | 0 | 0 | 64.8% | 2.0 | PASS |
 | [skrapeit](https://github.com/skrapeit/skrape.it) | jvm-lib | :html-parser | 289 | 221 | 59 | 9 | 0 | 0 | 76.5% | 1.9 | PASS |
@@ -183,7 +183,7 @@ Types with a report: jvm-lib 47, android-lib 42, android-app 13, gradle-plugin 7
 
 ## Aggregates
 
-- Repos with a report: 111; mutants: 31602; Killed 16692, Survived 3172, NoCoverage 11225, Timeout 463, RuntimeError 50
+- Repos with a report: 111; mutants: 31584; Killed 16679, Survived 3172, NoCoverage 11218, Timeout 463, RuntimeError 52
 - Score over all mutants: 54.4%
 - Per-repo score: median 63.8%, mean 59.4%
 - Wall time per repo (minutes, build included): median 4.1, mean 6.8
@@ -193,14 +193,14 @@ Survivors by operator:
 
 | Operator | Mutants | Survived | Survival rate | Share of survivors |
 |---|---|---|---|---|
-| negate-conditionals | 13146 | 880 | 6.7% | 27.7% |
-| conditionals-boundary | 2100 | 767 | 36.5% | 24.2% |
-| null-returns | 5090 | 423 | 8.3% | 13.3% |
-| arithmetic | 3279 | 412 | 12.6% | 13.0% |
-| true-returns | 1826 | 237 | 13.0% | 7.5% |
-| false-returns | 1766 | 174 | 9.9% | 5.5% |
-| empty-returns | 2735 | 153 | 5.6% | 4.8% |
-| return-vals | 1660 | 126 | 7.6% | 4.0% |
+| negate-conditionals | 13140 | 882 | 6.7% | 27.8% |
+| conditionals-boundary | 2097 | 767 | 36.6% | 24.2% |
+| null-returns | 5090 | 424 | 8.3% | 13.4% |
+| arithmetic | 3279 | 413 | 12.6% | 13.0% |
+| true-returns | 1823 | 235 | 12.9% | 7.4% |
+| false-returns | 1763 | 173 | 9.8% | 5.5% |
+| empty-returns | 2732 | 153 | 5.6% | 4.8% |
+| return-vals | 1660 | 125 | 7.5% | 3.9% |
 
 ### Generated-code noise
 
@@ -208,7 +208,7 @@ Survivors by operator:
 
 What the reports show, with the limit that they were produced while the filters were being merged (a repo was re-run only when its own issue required it), so the leftovers below are an upper bound for the final build:
 
-- NO_COVERAGE is 35.5% of all 31,602 mutants: code that no test of the module reaches, not generated code.
+- NO_COVERAGE is 35.5% of all 31,584 mutants: code that no test of the module reaches, not generated code.
 - 28 mutants (0.09%) sit on line 1 of their file, the signature of line-less generated code.
 - 109 mutants in `$$serializer` classes (4 repos), 20 in `$$inlined` classes (6 repos), 20 in interface `DefaultImpls` (9 repos) and 3 in a `$Creator` (1 repo) come from reports taken before those rules merged.
 
@@ -274,13 +274,12 @@ Issues the run found in MutKt, one line each with its MUTKT-n. All are fixed on 
 - MUTKT-289: the NO_COVERAGE reason said no test reached lines that tests do reach.
 - MUTKT-248: a baseline that discovers no tests now fails or warns (it reported 100% NO_COVERAGE with a green build).
 - MUTKT-278: an `engines` entry that is not on the test classpath is now named.
-- MUTKT-260: a module without test classes produced no report; it now gets one (all NO_COVERAGE) with a warning.
+- MUTKT-260: a module without test classes was analysed and every mutant was NO_COVERAGE; it is now skipped (`No test classes, nothing to analyse`) and writes no report.
 - MUTKT-263: the test JVM's Robolectric settings are logged with `--info`.
 
 ### Still open
 
 - MUTKT-229: skipping branches whose only effect is logging (Timber, `android.util.Log`, SLF4J) is in the backlog; `@SuppressMutations` is the workaround.
-- MUTKT-264: the documentation review for 0.6.1 is not done.
 
 Investigated, not changed: MUTKT-222 and MUTKT-230 were canceled.
 

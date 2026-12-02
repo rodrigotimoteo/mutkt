@@ -32,7 +32,7 @@
 
 What the reports show, with the limit that they were produced while the filters were being merged (a repo was re-run only when its own issue required it), so the leftovers below are an upper bound for the final build:
 
-- NO_COVERAGE is 35.5% of all 31,602 mutants: code that no test of the module reaches, not generated code.
+- NO_COVERAGE is 35.5% of all 31,584 mutants: code that no test of the module reaches, not generated code.
 - 28 mutants (0.09%) sit on line 1 of their file, the signature of line-less generated code.
 - 109 mutants in `$$serializer` classes (4 repos), 20 in `$$inlined` classes (6 repos), 20 in interface `DefaultImpls` (9 repos) and 3 in a `$Creator` (1 repo) come from reports taken before those rules merged.
 
@@ -98,13 +98,12 @@ Issues the run found in MutKt, one line each with its MUTKT-n. All are fixed on 
 - MUTKT-289: the NO_COVERAGE reason said no test reached lines that tests do reach.
 - MUTKT-248: a baseline that discovers no tests now fails or warns (it reported 100% NO_COVERAGE with a green build).
 - MUTKT-278: an `engines` entry that is not on the test classpath is now named.
-- MUTKT-260: a module without test classes produced no report; it now gets one (all NO_COVERAGE) with a warning.
+- MUTKT-260: a module without test classes was analysed and every mutant was NO_COVERAGE; it is now skipped (`No test classes, nothing to analyse`) and writes no report.
 - MUTKT-263: the test JVM's Robolectric settings are logged with `--info`.
 
 ### Still open
 
 - MUTKT-229: skipping branches whose only effect is logging (Timber, `android.util.Log`, SLF4J) is in the backlog; `@SuppressMutations` is the workaround.
-- MUTKT-264: the documentation review for 0.6.1 is not done.
 
 Investigated, not changed: MUTKT-222 and MUTKT-230 were canceled.
 
