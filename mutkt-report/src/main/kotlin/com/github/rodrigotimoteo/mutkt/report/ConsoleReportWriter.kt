@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.report
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
 import com.github.rodrigotimoteo.mutkt.application.port.SourceLookup
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
+import com.github.rodrigotimoteo.mutkt.domain.LOG_ONLY_RULE
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
@@ -38,6 +39,7 @@ public class ConsoleReportWriter(
         val notes = listOfNotNull(timeouts(report), omission(report), sampling(report), logOnly(report))
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
         out.appendLine("Score: ${percent(report.score)}$suffix")
+        noise(report)?.let { out.appendLine(it) }
         report.deadlineCap?.let { out.appendLine(deadlineWarning(it)) }
         report.sample?.let { out.appendLine(sampleLine(report, it)) }
         report.budget?.takeIf { it.notEvaluated > 0 }?.let { out.appendLine(budgetLine(report, it)) }
@@ -184,6 +186,16 @@ internal fun timeouts(report: MutationReport): String? {
 
 internal fun omission(report: MutationReport): String? =
     if (report.omitted == 0) null else "${report.results.size} evaluated, ${report.omitted} omitted by the cap"
+
+// The log-only sites have their own note on the score line.
+internal fun noise(report: MutationReport): String? =
+    report.skipped
+        .filterKeys { it != LOG_ONLY_RULE }
+        .entries
+        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+        .joinToString(", ") { "${it.value} ${it.key}" }
+        .takeIf { it.isNotEmpty() }
+        ?.let { "Skipped as noise: $it" }
 
 internal fun logOnly(report: MutationReport): String? =
     if (report.logOnlySkipped == 0) null else "${report.logOnlySkipped} log-only sites skipped, not scored"

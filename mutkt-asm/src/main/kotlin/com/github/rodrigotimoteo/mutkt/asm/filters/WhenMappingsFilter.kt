@@ -15,6 +15,8 @@ import org.objectweb.asm.tree.MethodNode
  * initializer, which the skip rules already ignore.
  */
 internal object WhenMappingsFilter : SiteFilter {
+    override val rule = "when plumbing"
+
     override fun noise(
         className: String,
         method: MethodNode,

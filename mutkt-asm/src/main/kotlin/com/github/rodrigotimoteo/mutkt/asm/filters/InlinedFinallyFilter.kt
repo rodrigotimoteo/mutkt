@@ -9,6 +9,8 @@ import org.objectweb.asm.tree.MethodNode
  * opportunity, applied to every copy by `mutate`, not one mutant per copy.
  */
 internal object InlinedFinallyFilter : SiteFilter {
+    override val rule = "finally copies"
+
     override fun noise(
         className: String,
         method: MethodNode,

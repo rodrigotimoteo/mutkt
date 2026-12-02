@@ -57,6 +57,7 @@ private fun config(report: MutationReport): Map<String, Any> =
             if (it.notEvaluated > 0) put("notEvaluated", it.notEvaluated)
         }
         if (report.logOnlySkipped > 0) put("logOnlySkipped", report.logOnlySkipped)
+        if (report.skipped.isNotEmpty()) put("skipped", report.skipped)
         if (report.reused > 0) put("reused", report.reused)
         report.timeout?.let {
             put("timeoutMs", it.limit.inWholeMilliseconds)

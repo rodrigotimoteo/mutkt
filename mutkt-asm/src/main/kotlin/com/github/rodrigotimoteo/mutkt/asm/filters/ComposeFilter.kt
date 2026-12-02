@@ -64,6 +64,8 @@ private val PLUGIN_OWNERS =
  * Bit operations are no operator's sites. No debug info needed.
  */
 internal object ComposeFilter : SiteFilter {
+    override val rule = "Compose plumbing"
+
     override fun noise(
         className: String,
         method: MethodNode,

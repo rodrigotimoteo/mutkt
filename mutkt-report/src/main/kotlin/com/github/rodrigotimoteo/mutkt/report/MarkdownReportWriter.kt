@@ -28,7 +28,8 @@ public class MarkdownReportWriter(
     private fun head(report: MutationReport): String {
         val notes = listOfNotNull(timeouts(report), omission(report), logOnly(report))
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
-        return "## MutKt mutation report\n\nScore: **${percent(report.score)}**$suffix\n"
+        val skipped = noise(report)?.let { "\n$it\n" }.orEmpty()
+        return "## MutKt mutation report\n\nScore: **${percent(report.score)}**$suffix\n$skipped"
     }
 
     private fun counts(report: MutationReport): String =

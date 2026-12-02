@@ -5,14 +5,9 @@ import org.objectweb.asm.Opcodes.ACC_ABSTRACT
 import org.objectweb.asm.Opcodes.ACC_BRIDGE
 import org.objectweb.asm.Opcodes.ACC_NATIVE
 import org.objectweb.asm.Opcodes.ACC_SYNTHETIC
-import org.objectweb.asm.Opcodes.NEW
-import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.ClassNode
-import org.objectweb.asm.tree.FieldInsnNode
 import org.objectweb.asm.tree.LineNumberNode
-import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
-import org.objectweb.asm.tree.TypeInsnNode
 
 private const val NO_BODY_OR_GENERATED = ACC_SYNTHETIC or ACC_BRIDGE or ACC_ABSTRACT or ACC_NATIVE
 
@@ -26,21 +21,15 @@ private val DATA_MEMBER =
             """|(toString|hashCode|equals|box|unbox|constructor)-impl\(.*|equals-impl0\(.*""",
     )
 
-// serializer(typeSerial0, ...) of a @Serializable class's companion (or object), and the generatedSerializer of
-// @KeepGeneratedSerializer, which kotlinc suffixes with the module name.
-private const val KSERIALIZER = "Lkotlinx/serialization/KSerializer;"
-private val SERIALIZER_ACCESSOR = Regex("""(serializer|generatedSerializer(\$.+)?)\(($KSERIALIZER)*\)$KSERIALIZER""")
-
 /**
  * False for compiler-generated methods, methods without code, initializers and user-defined inline functions.
  * An inline body is exercised only through copies in callers, which the noise filters leave alone, so mutants of
  * the original method would survive for tests that never reach it. Needs debug info (the marker is a local).
  */
-internal fun isMutable(method: MethodNode): Boolean =
-    (method.access and NO_BODY_OR_GENERATED) == 0 &&
-        method.name != "<init>" &&
-        method.name != "<clinit>" &&
-        !isInlineFunctionOriginal(method)
+internal fun isMutable(method: MethodNode): Boolean = hasCode(method) && !isInlineFunctionOriginal(method)
+
+private fun hasCode(method: MethodNode) =
+    (method.access and NO_BODY_OR_GENERATED) == 0 && method.name != "<init>" && method.name != "<clinit>"
 
 /**
  * The [isMutable] methods of this class, minus the members kotlinc generates for a data class, data object, value
@@ -57,64 +46,70 @@ internal fun isMutable(method: MethodNode): Boolean =
  * recognised by their bodies, the last three only in a class with `@kotlin.Metadata`. Parcelable members are
  * recognised by the class's `@Parcelize` (kept in bytecode).
  */
-internal fun ClassNode.mutableMethods(templates: InlineTemplates): List<MethodNode> {
-    if (isGeneratedClass() || templates.isTemplate(this)) return emptyList()
+internal fun ClassNode.mutableMethods(templates: InlineTemplates): List<MethodNode> = triage(templates).mutable
+
+/** The [mutableMethods], and every other method with code under the name of the rule that left it out. */
+internal data class MethodTriage(
+    val mutable: List<MethodNode>,
+    val skipped: List<Pair<String, MethodNode>>,
+)
+
+internal fun ClassNode.triage(templates: InlineTemplates): MethodTriage {
+    val withCode = methods.filter(::hasCode)
+    classRule(templates)?.let { rule ->
+        return MethodTriage(emptyList(), withCode.filter(::isMutable).map { rule to it })
+    }
     val kotlin = info().isKotlin
     val recognises = kotlin && methods.any { it.hasLines() }
-    return methods.filter {
-        isMutable(it) &&
-            !(recognises && isGeneratedMember(it)) &&
-            !isGeneratedEnumMember(it) &&
-            !(
-                kotlin &&
-                    (
-                        isGeneratedSerializerAccessor(it) ||
-                            isParcelizeMember(it) ||
-                            isSamWrapper(it) ||
-                            isCompanionForwarder(name, it) ||
-                            isReferenceForwarder(it)
-                    )
-            )
-    }
+    val rules =
+        withCode.associateWith {
+            if (isInlineFunctionOriginal(it)) INLINE_FUNCTIONS else rule(it, kotlin, recognises)
+        }
+    return MethodTriage(
+        rules.filterValues { it == null }.keys.toList(),
+        rules.mapNotNull { (method, rule) -> rule?.let { it to method } },
+    )
 }
 
-// The plugin's X$$serializer; a user-written KSerializer does not implement GeneratedSerializer.
-private fun ClassNode.isGeneratedSerializer() =
-    "kotlinx/serialization/internal/GeneratedSerializer" in interfaces.orEmpty()
+private const val DATA_MEMBERS = "data class members"
+private const val ENUM_MEMBERS = "enum members"
+private const val FORWARDERS = "forwarders"
+private const val INLINE_FUNCTIONS = "inline functions"
+private const val PLUGIN_MEMBERS = "plugin members"
+private const val SAM_WRAPPERS = "SAM wrappers"
 
-// The plugin gives its accessors the class declaration's line, so only the body tells them from a user's
-// serializer(): it reads the X$$serializer of the companion's own class or the synthetic cached serializer, which
-// source code cannot name, or builds a sealed interface's SealedClassSerializer.
-private fun ClassNode.isGeneratedSerializerAccessor(method: MethodNode): Boolean {
-    val own = name.substringBeforeLast('$') + "\$\$serializer"
-    return SERIALIZER_ACCESSOR.matches(method.name + method.desc) &&
-        method.instructions.any { it.readsPluginSerializer(own) }
-}
-
-private fun AbstractInsnNode.readsPluginSerializer(own: String) =
-    when (this) {
-        is FieldInsnNode -> owner == own
-        is TypeInsnNode -> opcode == NEW && (desc == own || desc == "kotlinx/serialization/SealedClassSerializer")
-        is MethodInsnNode -> name == "get\$cachedSerializer"
-        else -> false
+private fun ClassNode.classRule(templates: InlineTemplates) =
+    when {
+        isGeneratedClass() -> "generated classes"
+        templates.isTemplate(this) -> "inline templates"
+        else -> null
     }
 
-// A function value converted to a SAM interface is wrapped in a synthetic Caller$sam$Iface$0 whose
-// equals, hashCode and getFunctionDelegate are generated, and so is the call it forwards.
-private fun ClassNode.isSamAdapter() =
-    access and ACC_SYNTHETIC != 0 && "kotlin/jvm/internal/FunctionAdapter" in interfaces.orEmpty()
+private fun ClassNode.rule(
+    method: MethodNode,
+    kotlin: Boolean,
+    recognises: Boolean,
+): String? =
+    (if (recognises) generatedMemberRule(method) else null) ?: when {
+        isGeneratedEnumMember(method) -> ENUM_MEMBERS
+        !kotlin -> null
+        isGeneratedSerializerAccessor(method) || isParcelizeMember(method) -> PLUGIN_MEMBERS
+        isSamWrapper(method) -> SAM_WRAPPERS
+        isCompanionForwarder(name, method) || isReferenceForwarder(method) -> FORWARDERS
+        else -> null
+    }
 
 private fun ClassNode.isGeneratedClass() =
     isSamAdapter() || isCallableReference() || isGeneratedSerializer() || isParcelizeCreator()
 
-private fun ClassNode.isGeneratedMember(method: MethodNode) =
-    isDefaultImplsForwarder(method) ||
-        !method.hasLines() &&
-        (
-            DATA_MEMBER.matches(method.name + method.desc) ||
-                isDelegationForwarder(name, method) ||
-                isDefaultForwarder(name, method)
-        )
+private fun ClassNode.generatedMemberRule(method: MethodNode): String? =
+    when {
+        isDefaultImplsForwarder(method) -> FORWARDERS
+        method.hasLines() -> null
+        DATA_MEMBER.matches(method.name + method.desc) -> DATA_MEMBERS
+        isDelegationForwarder(name, method) || isDefaultForwarder(name, method) -> FORWARDERS
+        else -> null
+    }
 
 internal fun MethodNode.hasLines() = instructions.any { it is LineNumberNode }
 
