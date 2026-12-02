@@ -82,12 +82,7 @@ public class RunMutationAnalysis(
         }
         val instrumented = instrumenter.instrument(classes, mutants)
         val baseline = BaselineRun(executor, timeout.baselineDeadline(), onBaselineWait).green(instrumented, onWarning)
-        // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
-        val needed = neededDeadline(baseline.elapsed)
-        val cap =
-            DeadlineCap(bound.limit, baseline.elapsed, needed, bound.isDefault)
-                .takeIf { needed > bound.limit }
-                ?.also(onDeadlineCap)
+        val cap = deadlineCap(bound, baseline.elapsed)?.also(onDeadlineCap)
         val map = CoverageMap(instrumented, baseline.coverage, bound, baseline.elapsed, baseline.excluded)
         val reuse =
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
@@ -107,13 +102,14 @@ public class RunMutationAnalysis(
         ).also(writer::write)
     }
 
-    // Not an error: a module of generated or constant-only classes is legitimate, but a silent exit 0 reads as a bug.
-    private fun noMutants(
-        count: Int,
-        targeted: Boolean,
-    ) = "${if (targeted) "targetClasses matched" else "The module has"} $count classes, but none produced a mutant: " +
-        "they are generated classes (lambda adapters, serializers), excluded, suppressed or have no mutable code; " +
-        "the report lists them as unmutated"
+    // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
+    private fun deadlineCap(
+        bound: TimeoutSetting,
+        elapsed: Duration,
+    ): DeadlineCap? {
+        val needed = neededDeadline(elapsed)
+        return DeadlineCap(bound.limit, elapsed, needed, bound.isDefault).takeIf { needed > bound.limit }
+    }
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
     // run never analysed.
