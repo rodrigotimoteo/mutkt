@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.application
 
+import com.github.rodrigotimoteo.mutkt.domain.DeadlineCap
 import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -32,3 +33,12 @@ private val DEFAULT_CEILING = 10.minutes
 private val DEFAULT_BASELINE_DEADLINE = 30.minutes
 
 private const val BASELINE_TIMEOUT_FACTOR = 5
+
+// An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
+internal fun deadlineCap(
+    bound: TimeoutSetting,
+    elapsed: Duration,
+): DeadlineCap? {
+    val needed = neededDeadline(elapsed)
+    return DeadlineCap(bound.limit, elapsed, needed, bound.isDefault).takeIf { needed > bound.limit }
+}

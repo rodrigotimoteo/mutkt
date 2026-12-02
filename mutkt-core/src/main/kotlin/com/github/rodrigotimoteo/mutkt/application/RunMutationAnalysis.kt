@@ -62,13 +62,9 @@ public class RunMutationAnalysis(
         val classes = classSource.classes()
         checkTargets(filters.includes, classes.map { it.name }, onWarning)
         val targets = classes.filter { filters.acceptsClass(it.name) }
-        val (mutants, omitted) =
-            filters.limit(
-                generator.discover(classes, targets).filter { filters.acceptsMethod(it.className, it.methodName) },
-            )
-        val timeout = config.timeout
+        val (mutants, omitted) = discovered(classes, targets)
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
-        val bound = timeout.ceiling()
+        val bound = config.timeout.ceiling()
         val unmutated = unmutated(targets, mutants)
         if (mutants.isEmpty()) {
             if (targets.isNotEmpty()) onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
@@ -81,7 +77,12 @@ public class RunMutationAnalysis(
             ).also(writer::write)
         }
         val instrumented = instrumenter.instrument(classes, mutants)
-        val baseline = BaselineRun(executor, timeout.baselineDeadline(), onBaselineWait).green(instrumented, onWarning)
+        val baseline =
+            BaselineRun(
+                executor,
+                config.timeout.baselineDeadline(),
+                onBaselineWait,
+            ).green(instrumented, onWarning)
         val cap = deadlineCap(bound, baseline.elapsed)?.also(onDeadlineCap)
         val map = CoverageMap(instrumented, baseline.coverage, bound, baseline.elapsed, baseline.excluded)
         val reuse =
@@ -102,14 +103,12 @@ public class RunMutationAnalysis(
         ).also(writer::write)
     }
 
-    // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
-    private fun deadlineCap(
-        bound: TimeoutSetting,
-        elapsed: Duration,
-    ): DeadlineCap? {
-        val needed = neededDeadline(elapsed)
-        return DeadlineCap(bound.limit, elapsed, needed, bound.isDefault).takeIf { needed > bound.limit }
-    }
+    private fun discovered(
+        classes: List<ClassFile>,
+        targets: List<ClassFile>,
+    ) = config.filters.limit(
+        generator.discover(classes, targets).filter { config.filters.acceptsMethod(it.className, it.methodName) },
+    )
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
     // run never analysed.
