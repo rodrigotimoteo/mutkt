@@ -135,7 +135,7 @@ Equivalent when the counter is never read; a loop that no longer ends reports TI
 ```kotlin
 log(x)                          // mutant: (call removed)
 ```
-Equivalent for calls without observable effect (logging, caches, idempotent setters).
+Equivalent for calls without observable effect (logging, caches, idempotent setters). Not sites: constructors, `super` calls, `Intrinsics` and other `kotlin/jvm/internal` calls, suspend and coroutine-builder calls (they return `Object`), and calls the log-only filter drops. Reports hint: no test depends on the side effect of this call.
 
 ### `non-void-method-calls`
 ```kotlin
