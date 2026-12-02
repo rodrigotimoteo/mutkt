@@ -2,9 +2,11 @@ package com.github.rodrigotimoteo.mutkt.asm
 
 import com.github.rodrigotimoteo.mutkt.asm.operators.ArithmeticOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.ConditionalsBoundaryOperator
+import com.github.rodrigotimoteo.mutkt.asm.operators.ConstantsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.ConstructorCallsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.CoroutineOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.DataClassCopyOperator
+import com.github.rodrigotimoteo.mutkt.asm.operators.DelayZeroOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.EmptyReturnsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.ExtremeOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.FalseReturnsOperator
@@ -55,6 +57,8 @@ internal object Operators {
             StringsOperator,
             LogicalConnectivesOperator,
             PreconditionRemovalOperator,
+            ConstantsOperator,
+            DelayZeroOperator,
         )
 
     /** Every operator, in the order they are applied and reported. */
