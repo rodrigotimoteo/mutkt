@@ -13,11 +13,17 @@ import org.objectweb.asm.tree.MethodNode
 private const val PRIVATE_STATIC = ACC_PRIVATE or ACC_STATIC
 private val FUNCTION_N = Regex("""kotlin/jvm/functions/Function\d+""")
 
+// The function value and the parameters of a generated wrapper; a user lambda that captures a function value is `$f`.
+private val WRAPPER_LOCALS = Regex("""[$]tmp\d+|p\d+""")
+
 /**
  * True for the static `f$lambda$N` kotlinc writes to convert a function value (a lambda's `FunctionN`, or one the
  * user passes) to a Java SAM interface whose method a `FunctionN` cannot implement directly (primitive parameters or
  * result, `void`): every parameter loaded in order (boxed), `FunctionN.invoke`, then a cast and unboxing or a `POP`,
- * and a return. A user lambda taking a function parameter checks it for null first, so it never has this shape.
+ * and a return. It has the call's line, so a user lambda that captures a function value and only calls it
+ * (`{ x -> f(x) }`) has the same code; their local variables tell them apart (kotlinc names a wrapper's `$tmp0`,
+ * `p0`, ...), so without debug info that lambda is taken for a wrapper. A user lambda taking a function parameter
+ * checks it for null first.
  */
 internal fun isSamWrapper(method: MethodNode): Boolean {
     val first = Type.getArgumentTypes(method.desc).firstOrNull()
@@ -28,6 +34,7 @@ internal fun isSamWrapper(method: MethodNode): Boolean {
         "\$lambda\$" in method.name &&
         function != null &&
         FUNCTION_N.matches(function) &&
+        method.hasOnlyLocals(WRAPPER_LOCALS) &&
         call > 0 &&
         (code[call] as MethodInsnNode).let { it.owner == function && it.name == "invoke" } &&
         code.subList(0, call).filterNot(::isConversion).map(::loadOf) == parameterLoads(method.desc, firstSlot = 0) &&

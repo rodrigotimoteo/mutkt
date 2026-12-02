@@ -57,6 +57,10 @@ class CallableReferencesTest {
                 fun twice(y: Int) = top(y)
                 return twice(x)
             }
+            fun localForward(f: Foo): Int {
+                fun bar(x: Int) = f.bar(x)
+                return bar(1)
+            }
         }
         """.trimIndent()
 
@@ -111,12 +115,16 @@ class CallableReferencesTest {
         assertEquals(emptySet<String>(), keys(node.mutableMethods(InlineTemplates(NoClasses))) intersect FORWARDERS)
     }
 
-    // The lambda and the local function have a forwarder's body, but not its name.
+    // The lambda and the local functions have a forwarder's body, and the last one its name too, but they have lines
+    // and name their own parameters where a forwarder's are p0, p1 and <this>.
     @Test
     fun `a lambda and a local function that only call another function stay mutable`() {
         val mutable = keys(parse(classes.getValue("Sam")).mutableMethods(InlineTemplates(NoClasses)))
 
-        assertTrue(mutable.containsAll(listOf("lambda\$lambda\$0(I)I", "local\$twice(I)I")), mutable.toString())
+        assertTrue(
+            mutable.containsAll(listOf("lambda\$lambda\$0(I)I", "local\$twice(I)I", "localForward\$bar(LFoo;I)I")),
+            mutable.toString(),
+        )
     }
 
     // The forwarder is recognised by its code, so it needs neither lines nor local variable names.

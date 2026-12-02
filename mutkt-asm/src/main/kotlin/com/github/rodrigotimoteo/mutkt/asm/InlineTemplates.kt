@@ -23,15 +23,27 @@ internal class InlineTemplates(
     private val enclosings = ConcurrentHashMap<String, Enclosing>()
 
     /** True when [node] is declared in an inline function or in a class that is. */
-    fun isTemplate(node: ClassNode): Boolean {
-        val outer = node.outerClass?.let(::enclosing) ?: return false
-        return node.outerMethod?.let { it + node.outerMethodDesc } in outer.inlineMethods || outer.isTemplate
+    fun isTemplate(node: ClassNode): Boolean = isTemplate(node, listOf(node.name))
+
+    // [path] is the chain of classes from the first one to [node], to stop at input that declares a class in itself.
+    private fun isTemplate(
+        node: ClassNode,
+        path: List<String>,
+    ): Boolean {
+        val outerName = node.outerClass ?: return false
+        check(outerName !in path) { "Classes are declared in each other: ${(path + outerName).joinToString()}" }
+        val outer = enclosing(outerName, path + outerName)
+        return outer != null &&
+            (node.outerMethod?.let { it + node.outerMethodDesc } in outer.inlineMethods || outer.isTemplate)
     }
 
     // No computeIfAbsent: deciding a class recurses into its outer class, which the map forbids while it computes.
-    private fun enclosing(name: String): Enclosing? =
+    private fun enclosing(
+        name: String,
+        path: List<String>,
+    ): Enclosing? =
         enclosings[name] ?: hierarchy(name)?.let(::parse)?.let { node ->
             val inline = node.methods.filter(::isInlineFunctionOriginal).mapTo(HashSet()) { it.name + it.desc }
-            Enclosing(inline, isTemplate(node)).also { enclosings.putIfAbsent(name, it) }
+            Enclosing(inline, isTemplate(node, path)).also { enclosings.putIfAbsent(name, it) }
         }
 }

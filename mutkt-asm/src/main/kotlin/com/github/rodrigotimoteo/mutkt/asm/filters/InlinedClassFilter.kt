@@ -6,6 +6,8 @@ import org.objectweb.asm.tree.MethodNode
 
 private const val INLINED = "\$\$inlined\$"
 
+private fun calleeOf(marker: String) = marker.removePrefix(LAMBDA_MARKER).removePrefix("-").substringBefore('-')
+
 /**
  * A class kotlinc regenerates in the caller for an inline function's object (`Caller$f$$inlined$g$1`). Only the
  * lambda bodies the caller passed to `g` (markers `$i$a$-g-...`) are user code there; a lambda the object itself
@@ -17,10 +19,11 @@ internal object InlinedClassFilter : SiteFilter {
         method: MethodNode,
     ): Set<AbstractInsnNode> {
         if (INLINED !in className || method.localVariables.isNullOrEmpty()) return emptySet()
-        val passed = "$LAMBDA_MARKER-${className.substringAfterLast(INLINED).substringBefore('$')}-"
+        // The class name ends in the callee and the object's ordinal; the callee may hold a $ itself.
+        val inlined = className.substringAfterLast(INLINED)
         val inPassed =
             method.localVariables
-                .filter { it.name.startsWith(passed) }
+                .filter { it.name.startsWith("$LAMBDA_MARKER-") && inlined.startsWith(calleeOf(it.name) + "$") }
                 .flatMapTo(HashSet()) { marker ->
                     generateSequence<AbstractInsnNode>(marker.start) { it.next }.takeWhile { it !== marker.end }
                 }

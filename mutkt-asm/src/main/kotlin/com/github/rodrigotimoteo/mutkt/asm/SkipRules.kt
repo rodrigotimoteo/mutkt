@@ -115,3 +115,7 @@ private fun ClassNode.isGeneratedMember(method: MethodNode) =
         )
 
 internal fun MethodNode.hasLines() = instructions.any { it is LineNumberNode }
+
+// Debug info names the locals of a generated method by the compiler's own scheme; the names of a method the user wrote
+// differ. Without debug info nothing contradicts the shape.
+internal fun MethodNode.hasOnlyLocals(generated: Regex) = localVariables.orEmpty().all { generated.matches(it.name) }
