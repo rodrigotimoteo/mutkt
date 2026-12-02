@@ -98,7 +98,7 @@ Issues the run found in MutKt, one line each with its MUTKT-n. All are fixed on 
 - MUTKT-289: the NO_COVERAGE reason said no test reached lines that tests do reach.
 - MUTKT-248: a baseline that discovers no tests now fails or warns (it reported 100% NO_COVERAGE with a green build).
 - MUTKT-278: an `engines` entry that is not on the test classpath is now named.
-- MUTKT-260: a module without test classes produced no report; it now gets one (all NO_COVERAGE) with a warning.
+- MUTKT-260: a module without test classes was analysed and every mutant was NO_COVERAGE; it is now skipped (`No test classes, nothing to analyse`) and writes no report.
 - MUTKT-263: the test JVM's Robolectric settings are logged with `--info`.
 
 ### Still open

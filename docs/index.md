@@ -25,5 +25,5 @@ The score and the surviving mutants are printed in the build log. Reports land i
 - [Getting started](getting-started.md): setup, reading the report, Android
 - [Gradle DSL](dsl.md): every `mutkt { }` property
 - [Operators](operators.md): what gets mutated
-- [Migration from 0.3.x](migration.md)
+- [Migration](migration.md): 0.6.0 to 0.6.1, and from 0.3.x
 - [API reference](https://rodrigotimoteo.github.io/mutkt/api/)

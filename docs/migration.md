@@ -1,8 +1,55 @@
-# Migrating from 0.3.x to 0.4.0
+# Migration
+
+## Upgrading from 0.6.0 to 0.6.1
+
+No setting was removed or renamed. What can change in an existing build, with the details in the [changelog](https://github.com/rodrigotimoteo/mutkt/blob/master/CHANGELOG.md):
+
+### Scores can move
+
+- A TIMEOUT is rerun once on a fresh test JVM with twice the deadline (at most `timeoutMs`) before it counts as detected: a rerun that passes makes the mutant SURVIVED, a failing test KILLED, a rerun that cannot start ERROR. Scores that counted load-induced timeouts as kills drop.
+- `timeoutMs` is a hard bound only when you set it. A mutant whose selected tests take the bound or longer on the original classes is ERROR `deadline capped below the tests' baseline time` and leaves the score, where it used to end TIMEOUT and count as detected. Left unset, the per-mutant bound follows the tests, up to 10 minutes.
+- Generated code is skipped (serialization, Parcelize, enums, SAM wrappers, callable references, delegation forwarders, `@JvmOverloads` overloads, assertion guards, inline templates, value class constructors): fewer mutants, and the survivors in them are gone, see [operators.md](operators.md#noise-filters).
+- The return operators no longer create a mutant that equals the original (a method that already returns zero, null, empty, true or false), and `data-class-copy` returns the receiver instead of null, which only a test that checks the copy's new values kills.
+- A mutant in the body of a `lazy { }` that no test ran is NO_COVERAGE instead of SURVIVED.
+- A kill that failed only because the rerun shared a JVM or ran beside other mutants is KILLED instead of ERROR `flaky test`.
+- The first run after the upgrade runs every mutant: the result history is dropped when the plugin changes.
+
+### Different tests run
+
+- The Test task's `filter { }` and its `include`/`exclude` class-file patterns are applied, so a test class the `test` task leaves out no longer runs against the mutants. 0.6.0 read neither (see [dsl.md](dsl.md#test-classes)).
+- The tasks the Test task depends on (`dependsOn`, producers of its inputs) run before `mutkt`, except Test tasks.
+- The test JVMs get `-Xmx512m` when the Test task sets no heap, the Test task's environment variables, and the project's test runtime classpath in `java.class.path`.
+- `testTask` picks another Test task as the source of these settings (see [dsl.md](dsl.md#test-task)).
+
+### Builds that now fail or skip
+
+- No test ran in the baseline (`engines` finds none, or `includeTests`/`excludeTests` leave out every class): the task fails with `No test ran in the baseline, so no mutant was scored` instead of a 0% score on a green build.
+- An `engines` entry the test runtime classpath does not register fails before any test JVM starts.
+- An explicit `timeoutMs` shorter than the tests fails the task after the report is written when every mutant would be capped.
+- Include patterns of the Test task's `filter` that match no test class fail the task unless `failOnNoMatchingTests = false`.
+- A module without test classes is skipped: `No test classes, nothing to analyse`, no report, no threshold.
+- A `-Djava.system.class.loader` on the Test task fails the task.
+
+### API (published modules)
+
+- `AnalysisConfig.timeout` is a `TimeoutSetting` instead of a `Duration`: `TimeoutSetting(60.seconds)`.
+- `MutantGenerator` has a new abstract `sourceFile`, and `TestExecutor` a new abstract `runIsolated`; implementations outside MutKt must add them (`runIsolated` may delegate to `run`).
+- `MutationReport` has new `timeout` and `unmutated` properties; `RunMutationAnalysis.run` throws the new `NoTestsRanException`.
+
+### Report wording
+
+- TIMEOUT: `Timed out twice, after 12.4 s (...) and after 24.8 s on a rerun`; the JSON `config` has `timeoutSource`.
+- Survivors and NO_COVERAGE: a `statusReason` that names the change and the covering tests, and `No test reached this part of the line` when other code on the line ran.
+- Killed: `; also covered by <own test class>` when another class's test killed it first; `killedBy` names are cut at 100 characters.
+- `(n of m on this line)` ends the `description` of several mutants of one operator on one line.
+- ERROR: `<name> killed the mutant but also fails on the original classes when run alone, so the kill is not trusted`; `Forked test JVM failed (exit code 3) while running a mutant: ...`; error messages end with `Last output:`.
+- Files with analysed classes but no mutants are listed in the JSON and HTML reports with an empty `mutants` array.
+
+## Migrating from 0.3.x to 0.4.0
 
 0.4.0 is a rebuild, not an upgrade: the plugin id, the extension, the task, the operator ids and several defaults changed. The 0.3.x line is tag `v0.3.3`.
 
-## Setup
+### Setup
 
 | 0.3.x | 0.4.0 |
 |---|---|
@@ -15,7 +62,7 @@
 
 Recommended (owner to confirm): no alias for the old plugin id. A build that still applies it fails with "plugin not found" instead of loading a plugin whose DSL differs in almost every property below.
 
-## DSL properties
+### DSL properties
 
 "Removed" means 0.4.0 has no equivalent. Unless a row says otherwise the feature is not planned for 0.4.0. An unknown property fails the build script, so nothing is silently ignored.
 
@@ -27,7 +74,7 @@ Recommended (owner to confirm): no alias for the old plugin id. A build that sti
 | `coverageExecFile` | removed | No JaCoCo input; the baseline run replaces it (behavior changes) |
 | `autoRunJaCoCo` | removed | Was already a no-op |
 | `enabledOperators` | `operators` | Ids are kebab-case (`arithmetic`), see [operators.md](operators.md); empty runs the default eight |
-| `timeoutMs` | `timeoutMs` | Default 30000 ms became 60000 ms, and it now caps a deadline derived from the baseline run (see `docs/dsl.md`) |
+| `timeoutMs` | `timeoutMs` | Default 30000 ms became 60000 ms, and it now caps a deadline derived from the baseline run; left unset it is only a floor (see [dsl.md](dsl.md)) |
 | `mutantTimeoutMs` | `timeoutMs` | Deprecated duplicate |
 | `maxParallelMutants` | `threads` | Default 4 became the available processors |
 | `outputDir` | removed | Fixed at `build/reports/mutkt` |
@@ -62,7 +109,7 @@ Recommended (owner to confirm): no alias for the old plugin id. A build that sti
 
 New in 0.4.0 with no old counterpart: `engines`, `includeTags`, `excludeTags` (they were constructor arguments of the old engine, not DSL), and `reports.console`. See [dsl.md](dsl.md).
 
-## Removed APIs
+### Removed APIs
 
 ADR 0004: no JUnit extension API and no runner module. Existing tests run unchanged against each mutant.
 
@@ -70,7 +117,7 @@ ADR 0004: no JUnit extension API and no runner module. Existing tests run unchan
 - `MutationRegistry` (a JVM-wide singleton) and the programmatic `MutationEngine` / `MutationEngineConfig` entry points: not published.
 - `@SuppressMutations` stays, with the same `operators` and `reason`, but moved to `com.github.rodrigotimoteo.mutkt.annotations` (module `mutkt-annotations`). Operator names in `operators = [...]` use the new ids.
 
-## Behavior changes
+### Behavior changes
 
 - **Score.** 0.3.x: killed / total as a rounded integer. 0.4.0: (KILLED + TIMEOUT) / (total - ERROR) as a decimal; NO_COVERAGE and SURVIVED count as not detected, ERROR mutants are left out (ADR 0002). Scores move, so re-baseline `failBelowScore`.
 - **Class filters.** Globs only, on dotted names: `*` stays in a segment, `**` crosses dots. 0.3.x slashed patterns such as `**/*Test` become `**Test`. JVM projects have no default exclusions any more (0.3.x skipped tests, `BuildConfig`, `R`, Dagger and Hilt output and more): only `main` classes are mutated, but exclude generated code yourself. Android projects start `excludedClasses` with globs for R, BR, BuildConfig, Hilt, Dagger, view and data binding and Compose (see [dsl.md](dsl.md#android-generated-classes)); `add` extends them and `=` replaces them.
