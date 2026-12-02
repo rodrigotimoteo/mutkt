@@ -7,6 +7,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 ### Added
 
 - An Android baseline that fails with `Resources$NotFoundException` now lists the resource APKs under the module's `build/` with their sizes and says whether a Test task was in the task graph. `mutkt` leaves Test tasks out of the graph, so a plugin that wires resources only when one is in it builds a placeholder `apk-for-local-test.ap_` that the unit-test task's run does not. Requesting the unit-test task in the same invocation (`./gradlew :app:testDebugUnitTest --tests '*SomeTest' :app:mutkt`) makes the baseline read the real APK ([Android](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/ANDROID.md#troubleshooting)).
+### Changed
+
+- A run whose target classes all yield no mutant (generated classes, excluded or suppressed code, classes without mutable code) warns `targetClasses matched N classes, but none produced a mutant` and points to the report's unmutated list, instead of ending with `Mutants: 0` alone.
+- A survivor's `statusReason` for a return replaced inside a lambda starts with `in a lambda body,`.
 
 ## [0.6.1-rc.1] - 2026-12-02
 ## [0.6.1] - 2026-12-02

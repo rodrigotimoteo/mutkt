@@ -13,6 +13,34 @@ class ChangePhraseTest {
         return changePhrase(Mutant(MutantId(op, "a.Foo", "f", "()I", 0), op, "a.Foo", "f", "()I", 3, description))
     }
 
+    private fun change(
+        description: String,
+        className: String,
+        method: String,
+    ): String {
+        val op = OperatorId("any")
+        return changePhrase(
+            Mutant(MutantId(op, className, method, "()I", 0), op, className, method, "()I", 3, description),
+        )
+    }
+
+    // `#` stands for the `$` of the compiler's names, which a raw string would read as a template.
+    @ParameterizedTest(name = "{0} in {1}.{2}")
+    @CsvSource(
+        delimiter = '|',
+        textBlock = """
+        areturn -> null | a.Foo | run#lambda#0 | in a lambda body, returns null instead of the computed value
+        areturn -> empty | a.Foo#run#1 | invoke | in a lambda body, returns an empty value instead of the computed one
+        areturn -> null | a.Foo | invoke | returns null instead of the computed value
+        iadd -> isub | a.Foo | run#lambda#0 | `+` became `-`""",
+    )
+    fun `a return in a lambda is named as such`(
+        description: String,
+        className: String,
+        method: String,
+        phrase: String,
+    ) = assertEquals(phrase, change(description, className.replace('#', '$'), method.replace('#', '$')))
+
     // Descriptions as the operators write them on real compiler output (DescriptionWordingTest in mutkt-asm pins
     // them). A condition compiles to a jump on its negation (`if`) or on itself (`||` operand, `do-while`), so both
     // forms are named.

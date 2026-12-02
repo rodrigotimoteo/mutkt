@@ -50,6 +50,43 @@ class RunMutationAnalysisUnmutatedTest {
     }
 
     @Test
+    fun `a run whose targets all yield no mutant warns with the class count and the likely causes`() {
+        val warnings = mutableListOf<String>()
+        val filters = ClassFilters(includes = listOf(Glob("a.**")))
+
+        analysis(listOf("a.Foo", "a.Bar", "b.Other"), emptyList(), filters).run(onWarning = { warnings += it })
+
+        assertEquals(
+            listOf(
+                "targetClasses matched 2 classes, but none produced a mutant: they are generated classes (lambda " +
+                    "adapters, serializers), excluded, suppressed or have no mutable code; " +
+                    "the report lists them as unmutated",
+            ),
+            warnings,
+        )
+    }
+
+    @Test
+    fun `a run with no target class adds no such warning`() {
+        val warnings = mutableListOf<String>()
+
+        val filters = ClassFilters(excludes = listOf(Glob("b.**")))
+
+        analysis(listOf("b.Other"), emptyList(), filters).run(onWarning = { warnings += it })
+
+        assertEquals(emptyList<String>(), warnings)
+    }
+
+    @Test
+    fun `a run that has mutants does not warn`() {
+        val warnings = mutableListOf<String>()
+
+        analysis(listOf("a.Foo"), listOf(mutant())).run(onWarning = { warnings += it })
+
+        assertEquals(emptyList<String>(), warnings)
+    }
+
+    @Test
     fun `a run without any mutant lists every target`() {
         val report = analysis(listOf("a.Foo", "a.Bar"), emptyList()).run()
 
