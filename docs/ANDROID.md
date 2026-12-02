@@ -100,7 +100,12 @@ The mutants then run with the unit-test task's classpath, which holds Robolectri
 
 ## Troubleshooting
 
-- **Baseline fails under Robolectric, the unit-test task passes.** Run `./gradlew mutkt --info`: with Robolectric on the test classpath, the first test JVM's launch log (`MutKt test JVM:`) ends with its `robolectric.*` system properties and the `robolectric.properties` files its class loader finds first for each package, each with its path and content, to compare with the unit-test task's. A known case that this does not explain, `Resources$NotFoundException: File (null) from resource ID`, is in the [FAQ](faq.md#does-robolectric-work).
+- **Baseline fails under Robolectric, the unit-test task passes.** Run `./gradlew mutkt --info`: with Robolectric on the test classpath, the first test JVM's launch log (`MutKt test JVM:`) ends with its `robolectric.*` system properties and the `robolectric.properties` files its class loader finds first for each package, each with its path and content, to compare with the unit-test task's. A known case that this does not explain, `Resources$NotFoundException: File (null) from resource ID`, is below.
+- **Baseline fails with `Resources$NotFoundException: File (null) from resource ID`, the unit-test task passes.** A plugin in the build (an app's UI library, say) can wire resources only when a Test task is in the task graph. `mutkt` leaves Test tasks out of the graph so the tests do not run, so the resource APK Robolectric reads (`apk-for-local-test.ap_`) can hold placeholder drawables where the unit-test task's holds real ones. The failure message then lists the resource APKs under `build/` with their sizes and whether a Test task was in the graph. Request the unit-test task in the same invocation; `--tests` narrows it to a class, and as `mutkt` does not depend on it, it runs first and the baseline reads the real APK:
+
+  ```bash
+  ./gradlew :app:testDebugUnitTest --tests '*SomeTest' :app:mutkt
+  ```
 - **Baseline fails for another reason.** [Why do tests pass with the test task but fail in MutKt?](faq.md#why-do-tests-pass-with-the-test-task-but-fail-in-mutkt)
 - **Code a screenshot test renders is NO_COVERAGE.** [Why is code a passing test calls NO_COVERAGE?](faq.md#why-is-code-a-passing-test-calls-no_coverage) covers Roborazzi.
 - **Build fails with `MutKt cannot load the Android Gradle plugin's classes`.** [FAQ](faq.md#android-mutkt-cannot-load-the-android-gradle-plugins-classes).
