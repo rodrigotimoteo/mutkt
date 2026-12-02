@@ -150,7 +150,7 @@ class RunMutationAnalysisTimeoutTest {
     fun `a kill found by the rerun is confirmed on the original classes like any kill`() {
         val answers = ArrayDeque(listOf(Outcome.Timeout, KILLED))
         val executor = FakeExecutor(baselineElapsed = 1.seconds, original = { KILLED }) { answers.removeFirst() }
-        assertEquals(MutantResult(m, MutantStatus.ERROR, "flaky test a.FooTest.adds"), run(executor))
+        assertEquals(MutantResult(m, MutantStatus.ERROR, untrustedKill("a.FooTest.adds")), run(executor))
     }
 
     @Test

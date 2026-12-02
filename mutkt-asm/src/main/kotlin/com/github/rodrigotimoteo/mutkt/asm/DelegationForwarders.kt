@@ -24,14 +24,16 @@ private const val NULL_CHECK_LENGTH = 3
  * True for the shape kotlinc gives a member of an interface implemented `by` a delegate: parameter null checks,
  * the delegate field of this class (`$$delegate_N`, or the property field when the delegate is a constructor
  * property), every parameter in order (boxed for a generic interface), one INVOKEINTERFACE, an optional cast or
- * unboxing, return. The callee name is not compared: `getSize` forwards to `List.size`, `removeAt` to `remove`.
+ * unboxing, return. A delegate declared as a class (an object or companion) is called with INVOKEVIRTUAL on the
+ * field's type, with the forwarder's name and descriptor. An interface callee's name is not compared: `getSize`
+ * forwards to `List.size`, `removeAt` to `remove`.
  */
 internal fun isDelegationForwarder(
     owner: String,
     method: MethodNode,
 ): Boolean {
     val code = withoutNullChecks(method.instructions.filter { it.opcode >= 0 })
-    val call = code.indexOfFirst { it.opcode == INVOKEINTERFACE }
+    val call = code.indexOfFirst { it.opcode == INVOKEINTERFACE || it.isVirtualCallOnDelegate(code, method) }
     return method.access and ACC_STATIC == 0 &&
         call >= 2 &&
         code[0].loads(ALOAD, 0) &&
@@ -62,6 +64,15 @@ private fun AbstractInsnNode.loads(
     opcode: Int,
     slot: Int,
 ) = this is VarInsnNode && this.opcode == opcode && `var` == slot
+
+private fun AbstractInsnNode.isVirtualCallOnDelegate(
+    code: List<AbstractInsnNode>,
+    method: MethodNode,
+) = this is MethodInsnNode &&
+    opcode == INVOKEVIRTUAL &&
+    (code.getOrNull(1) as? FieldInsnNode)?.let { Type.getType(it.desc).internalName == owner } == true &&
+    name == method.name &&
+    desc == method.desc
 
 private fun AbstractInsnNode.readsFieldOf(owner: String) =
     this is FieldInsnNode && opcode == GETFIELD && this.owner == owner
