@@ -4,7 +4,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
-## [0.6.1-rc.1] - 2026-12-02
+## [0.6.1] - 2026-12-02
 
 ### Added
 
