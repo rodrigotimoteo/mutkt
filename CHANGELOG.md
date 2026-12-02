@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- An Android baseline that fails with `Resources$NotFoundException` now lists the resource APKs under the module's `build/` with their sizes and says whether a Test task was in the task graph. `mutkt` leaves Test tasks out of the graph, so a plugin that wires resources only when one is in it builds a placeholder `apk-for-local-test.ap_` that the unit-test task's run does not. Requesting the unit-test task in the same invocation (`./gradlew :app:testDebugUnitTest --tests '*SomeTest' :app:mutkt`) makes the baseline read the real APK ([Android](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/ANDROID.md#troubleshooting)).
+
 ## [0.6.1-rc.1] - 2026-12-02
 
 ### Added
