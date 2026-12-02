@@ -30,6 +30,7 @@ nav:
   - Operators: operators.md
   - FAQ: faq.md
   - Benchmark: benchmark.md
+  - Benchmark, 0.6.1: benchmark-0.6.1.md
   - Migration: migration.md
   - Changelog: changelog.md
   # Dokka output the docs workflow copies in after this build, so strict mode cannot check a relative path.

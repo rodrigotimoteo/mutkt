@@ -280,7 +280,6 @@ Issues the run found in MutKt, one line each with its MUTKT-n. All are fixed on 
 ### Still open
 
 - MUTKT-229: skipping branches whose only effect is logging (Timber, `android.util.Log`, SLF4J) is in the backlog; `@SuppressMutations` is the workaround.
-- MUTKT-264: the documentation review for 0.6.1 is not done.
 
 Investigated, not changed: MUTKT-222 and MUTKT-230 were canceled.
 
