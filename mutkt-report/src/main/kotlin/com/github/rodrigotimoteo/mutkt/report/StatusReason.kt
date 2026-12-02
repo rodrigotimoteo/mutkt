@@ -8,8 +8,9 @@ private const val MAX_NAMED_TESTS = 3
 
 // Coverage is per instruction, so an untaken branch, a lazy default or a catch block can sit on a line that ran.
 private const val PARTLY_REACHED =
-    "No test reached this part of the line: the branch or call that this mutant changes never ran " +
-        "(other code on this line did)"
+    "No test ran the branch or call this mutant changes; other code on this line did run"
+
+private const val NOT_REACHED = "No test ran this code: add a test that calls it"
 
 private val TEST_SUFFIXES = listOf("Test", "Tests", "Spec")
 
@@ -26,7 +27,7 @@ internal fun statusReason(
         ?: result.killedBy?.let { "Killed by $it${kind(result.killKind)}${alsoCovered(result, it)}" }
         ?: when (result.status) {
             MutantStatus.SURVIVED -> survived(result, change)
-            MutantStatus.NO_COVERAGE -> if (lineReached) PARTLY_REACHED else "No test reached this code"
+            MutantStatus.NO_COVERAGE -> if (lineReached) PARTLY_REACHED else NOT_REACHED
             else -> null
         }
 
@@ -77,7 +78,7 @@ private fun simpleName(className: String): String = className.substringBefore('$
 
 private fun kind(kind: KillKind?): String =
     when (kind) {
-        KillKind.ASSERTION -> " (assertion)"
-        KillKind.EXCEPTION -> " (exception)"
+        KillKind.ASSERTION -> " (assertion failed)"
+        KillKind.EXCEPTION -> " (threw an exception)"
         null -> ""
     }

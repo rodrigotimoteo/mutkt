@@ -18,12 +18,18 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 ## [0.6.1-rc.1] - 2026-12-02
 - `since` (`mutkt { since = "origin/master" }` or `-Pmutkt.since=origin/master`): mutate only the classes whose source file changed against a git ref, plus uncommitted changes, so a pull request job costs what the pull request touches. The summary counts the classes left out (`Classes not changed since origin/master: 41`), a task with `since` is never up to date, and a missing git, a project outside a repository or an unknown ref fails with one message. Results of mutants that did not run stay in the history ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
 
-=======
 - New opt-in operators ([docs/operators.md](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md)):
   - `logical-connectives`: swaps `&&` and `||` between two adjacent conditions of a compiled condition, by negating the first jump and sending it to the other exit. Only two operands joined by straight-line code are sites; nested conditions, ternary operands, range tests and operands with stores are not. A survivor shows no test makes one operand decide alone.
   - `precondition-removal`: removes an inlined `require`, `check`, `requireNotNull` or `checkNotNull`: the condition always passes, and the `NotNull` forms still produce their value (null included). A survivor shows no test passes the input the precondition rejects. Hand-written `throw` and `error(...)` are not sites.
 
->>>>>>> mutkt-303-operators-batch-a
+=======
+- Progress while the mutants run: a plain line about every 15 seconds or 5% of the mutants, `MutKt: 340/1331 mutants (25%) | killed 250 survived 60 timeout 4 no coverage 20 | elapsed 4m12s, about 12m left`, and with `--info` one line per finished class, `Parser 23 mutants, 91% (2 survived)` ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
+
+### Changed
+
+- The console summary groups survivors by source file, the file with the most first, one line per survivor with its covering test classes (`line 42  negate-conditionals  ifeq -> ifne  covered by ParserTest`), lists at most 10 files and ends with `Next: add tests for` the three files with the most survivors. It was grouped by method. The `statusReason` wording is clearer: `Killed by <test> (assertion failed)` or `(threw an exception)` (was `(assertion)`, `(exception)`), `No test ran this code: add a test that calls it` and `No test ran the branch or call this mutant changes; other code on this line did run` (was `No test reached ...`).
+
+>>>>>>> mutkt-318-console-output
 ## [0.6.1] - 2026-12-02
 
 ### Added

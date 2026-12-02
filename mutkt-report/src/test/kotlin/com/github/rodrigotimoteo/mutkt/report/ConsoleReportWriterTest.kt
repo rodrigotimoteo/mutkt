@@ -35,7 +35,16 @@ class ConsoleReportWriterTest {
         val op = OperatorId(operator)
         val id = MutantId(op, className, method, descriptor, 0)
         return MutantResult(
-            Mutant(id, op, className, method, descriptor, line, "negated if"),
+            Mutant(
+                id,
+                op,
+                className,
+                method,
+                descriptor,
+                line,
+                "negated if",
+                className.substringAfterLast('.') + ".kt",
+            ),
             status,
             coveredBy = coveredBy,
         )
@@ -180,12 +189,14 @@ class ConsoleReportWriterTest {
             com.acme.Foo       2/4   50.0%
             com.acme.Zed       1/1  100.0%
 
-            Survivors (1 in 1 method)
-            com.acme.Foo.bar()V  1 survivor, covered by the whole suite
-              line 12  negate-conditionals  negated if
+            Survivors (1 in 1 file)
+            com/acme/Foo.kt  1 survivor
+              line 12  negate-conditionals  negated if  covered by the whole suite
 
             Hints
               negate-conditionals: no test checks what happens on both sides of the condition
+
+            Next: add tests for Foo.kt (1 survivor)
 
             """.trimIndent(),
             render(report),
@@ -213,14 +224,16 @@ class ConsoleReportWriterTest {
             Class         Detected  Score
             com.acme.Foo       0/1   0.0%
 
-            Survivors (1 in 1 method)
-            com.acme.Foo.bar()V  1 survivor, covered by the whole suite
-              line 12  negate-conditionals  negated if
+            Survivors (1 in 1 file)
+            com/acme/Foo.kt  1 survivor
+              line 12  negate-conditionals  negated if  covered by the whole suite
                     11 | val a = 1
                 >   12 | if (a == 1) {
 
             Hints
               negate-conditionals: no test checks what happens on both sides of the condition
+
+            Next: add tests for Foo.kt (1 survivor)
 
             """.trimIndent(),
             render(MutationReport(listOf(result(SURVIVED))), lines),
@@ -248,12 +261,14 @@ class ConsoleReportWriterTest {
             com.acme.Err       0/0    n/a
             com.acme.Foo       1/2  50.0%
 
-            Survivors (1 in 1 method)
-            com.acme.Foo.bar()V  1 survivor, covered by the whole suite
-              no line  negate-conditionals  negated if
+            Survivors (1 in 1 file)
+            com/acme/Foo.kt  1 survivor
+              no line  negate-conditionals  negated if  covered by the whole suite
 
             Hints
               negate-conditionals: no test checks what happens on both sides of the condition
+
+            Next: add tests for Foo.kt (1 survivor)
 
             Errors (2)
             negate-conditionals:com.acme.Foo#bar()V:0
@@ -307,37 +322,36 @@ class ConsoleReportWriterTest {
     }
 
     @Test
-    fun `survivors are grouped by method, most first, with covering tests and one hint per operator`() {
+    fun `survivors are grouped by file, most first, with covering tests, hints and the top files to test`() {
         val report =
             MutationReport(
                 listOf(
-                    result(SURVIVED, line = null, method = "n"),
-                    result(
-                        SURVIVED,
-                        line = 31,
-                        method = "b",
-                        descriptor = "(I)V",
-                        coveredBy = listOf("ATest", "CTest"),
-                    ),
-                    result(SURVIVED, line = 5, method = "a", coveredBy = listOf("CalcTest")),
-                    result(SURVIVED, line = 30, method = "b", descriptor = "(I)V", operator = "conditionals-boundary")
-                        .copy(coveredBy = listOf("BTest", "ATest")),
+                    result(SURVIVED, "com.acme.N", line = null),
+                    result(SURVIVED, "com.acme.B", line = 31, coveredBy = listOf("ATest", "CTest")),
+                    result(SURVIVED, "com.acme.A", line = 5, coveredBy = listOf("CalcTest")),
+                    result(SURVIVED, "com.acme.B", line = 30, operator = "conditionals-boundary")
+                        .copy(coveredBy = listOf("BTest", "ATest", "CTest", "DTest")),
+                    result(SURVIVED, "com.acme.C", line = 1, coveredBy = listOf("CTest")),
                 ),
             )
         assertEquals(
             """
-            Survivors (4 in 3 methods)
-            com.acme.Foo.b(I)V  2 survivors, covered by ATest, CTest, BTest
-              line 30  conditionals-boundary  negated if
-              line 31  negate-conditionals  negated if
-            com.acme.Foo.a()V  1 survivor, covered by CalcTest
-              line 5  negate-conditionals  negated if
-            com.acme.Foo.n()V  1 survivor, covered by the whole suite
-              no line  negate-conditionals  negated if
+            Survivors (5 in 4 files)
+            com/acme/B.kt  2 survivors
+              line 30  conditionals-boundary  negated if  covered by BTest, ATest, CTest and 1 more
+              line 31  negate-conditionals  negated if  covered by ATest, CTest
+            com/acme/A.kt  1 survivor
+              line 5  negate-conditionals  negated if  covered by CalcTest
+            com/acme/C.kt  1 survivor
+              line 1  negate-conditionals  negated if  covered by CTest
+            com/acme/N.kt  1 survivor
+              no line  negate-conditionals  negated if  covered by the whole suite
 
             Hints
               conditionals-boundary: no test checks the value exactly at the boundary
               negate-conditionals: no test checks what happens on both sides of the condition
+
+            Next: add tests for B.kt (2 survivors), A.kt (1 survivor), C.kt (1 survivor)
 
             """.trimIndent(),
             "Survivors (" + render(report).substringAfter("Survivors ("),
@@ -345,48 +359,41 @@ class ConsoleReportWriterTest {
     }
 
     @Test
-    fun `only the first ten methods are listed, with hints for their operators only`() {
-        val worst = listOf(result(SURVIVED, method = "z", line = 1), result(SURVIVED, method = "z", line = 2))
+    fun `only the first ten files are listed, with hints for their operators only`() {
+        val worst = listOf(result(SURVIVED, "com.acme.Z", line = 1), result(SURVIVED, "com.acme.Z", line = 2))
         val others =
             ('a'..'l').map {
-                result(
-                    SURVIVED,
-                    method = it.toString(),
-                    operator =
-                        if (it <
-                            'j'
-                        ) {
-                            "negate-conditionals"
-                        } else {
-                            "arithmetic"
-                        },
-                )
+                val operator = if (it < 'j') "negate-conditionals" else "arithmetic"
+                result(SURVIVED, "com.acme.$it", operator = operator)
             }
         val text = render(MutationReport(worst + others))
-        assertTrue("Survivors (14 in 13 methods)\n" in text, text)
-        assertEquals(10, text.lines().count { it.startsWith("com.acme.Foo.") }, text)
-        assertTrue("com.acme.Foo.i()V" in text && "com.acme.Foo.j()V" !in text, text)
-        assertTrue("... and 3 more methods (3 survivors) in the HTML report\n" in text, text)
+        assertTrue("Survivors (14 in 13 files)\n" in text, text)
+        assertEquals(10, text.lines().count { it.startsWith("com/acme/") }, text)
+        assertTrue("com/acme/i.kt" in text && "com/acme/j.kt" !in text, text)
+        assertTrue("... and 3 more files (3 survivors), see the HTML report\n" in text, text)
         assertTrue("arithmetic" !in text, text)
     }
 
     @Test
-    fun `only the first five survivors of a method are listed`() {
+    fun `only the first five survivors of a file are listed`() {
         val text = render(MutationReport((1..7).map { result(SURVIVED, line = it) }))
-        assertTrue("com.acme.Foo.bar()V  7 survivors, covered by the whole suite\n" in text, text)
+        assertTrue("com/acme/Foo.kt  7 survivors\n" in text, text)
         assertEquals(5, text.lines().count { it.startsWith("  line ") }, text)
-        assertTrue("  line 5  negate-conditionals  negated if\n  ... and 2 more\n" in text, text)
+        assertTrue(
+            "  line 5  negate-conditionals  negated if  covered by the whole suite\n  ... and 2 more\n" in text,
+            text,
+        )
     }
 
     @Test
-    fun `a method with no covering test class named has no covered-by clause`() {
+    fun `a survivor with no covering test class named has no covered-by clause`() {
         val text = render(MutationReport(listOf(result(SURVIVED, coveredBy = emptyList()))))
-        assertTrue("com.acme.Foo.bar()V  1 survivor\n" in text, text)
+        assertTrue("  line 12  negate-conditionals  negated if\n" in text, text)
     }
 
     @Test
     fun `at most three covering test classes are named`() {
         val text = render(MutationReport(listOf(result(SURVIVED, coveredBy = listOf("A", "B", "C", "D", "E")))))
-        assertTrue("com.acme.Foo.bar()V  1 survivor, covered by A, B, C and 2 more\n" in text, text)
+        assertTrue("negated if  covered by A, B, C and 2 more\n" in text, text)
     }
 }

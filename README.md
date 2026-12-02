@@ -37,9 +37,9 @@ Class                Detected  Score
 com.example.Parser       9/10  90.0%
 com.example.Pricing       5/6  83.3%
 
-Survivors (2 in 2 methods)
-com.example.Parser.parse(Ljava/lang/String;)I  1 survivor, covered by ParserTest
-  line 42  negate-conditionals  ifeq -> ifne
+Survivors (2 in 2 files)
+com/example/Parser.kt  1 survivor
+  line 42  negate-conditionals  ifeq -> ifne  covered by ParserTest
         41 | val text = input.trim()
     >   42 | if (text.isEmpty()) {
 ...

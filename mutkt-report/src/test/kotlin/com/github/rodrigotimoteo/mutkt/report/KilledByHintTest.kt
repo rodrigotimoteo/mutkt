@@ -25,7 +25,7 @@ class KilledByHintTest {
     @Test
     fun `a kill by another test class names the mutated class's own test class that also reached it`() {
         assertEquals(
-            "Killed by demo.MaxTest.picks() (assertion); also covered by demo.CalcTest",
+            "Killed by demo.MaxTest.picks() (assertion failed); also covered by demo.CalcTest",
             reason("demo.MaxTest.picks()", listOf("demo.MaxTest", "demo.CalcTest")),
         )
     }
@@ -34,9 +34,10 @@ class KilledByHintTest {
     fun `a kill by the mutated class's own test class, or a class nested in it, adds nothing`() {
         val covered = listOf("demo.AaaTest", "demo.CalcTest")
 
-        assertEquals("Killed by demo.CalcTest.adds() (assertion)", reason("demo.CalcTest.adds()", covered))
-        assertEquals("Killed by demo.CalcTest\$Sums.adds() (assertion)", reason("demo.CalcTest\$Sums.adds()", covered))
-        assertEquals("Killed by demo.CalcTest (assertion)", reason("demo.CalcTest", covered))
+        assertEquals("Killed by demo.CalcTest.adds() (assertion failed)", reason("demo.CalcTest.adds()", covered))
+        val nested = "demo.CalcTest\$Sums.adds()"
+        assertEquals("Killed by $nested (assertion failed)", reason(nested, covered))
+        assertEquals("Killed by demo.CalcTest (assertion failed)", reason("demo.CalcTest", covered))
     }
 
     @Test
@@ -44,11 +45,11 @@ class KilledByHintTest {
         val covered = listOf("demo.MaxTest", "other.CalcTests", "demo.CalcSpec", "demo.CalcTestUtils")
 
         assertEquals(
-            "Killed by demo.MaxTest.picks() (assertion); also covered by other.CalcTests and demo.CalcSpec",
+            "Killed by demo.MaxTest.picks() (assertion failed); also covered by other.CalcTests and demo.CalcSpec",
             reason("demo.MaxTest.picks()", covered, className = "demo.Calc\$Inner"),
         )
         assertEquals(
-            "Killed by demo.MaxTest.picks() (assertion); also covered by other.CalcTests and demo.CalcSpec",
+            "Killed by demo.MaxTest.picks() (assertion failed); also covered by other.CalcTests and demo.CalcSpec",
             reason("demo.MaxTest.picks()", covered, className = "demo.CalcKt"),
         )
     }
@@ -57,23 +58,23 @@ class KilledByHintTest {
     fun `no hint when the own test class did not reach the mutant or coverage is unknown`() {
         val only = listOf("demo.MaxTest")
 
-        assertEquals("Killed by demo.MaxTest.picks() (assertion)", reason("demo.MaxTest.picks()", only))
-        assertEquals("Killed by demo.MaxTest.picks() (assertion)", reason("demo.MaxTest.picks()", null))
-        assertEquals("Killed by JVM exit 7 (assertion)", reason("JVM exit 7", only))
+        assertEquals("Killed by demo.MaxTest.picks() (assertion failed)", reason("demo.MaxTest.picks()", only))
+        assertEquals("Killed by demo.MaxTest.picks() (assertion failed)", reason("demo.MaxTest.picks()", null))
+        assertEquals("Killed by JVM exit 7 (assertion failed)", reason("JVM exit 7", only))
     }
 
     @Test
     fun `a kill that is not a test, such as a JVM exit, adds nothing`() {
         val covered = listOf("demo.MaxTest", "demo.CalcTest")
 
-        assertEquals("Killed by JVM exit 7 (assertion)", reason("JVM exit 7", covered))
-        assertEquals("Killed by OutOfMemoryError (assertion)", reason("OutOfMemoryError", covered))
+        assertEquals("Killed by JVM exit 7 (assertion failed)", reason("JVM exit 7", covered))
+        assertEquals("Killed by OutOfMemoryError (assertion failed)", reason("OutOfMemoryError", covered))
     }
 
     @Test
     fun `a kill by a class whose name only starts with the own test class's name still gets the hint`() {
         assertEquals(
-            "Killed by demo.CalcTestSlow.adds() (assertion); also covered by demo.CalcTest",
+            "Killed by demo.CalcTestSlow.adds() (assertion failed); also covered by demo.CalcTest",
             reason("demo.CalcTestSlow.adds()", listOf("demo.CalcTestSlow", "demo.CalcTest")),
         )
     }
