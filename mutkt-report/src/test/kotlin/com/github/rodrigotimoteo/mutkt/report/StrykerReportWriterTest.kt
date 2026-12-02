@@ -38,7 +38,7 @@ class StrykerReportWriterTest {
         val files = ObjectMapper().readTree(render(fixtureReport(dir))).get("files")
 
         assertEquals(
-            listOf("demo/Bare", "demo/Calc.kt", "demo/Other", "demo/Shapes.kt"),
+            listOf("demo/Bare.kt", "demo/Calc.kt", "demo/Other", "demo/Shapes.kt"),
             files.fieldNames().asSequence().toList(),
         )
         val shapes = files.get("demo/Shapes.kt")
