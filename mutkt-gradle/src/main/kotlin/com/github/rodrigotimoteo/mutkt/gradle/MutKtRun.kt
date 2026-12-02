@@ -164,6 +164,7 @@ private fun MutKtTask.analysisConfig(source: ClassSource) =
         ),
         timeoutSetting(),
         threads.orNull ?: Runtime.getRuntime().availableProcessors(),
+        sinceScope(),
     )
 
 // Each generated class is excluded by its exact name, which escapes '$' like any other literal.

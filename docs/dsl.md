@@ -12,7 +12,7 @@ mutkt { targetClasses.add 'com.example.**' }
 
 Requires the Java, Kotlin JVM or Android plugin. A test fails when the table below drifts from the extension.
 
-On this page: [Settings](#settings), [Class selection](#class-globs), [Test selection](#engines), [Timeouts](#timeouts), [Running](#running), [Result history](#result-history), [Survivor baseline](#survivor-baseline), [SARIF](#sarif-and-github-annotations).
+On this page: [Settings](#settings), [Class selection](#class-globs), [Test selection](#engines), [Timeouts](#timeouts), [Running](#running), [Changed classes only](#changed-classes-only), [Result history](#result-history), [Survivor baseline](#survivor-baseline), [SARIF](#sarif-and-github-annotations).
 
 ## Settings
 
@@ -34,6 +34,7 @@ On this page: [Settings](#settings), [Class selection](#class-globs), [Test sele
 | `includeTests` | List<String> | empty (all) | Test class globs to run, as in `targetClasses` (see [Test classes](#test-classes)); they narrow what the `test` task's `filter` selects |
 | `excludeTests` | List<String> | empty | Test class globs never run; they win over `includeTests` |
 | `historyFile` | RegularFile | `build/mutkt/history.json` | Where results are kept between runs; a mutant whose code, covering tests and reached classes did not change keeps its result without running (see [Result history](#result-history)) |
+| `since` | String | unset (all classes); `-Pmutkt.since=<ref>` when that property is set | A git ref (`origin/master`): only classes whose source file changed since it, uncommitted changes included, are mutated (see [Changed classes only](#changed-classes-only)) |
 | `testTask` | String | `test` (Android: the `variant`'s unit-test task, `testDebugUnitTest`) | The Test task of this project whose JVM arguments, system properties, working directory, Java launcher, classpath, test classes, test `filter` and `include`/`exclude` patterns the mutants' test runs use (see [Test task](#test-task)); a name that is not a Test task of the project fails the build with the names of those that are |
 | `variant` | String | `debug` | Android only: the variant whose classes are mutated and whose unit tests run against the mutants (`freeDebug` in a flavored build); a variant that does not exist or has no unit tests fails the build with the names of those that have them. AGP 9 gives unit tests to the tested build type only, so `release` needs `android.onlyEnableUnitTestForTheTestedBuildType=false` in `gradle.properties` |
 
@@ -322,6 +323,28 @@ Mutation score 62.50% is below the threshold of 80.00% (report: <path>)
 - A score equal to the threshold passes, and a value outside 0..100 fails the build.
 - A failed task is never up to date, so it fails again until the score or the setting changes.
 - When no mutant is scorable (none generated, or all errored) there is no score: the build succeeds with a warning and `failBelowScore` is not applied.
+
+### Changed classes only
+
+`since` limits a run to the classes whose source file changed against a git ref, so a pull request job mutates what the pull request touches:
+
+```kotlin
+mutkt { since = "origin/master" }
+```
+
+```bash
+./gradlew mutkt -Pmutkt.since=origin/master
+```
+
+The DSL value wins over the property when both are set.
+
+- **What changed.** The files in `git diff --name-only <ref>...HEAD` (this branch's commits since its merge base with the ref), plus staged, modified and untracked files. Git runs in the project directory when the task executes, so the configuration cache holds no git state, and a task with `since` is never up to date.
+- **Which classes.** A class is changed when the file it was compiled from is: the file is found as the survivor snippets find it (see [Reports](#reports)), so a Kotlin file outside its package directory or an `@file:JvmName` facade maps too. A class with no project source file (a copy kotlinc regenerated for an inline function, or no `SourceFile` attribute) is out of scope. A change in a test file or in a class's dependency does not select it.
+- **The rest.** Classes left out are not mutated and not in the report's mutants, `unmutated` list or score. The summary counts them, `Classes not changed since origin/master: 41`. `targetClasses`, `excludedClasses` and `excludedMethods` still apply first. The baseline still runs the whole test suite once, and a run where nothing changed analyses nothing and still writes the reports.
+- **History.** `since` is not part of the history's fingerprint: a mutant that was not run keeps its stored result, and one that runs is reused or stored by the usual key, so results are shared between full and change-scoped runs. The keys a change-scoped run stores can differ from a full run's (fewer classes are probed), so the next full run may rerun some of them.
+- **Failures.** One message and no analysis when git cannot start (`since needs git on the PATH`), the project is not in a repository (`since = 'origin/master' needs the project to be in a git repository`), the ref is not a commit (`... is not a commit of this repository (fetch it in a shallow clone)`) or has no merge base with `HEAD`. A shallow CI checkout needs `fetch-depth: 0` or the ref fetched.
+
+For CI, see [getting-started.md](getting-started.md#mutate-only-what-a-pull-request-changes).
 
 ### Result history
 

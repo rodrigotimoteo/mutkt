@@ -158,6 +158,19 @@ tasks.check { dependsOn("mutkt") }
 tasks.named('check') { dependsOn 'mutkt' }
 ```
 
+## Mutate only what a pull request changes
+
+`mutkt -Pmutkt.since=origin/master` (or `since = "origin/master"` in the `mutkt { }` block) mutates only the classes whose source file changed against that git ref, uncommitted changes included, so a pull request job costs what the pull request touches ([dsl.md](dsl.md#changed-classes-only)). The checkout needs the ref and the history up to the merge base:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- run: ./gradlew mutkt -Pmutkt.since=origin/${{ github.base_ref }}
+```
+
+A missing git, a project outside a repository or an unknown ref fails the task with one message instead of running everything. Combine it with the history cache below: results of unchanged mutants stay valid.
+
 ## Keep results between CI runs
 
 `mutkt` stores its results in `build/mutkt/history.json` and the next run reuses those of mutants whose code, covering tests and reached classes did not change ([dsl.md](dsl.md#result-history)). A fresh CI checkout has no `build/`, so keep the file with your CI's cache. On GitHub Actions, restore the newest history before the run and save a new one after it:

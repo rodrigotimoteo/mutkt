@@ -102,6 +102,7 @@ class MutKtTaskTest {
                 "includeTests",
                 "excludeTests",
                 "failBelowScore",
+                "since",
                 "failOnNewSurvivors",
                 "threads",
                 "maxMutantsPerClass",

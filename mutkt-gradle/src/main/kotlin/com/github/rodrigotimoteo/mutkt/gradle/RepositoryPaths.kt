@@ -20,4 +20,4 @@ internal fun repositoryPaths(
     }
 }
 
-private fun Path.real(): Path = runCatching { toRealPath() }.getOrElse { toAbsolutePath().normalize() }
+internal fun Path.real(): Path = runCatching { toRealPath() }.getOrElse { toAbsolutePath().normalize() }

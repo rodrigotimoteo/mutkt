@@ -16,6 +16,7 @@ public class MutKtPlugin : Plugin<Project> {
         mutkt.reports.console.convention(true)
         mutkt.variant.convention("debug")
         mutkt.testTask.convention("test")
+        mutkt.since.convention(project.providers.gradleProperty("mutkt.since"))
         mutkt.failOnNewSurvivors.convention(false)
         mutkt.historyFile.convention(project.layout.buildDirectory.file("mutkt/history.json"))
         // A value rather than a convention, so add() extends it and set() replaces it, as on Android.

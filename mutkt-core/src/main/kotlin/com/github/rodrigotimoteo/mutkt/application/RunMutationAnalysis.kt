@@ -61,24 +61,18 @@ public class RunMutationAnalysis(
         val stored = history?.history?.read()
         val classes = classSource.classes()
         checkTargets(filters.includes, classes.map { it.name }, onWarning)
-        val targets = classes.filter { filters.acceptsClass(it.name) }
-        val (mutants, omitted) = discovered(classes, targets)
-        // The report names the bound the run used, not the floor a default timeoutMs starts from.
+        val scope = Scope.of(classes, config, generator)
+        val (targets, mutants, omitted) = scope
         val timeout = config.timeout
+        // The report names the bound the run used, not the floor a default timeoutMs starts from.
         val bound = timeout.ceiling()
-        val logOnly = generator.logOnlySkipped
         val unmutated = unmutated(targets, mutants)
+        val extra = RunExtras(config.since?.ref, scope.notChanged, generator.logOnlySkipped)
         if (mutants.isEmpty()) {
             if (targets.isNotEmpty()) {
                 onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
             }
-            return MutationReport(
-                emptyList(),
-                omitted,
-                timeout = bound,
-                unmutated = unmutated,
-                logOnlySkipped = logOnly,
-            ).also(writer::write)
+            return extra.report(writer, emptyList(), omitted, null, bound, unmutated)
         }
         val instrumented = instrumenter.instrument(classes, mutants)
         val baseline = BaselineRun(executor, timeout.baselineDeadline(), onBaselineWait).green(instrumented, onWarning)
@@ -90,15 +84,8 @@ public class RunMutationAnalysis(
         val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline)
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
-        return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated, logOnly).also(writer::write)
+        return extra.report(writer, evaluated.map { it.result }, omitted, cap, bound, unmutated)
     }
-
-    private fun discovered(
-        classes: List<ClassFile>,
-        targets: List<ClassFile>,
-    ) = config.filters.limit(
-        generator.discover(classes, targets).filter { config.filters.acceptsMethod(it.className, it.methodName) },
-    )
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
     // run never analysed.
