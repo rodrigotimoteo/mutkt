@@ -33,6 +33,14 @@ class DelegationForwardersTest {
             class Q<T>(state: MutableStateFlow<T?>) : StateFlow<T?> by state.asStateFlow()
             fun anonymous(r: Repo): Repo = object : Repo by r {}
             @JvmInline value class Ids(val ids: List<Int>) : List<Int> by ids
+            interface Flag {
+                fun flag(): Boolean
+                companion object : Flag { override fun flag() = false }
+            }
+            class ByCompanion : Flag by Flag.Companion
+            class ByClassField(private val d: Flag.Companion) : Flag by d {
+                fun both(x: Int) = if (d.flag()) x else 0
+            }
             """.trimIndent(),
             inheritClassPath = true,
         )
@@ -48,6 +56,16 @@ class DelegationForwardersTest {
     @Test
     fun `forwarders to a delegate field have no sites`() {
         assertEquals(setOf("extra"), sitesIn("Fwd"))
+    }
+
+    @Test
+    fun `forwarders to a delegate typed as a class or companion have no sites`() {
+        assertEquals(emptySet<String>(), sitesIn("ByCompanion"))
+    }
+
+    @Test
+    fun `a user method that calls a delegate typed as a class keeps its sites`() {
+        assertEquals(setOf("both"), sitesIn("ByClassField"))
     }
 
     @Test
