@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.asm
 
+import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.asm.filters.isInlineFunctionOriginal
 import org.objectweb.asm.tree.ClassNode
 import java.util.concurrent.ConcurrentHashMap
@@ -22,6 +23,14 @@ internal class InlineTemplates(
     )
 
     private val enclosings = ConcurrentHashMap<String, Enclosing>()
+
+    companion object {
+        /** The templates of a run over [classes], the analysed ones: discovery, application and probing share them. */
+        fun of(
+            hierarchy: Hierarchy,
+            classes: List<ClassFile>,
+        ) = InlineTemplates(hierarchy, classes.mapTo(HashSet()) { it.name.replace('.', '/') })
+    }
 
     /** True when [internalName] is one of the analysed classes, so an inline function it holds is the project's. */
     fun isProjectClass(internalName: String): Boolean = internalName in projectClasses

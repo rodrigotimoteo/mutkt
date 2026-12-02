@@ -118,7 +118,7 @@ class ProjectInlineSitesTest {
     }
 
     @Test
-    fun `a function declared in another file of the project is located at that file`(
+    fun `a function declared in another file of the project is reported at its call in the caller's file`(
         @TempDir dir: Path,
     ) {
         val lib =
@@ -134,7 +134,7 @@ class ProjectInlineSitesTest {
         }
         val caller =
             compileKotlin(
-                "package q\nimport p.Lib\nfun clamped(x: Int): Int = Lib.clampTo(x, 5) + 1",
+                "package q\nimport p.Lib\n\nfun clamped(x: Int): Int = Lib.clampTo(x, 5) + 1",
                 fileName = "Caller.kt",
                 classpath = listOf(dir),
             )
@@ -145,7 +145,9 @@ class ProjectInlineSitesTest {
                 .filter { it.operator == NegateConditionalsOperator.id }
 
         assertEquals(listOf("q.CallerKt"), mutants.map { it.className })
-        assertEquals(listOf("Util.kt" to 3), mutants.map { it.sourceFile to it.line })
+        // The call, in the file the class is compiled from: a path built from the caller's package finds it.
+        assertEquals(listOf("Caller.kt" to 4), mutants.map { it.sourceFile to it.line })
+        assertEquals("Caller.kt", generator.sourceFile(caller.files().single()))
         assertEquals(4, loadAndInvoke(lib + caller, "q.CallerKt", "clamped", 3))
         // clampTo(3, 5) = 3 becomes 5.
         assertEquals(
@@ -171,7 +173,7 @@ class ProjectInlineSitesTest {
         }
         val caller =
             compileKotlin(
-                "package q\nimport p.Lib\nfun clamped(x: Int): Int = Lib.clampTo(x, 5) + 1",
+                "package q\nimport p.Lib\n\nfun clamped(x: Int): Int = Lib.clampTo(x, 5) + 1",
                 fileName = "Caller.kt",
                 classpath = listOf(dir),
             )

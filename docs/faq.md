@@ -101,7 +101,7 @@ A property initialised from a constructor default (`val excludes: List<String> =
 
 ## Where are the mutants of my `inline` functions?
 
-In the callers. kotlinc copies an `inline fun` into each call site, so MutKt skips the function's own method (no test reaches it, and its mutants would survive for that reason) and mutates each caller's copy, reported at the function's file and line: a function called from three places has up to three mutants per site. A survivor there means the tests that run that caller do not pin that behaviour. Library inline functions (`map`, `filter`, `let`, `use`) are not mutated, only the lambdas you pass to them. A function nothing in the module calls has no mutant. See [operators](operators.md#inline-functions-of-the-project).
+In the callers. kotlinc copies an `inline fun` into each call site, so MutKt skips the function's own method (no test reaches it, and its mutants would survive for that reason) and mutates each caller's copy, reported at the function's line, or at the call when the function is in another file: a function called from three places has up to three mutants per site. A survivor there means the tests that run that caller do not pin that behaviour. Library inline functions (`map`, `filter`, `let`, `use`) are not mutated, only the lambdas you pass to them. A function nothing in the module calls has no mutant. See [operators](operators.md#inline-functions-of-the-project).
 
 ## Why is code a passing test calls NO_COVERAGE?
 

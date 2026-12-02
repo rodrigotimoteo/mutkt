@@ -40,7 +40,7 @@ public class AsmCoverageInstrumenter(
     ): Instrumented {
         val byName = classes.associate { it.name to it.bytes }
         val hierarchy = hierarchyOf(byName, classpath)
-        val templates = InlineTemplates(hierarchy)
+        val templates = InlineTemplates.of(hierarchy, classes)
         val once = inLazyInitialiser(byName)
         val sited = mutants.groupBy { it.className }
         for ((name, inClass) in sited) require(name in byName) { "No class $name for mutant ${inClass.first().id}" }
