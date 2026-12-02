@@ -106,7 +106,8 @@ private fun ClassNode.isGeneratedClass() =
     isSamAdapter() || isCallableReference() || isGeneratedSerializer() || isParcelizeCreator()
 
 private fun ClassNode.isGeneratedMember(method: MethodNode) =
-    !method.hasLines() &&
+    isDefaultImplsForwarder(method) ||
+        !method.hasLines() &&
         (
             DATA_MEMBER.matches(method.name + method.desc) ||
                 isDelegationForwarder(name, method) ||
