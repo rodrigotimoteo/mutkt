@@ -27,6 +27,6 @@ The task runs your tests once on the original classes, then once per mutant, and
 - [Gradle DSL](dsl.md): every `mutkt { }` property
 - [Operators](operators.md): what gets mutated
 - [FAQ](faq.md): statuses, timeouts, flaky tests, troubleshooting
-- [Benchmark, 0.6.1](benchmark-0.6.1.md): 111 public projects, 31,602 mutants
+- [Benchmark, 0.6.1](benchmark-0.6.1.md): 111 public projects, 31,584 mutants
 - [Migration](migration.md): 0.6.0 to 0.6.1, and from 0.3.x
 - [API reference](https://rodrigotimoteo.github.io/mutkt/api/)

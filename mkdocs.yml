@@ -14,7 +14,6 @@ exclude_docs: |
   adr/
   rc-evidence/
   agent-brief-template.md
-  orchestrator-prompt.md
   rc-checklist.md
   parity.md
   dogfood.md

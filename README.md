@@ -39,7 +39,7 @@ com.example.Pricing       5/6  83.3%
 
 Survivors (2 in 2 methods)
 com.example.Parser.parse(Ljava/lang/String;)I  1 survivor, covered by ParserTest
-  line 42  negate-conditionals  IFEQ -> IFNE
+  line 42  negate-conditionals  ifeq -> ifne
         41 | val text = input.trim()
     >   42 | if (text.isEmpty()) {
 ...
@@ -49,7 +49,7 @@ Reports land in `build/reports/mutkt/`: `mutation-report.html` (one offline page
 
 ## Benchmark
 
-MutKt 0.6.1 produced reports for 111 public Kotlin projects, 31,602 mutants in all, each run on a slice of one module with the project's own tests: [docs/benchmark-0.6.1.md](docs/benchmark-0.6.1.md). The 0.6.0 gate repos are in [docs/benchmark.md](docs/benchmark.md).
+MutKt 0.6.1 produced reports for 111 public Kotlin projects, 31,584 mutants in all, each run on a slice of one module with the project's own tests: [docs/benchmark-0.6.1.md](docs/benchmark-0.6.1.md). The 0.6.0 gate repos are in [docs/benchmark.md](docs/benchmark.md).
 
 ## Docs
 

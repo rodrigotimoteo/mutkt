@@ -79,7 +79,7 @@ com.example.Pricing       5/6  83.3%
 
 Survivors (2 in 2 methods)
 com.example.Parser.parse(Ljava/lang/String;)I  1 survivor, covered by ParserTest
-  line 42  negate-conditionals  IFEQ -> IFNE
+  line 42  negate-conditionals  ifeq -> ifne
         41 | val text = input.trim()
     >   42 | if (text.isEmpty()) {
 ...

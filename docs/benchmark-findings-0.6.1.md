@@ -32,7 +32,7 @@
 
 What the reports show, with the limit that they were produced while the filters were being merged (a repo was re-run only when its own issue required it), so the leftovers below are an upper bound for the final build:
 
-- NO_COVERAGE is 35.5% of all 31,602 mutants: code that no test of the module reaches, not generated code.
+- NO_COVERAGE is 35.5% of all 31,584 mutants: code that no test of the module reaches, not generated code.
 - 28 mutants (0.09%) sit on line 1 of their file, the signature of line-less generated code.
 - 109 mutants in `$$serializer` classes (4 repos), 20 in `$$inlined` classes (6 repos), 20 in interface `DefaultImpls` (9 repos) and 3 in a `$Creator` (1 repo) come from reports taken before those rules merged.
 
