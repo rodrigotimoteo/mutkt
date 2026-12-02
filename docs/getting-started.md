@@ -4,18 +4,27 @@
 
 - JDK 17 or 21, Gradle 8.11 or later, including 9.x. The `test` task must run on Java 17 or newer too: a JDK 8 or 11 test toolchain fails `mutkt` with a message naming its version.
 - The `java`, `kotlin("jvm")` or an Android plugin (AGP 8.4 to 9.x, see [Android](#android)); MutKt fails the build without one.
-- Tests on the JUnit Platform. Jupiter runs by default; JUnit 4 tests need `engines` (see [dsl.md](dsl.md)).
+- Tests on the JUnit Platform. Jupiter runs by default; JUnit 4 tests need `engines = setOf("junit-vintage")` ([faq](faq.md#junit-4-cannot-create-launcher-without-at-least-one-testengine)).
 - The configuration cache and isolated projects are supported ([faq](faq.md#does-mutkt-work-with-isolated-projects)).
-- A green test suite: MutKt runs it once on the original classes first and stops if anything fails.
+- A green test suite: MutKt runs it once on the original classes first and stops if anything fails ([faq](faq.md#what-about-flaky-tests)). A module without test classes logs `No test classes, nothing to analyse` and writes no report, so the plugin can be applied to every subproject.
 
 ## Apply the plugin
 
-From the Gradle Plugin Portal (the latest version is in the [changelog](changelog.md)):
+From the Gradle Plugin Portal, which Gradle searches by default (the latest version is on the [plugin page](https://plugins.gradle.org/plugin/io.github.rodrigotimoteo.mutkt) and at the top of the [changelog](changelog.md)). In `build.gradle.kts`:
 
 ```kotlin
 plugins {
     kotlin("jvm") version "<kotlin version>"
     id("io.github.rodrigotimoteo.mutkt") version "<version>"
+}
+```
+
+In `build.gradle`:
+
+```groovy
+plugins {
+    id 'org.jetbrains.kotlin.jvm' version '<kotlin version>'
+    id 'io.github.rodrigotimoteo.mutkt' version '<version>'
 }
 ```
 
@@ -29,7 +38,7 @@ pluginManagement {
 includeBuild("../mutkt")
 ```
 
-Then apply `id("io.github.rodrigotimoteo.mutkt")` without a version.
+Then apply `id("io.github.rodrigotimoteo.mutkt")` without a version (in `settings.gradle` and `build.gradle`, the same calls with single quotes).
 
 To use Maven Local instead, run `./gradlew publishToMavenLocal -Pmutkt.version=<v>` in the clone, add `mavenLocal()` to `pluginManagement.repositories` (and to `repositories` for `mutkt-annotations`), and apply the plugin with version `<v>`. Without `-Pmutkt.version` the artefacts are published as `0.0.0-SNAPSHOT`.
 
@@ -63,6 +72,20 @@ Mutants: 16
   ERROR        0
 Killed 13 (assertions 11, exceptions 2)
 Score: 87.5% (13 killed, 1 timed out)
+
+Class                Detected  Score
+com.example.Parser       9/10  90.0%
+com.example.Pricing       5/6  83.3%
+
+Survivors (2 in 2 methods)
+com.example.Parser.parse(Ljava/lang/String;)I  1 survivor, covered by ParserTest
+  line 42  negate-conditionals  IFEQ -> IFNE
+        41 | val text = input.trim()
+    >   42 | if (text.isEmpty()) {
+...
+
+Hints
+  negate-conditionals: no test checks what happens on both sides of the condition
 ```
 
 Score = (KILLED + TIMEOUT) / (all mutants − ERROR). A survivor is a change to your code that no test noticed: add or tighten a test, or, if the change cannot alter behavior, suppress it (see [faq.md](faq.md#equivalent-mutants)).
@@ -98,7 +121,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: ./gradlew mutkt
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
           sarif_file: build/reports/mutkt/mutation-report.sarif
@@ -121,12 +144,18 @@ mutkt {
 }
 ```
 
+In Groovy, the same block works as written (`failBelowScore = 80` assigns the property).
+
 Every property is in [dsl.md](dsl.md); the operators and their ids are in [operators.md](operators.md).
 
-To run it with `check`:
+`check` does not run `mutkt`, since it executes the tests once per mutant ([faq](faq.md#why-doesnt-check-run-it)). To opt in:
 
 ```kotlin
 tasks.check { dependsOn("mutkt") }
+```
+
+```groovy
+tasks.named('check') { dependsOn 'mutkt' }
 ```
 
 ## Keep results between CI runs

@@ -18,12 +18,15 @@ plugins {
 ./gradlew mutkt
 ```
 
-The score and the surviving mutants are printed in the build log. Reports land in `build/reports/mutkt/`: `mutation-report.html` (one offline page), `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0, for GitHub code scanning) and `mutkt.txt` (the printed summary).
+The task runs your tests once on the original classes, then once per mutant, and prints the score and the surviving mutants in the build log ([a sample report](getting-started.md#run)). Reports land in `build/reports/mutkt/`: `mutation-report.html` (one offline page), `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0, for GitHub code scanning) and `mutkt.txt` (the printed summary).
 
 ## Next
 
-- [Getting started](getting-started.md): setup, reading the report, Android
+- [Getting started](getting-started.md): setup, reading the report, CI
+- [Android](ANDROID.md): variants, Robolectric, troubleshooting
 - [Gradle DSL](dsl.md): every `mutkt { }` property
 - [Operators](operators.md): what gets mutated
-- [Migration from 0.3.x](migration.md)
+- [FAQ](faq.md): statuses, timeouts, flaky tests, troubleshooting
+- [Benchmark, 0.6.1](benchmark-0.6.1.md): 111 public projects, 31,602 mutants
+- [Migration](migration.md)
 - [API reference](https://rodrigotimoteo.github.io/mutkt/api/)

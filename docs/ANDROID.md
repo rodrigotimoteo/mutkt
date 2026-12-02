@@ -41,6 +41,26 @@ plugins {
 }
 ```
 
+In Groovy (`build.gradle`, AGP 8 shown; on AGP 9 drop the Kotlin plugin):
+
+```groovy
+plugins {
+    id 'com.android.library' version '<AGP 8 version>'
+    id 'org.jetbrains.kotlin.android' version '<kotlin version>'
+    id 'io.github.rodrigotimoteo.mutkt' version '<version>'
+}
+
+android {
+    namespace 'com.example.lib'
+    compileSdk 34
+    testOptions { unitTests.all { useJUnitPlatform() } }
+}
+
+mutkt {
+    variant = 'debug'
+}
+```
+
 `com.android.application` works the same way. `variant` defaults to `debug`; a flavored build names the full variant, such as `freeDebug`. A variant that does not exist or has no unit tests fails the build with the names of the variants that have them. On AGP 9 only the tested build type (`debug`) has unit tests: to use `variant = "release"`, set `android.onlyEnableUnitTestForTheTestedBuildType=false` in `gradle.properties`.
 
 MutKt must see AGP's classes: declare the Android plugin in the same `plugins { }` block as MutKt, as above, or in a parent project's. In a multi-module build, declare both in the root with `apply false` and apply them in the modules:
@@ -78,6 +98,15 @@ mutkt {
 
 The mutants then run with the unit-test task's classpath, which holds Robolectric's resource config when `isIncludeAndroidResources` is on. The [Android sample](https://github.com/rodrigotimoteo/mutkt/tree/master/samples/android) is a working build with Robolectric tests on AGP 8 and 9.
 
-**Troubleshooting.** When the baseline fails under Robolectric but the unit-test task passes, run `./gradlew mutkt --info`: with Robolectric on the test classpath, the first test JVM's launch log (`MutKt test JVM:`) ends with its `robolectric.*` system properties and the `robolectric.properties` files its class loader finds first for each package, each with its path and content, to compare with the unit-test task's.
+## Troubleshooting
 
-**Not supported:** instrumented tests (`src/androidTest`, `connectedAndroidTest`, devices and emulators), more than one variant per run, test fixtures, screenshot tests, and `com.android.dynamic-feature`, `com.android.test` and Kotlin Multiplatform Android modules.
+- **Baseline fails under Robolectric, the unit-test task passes.** Run `./gradlew mutkt --info`: with Robolectric on the test classpath, the first test JVM's launch log (`MutKt test JVM:`) ends with its `robolectric.*` system properties and the `robolectric.properties` files its class loader finds first for each package, each with its path and content, to compare with the unit-test task's. A known case that this does not explain, `Resources$NotFoundException: File (null) from resource ID`, is in the [FAQ](faq.md#does-robolectric-work).
+- **Baseline fails for another reason.** [Why do tests pass with the test task but fail in MutKt?](faq.md#why-do-tests-pass-with-the-test-task-but-fail-in-mutkt)
+- **Code a screenshot test renders is NO_COVERAGE.** [Why is code a passing test calls NO_COVERAGE?](faq.md#why-is-code-a-passing-test-calls-no_coverage) covers Roborazzi.
+- **Build fails with `MutKt cannot load the Android Gradle plugin's classes`.** [FAQ](faq.md#android-mutkt-cannot-load-the-android-gradle-plugins-classes).
+- **Build fails with `variant 'release' has no unit tests`.** [FAQ](faq.md#android-variant-release-has-no-unit-tests).
+- **R, BuildConfig or binding classes have no mutants.** [FAQ](faq.md#android-why-are-r-buildconfig-or-binding-classes-not-mutated).
+
+## Not supported
+
+Instrumented tests (`src/androidTest`, `connectedAndroidTest`, devices and emulators), more than one variant per run, test fixtures, screenshot tests, and `com.android.dynamic-feature`, `com.android.test` and Kotlin Multiplatform Android modules.
