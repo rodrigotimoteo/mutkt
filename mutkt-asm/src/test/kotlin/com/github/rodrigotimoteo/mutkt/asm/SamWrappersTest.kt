@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.objectweb.asm.tree.ClassNode
 
 class SamWrappersTest {
     private val source =
@@ -139,6 +140,77 @@ class SamWrappersTest {
             listOf("(LV;)I", "(LV;)J", "(LV;)D", FORWARD, "(LHolder;LV;)I"),
             sites.map { it.descriptor },
         )
+    }
+
+    private val objects =
+        """
+        import java.util.concurrent.Callable
+        import java.util.function.Supplier
+        fun interface Foo { fun get(x: Int): String }
+        fun fromValue(g: (Int) -> String): Foo = Foo(g)
+        fun fromLambda(): Foo = Foo { it.toString() }
+        fun supply(g: () -> String): Supplier<String> = Supplier(g)
+        fun call(g: () -> String): Callable<String> = Callable(g)
+        fun names(l: List<String>, g: (String) -> String) = l.stream().map(g).count()
+        fun capture(g: (String) -> String): java.util.function.Function<String, String> =
+            java.util.function.Function { x -> g(x) }
+        fun bang(g: (String) -> String): java.util.function.Function<String, String> =
+            java.util.function.Function { x -> g(x) + "!" }
+        fun trimmed(g: (String) -> String): java.util.function.Function<String, String> =
+            java.util.function.Function { x -> g(x).trim() }
+        fun text(g: () -> Any): Supplier<String> = Supplier { g().toString() }
+        """.trimIndent()
+
+    private fun mutableLambdas(node: ClassNode) =
+        node
+            .mutableMethods(InlineTemplates(NoClasses))
+            .filter { "\$lambda\$" in it.name }
+            .map { it.name.substringBefore('$') }
+            .sorted()
+
+    // kotlinc casts the result of invoke to the object type the SAM returns and adds nothing else.
+    @Test
+    fun `a wrapper that returns an object is skipped like one that returns a primitive`() {
+        val node = parse(compileKotlin(objects).getValue("SourceKt"))
+
+        val wrappers = node.methods.filter(::isSamWrapper)
+        assertEquals(setOf("supply", "call", "names"), wrappers.map { it.name.substringBefore('$') }.toSet())
+        assertEquals(
+            setOf(
+                "(Lkotlin/jvm/functions/Function0;)Ljava/lang/String;",
+                "(Lkotlin/jvm/functions/Function1;Ljava/lang/Object;)Ljava/lang/String;",
+            ),
+            wrappers.map { it.desc }.toSet(),
+        )
+        assertEquals(listOf("bang", "capture", "fromLambda", "text", "trimmed"), mutableLambdas(node))
+    }
+
+    // A conversion is a cast or boxing: String.valueOf (what `toString()` on Any calls), a concatenation or a trim is
+    // work of the lambda, so it stays even when the locals that would name it are gone. `capture` stays too: kotlinc
+    // null-checks its non-null parameter, which a wrapper does not.
+    @Test
+    fun `a lambda with work of its own stays mutable, also without debug info`() {
+        val node = parse(compileKotlin(objects).getValue("SourceKt"))
+        node.methods.forEach { it.localVariables = null }
+
+        assertEquals(listOf("bang", "capture", "fromLambda", "text", "trimmed"), mutableLambdas(node))
+    }
+
+    @Test
+    fun `a fun interface gets an adapter class and no wrapper in the file class`() {
+        val classes = compileKotlin(objects)
+        val adapters = classes.filterKeys { "\$sam\$" in it }
+
+        assertEquals(1, adapters.size, "${adapters.keys}")
+        assertEquals(
+            emptyList<String>(),
+            parse(
+                adapters.values.single(),
+            ).mutableMethods(InlineTemplates(NoClasses)).map {
+                it.name
+            },
+        )
+        assertEquals(false, parse(classes.getValue("SourceKt")).methods.any { it.name.startsWith("fromValue\$lambda") })
     }
 
     private companion object {

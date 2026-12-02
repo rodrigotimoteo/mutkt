@@ -10,6 +10,8 @@ import org.objectweb.asm.tree.MethodNode
  * any copy are user code. A user-defined inline function's own method is not analysed at all (`isMutable`).
  */
 internal object InlinedBodyFilter : SiteFilter {
+    override val rule = "inlined bodies"
+
     override fun noise(
         className: String,
         method: MethodNode,

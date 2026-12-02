@@ -27,6 +27,8 @@ import org.objectweb.asm.tree.VarInsnNode
  * No debug info needed.
  */
 internal object ContinuationFilter : SiteFilter {
+    override val rule = "coroutine plumbing"
+
     override fun noise(
         className: String,
         method: MethodNode,

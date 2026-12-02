@@ -81,8 +81,11 @@ private fun AbstractInsnNode.readsFieldOf(owner: String) =
 internal fun isConversion(insn: AbstractInsnNode) =
     insn.opcode == CHECKCAST || insn is MethodInsnNode && insn.isBoxing()
 
+// Not String.valueOf or another java.lang method of the same name: those are code a user wrote.
+private val BOXES = setOf("Boolean", "Byte", "Character", "Short", "Integer", "Long", "Float", "Double", "Number")
+
 private fun MethodInsnNode.isBoxing() =
-    owner.startsWith("java/lang/") &&
+    owner.removePrefix("java/lang/") in BOXES &&
         (opcode == INVOKESTATIC && name == "valueOf" || opcode == INVOKEVIRTUAL && name.endsWith("Value"))
 
 internal fun loadOf(insn: AbstractInsnNode) = (insn as? VarInsnNode)?.let { it.opcode to it.`var` }

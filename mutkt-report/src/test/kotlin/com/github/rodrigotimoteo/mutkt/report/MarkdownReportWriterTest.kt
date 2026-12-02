@@ -34,13 +34,15 @@ class MarkdownReportWriterTest {
 
     @Test
     fun `the fixture report renders as a score line, a counts table and its survivors by file`() {
-        val report = fixtureReport(dir).copy(logOnlySkipped = 12)
+        val report = fixtureReport(dir).copy(skipped = mapOf("log-only" to 12, "SAM wrappers" to 16, "forwarders" to 4))
 
         assertEquals(
             """
             ## MutKt mutation report
 
             Score: **33.3%** (1 killed, 1 timed out; 7 evaluated, 2 omitted by the cap; 12 log-only sites skipped, not scored)
+
+            Skipped as noise: 16 SAM wrappers, 4 forwarders
 
             | Status | Mutants |
             |---|---:|

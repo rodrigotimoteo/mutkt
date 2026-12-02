@@ -25,6 +25,9 @@ public interface MutantGenerator {
      */
     public fun sourceFile(target: ClassFile): String?
 
-    /** How many sites [discover] left out because they only serve logging (a log message or a guard around a call). */
-    public val logOnlySkipped: Int get() = 0
+    /**
+     * How many sites [discover] left out, by the name of the rule that did (a rule may report several names, none
+     * with a zero count). Log-only sites (a log message or a guard around a call) are under `log-only`.
+     */
+    public val skipped: Map<String, Int> get() = emptyMap()
 }

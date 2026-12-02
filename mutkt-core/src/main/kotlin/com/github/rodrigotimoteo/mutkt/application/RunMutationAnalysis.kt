@@ -72,7 +72,7 @@ public class RunMutationAnalysis(
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
         val bound = timeout.ceiling()
         val unmutated = unmutated(targets, mutants)
-        val extra = RunExtras(config.since?.ref, scope.notChanged, generator.logOnlySkipped, scope.sample)
+        val extra = RunExtras(config.since?.ref, scope.notChanged, generator.skipped, scope.sample)
         if (mutants.isEmpty()) {
             if (targets.isNotEmpty()) {
                 onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
