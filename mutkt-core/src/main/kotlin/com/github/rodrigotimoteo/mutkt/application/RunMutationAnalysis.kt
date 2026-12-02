@@ -61,17 +61,23 @@ public class RunMutationAnalysis(
         val stored = history?.history?.read()
         val classes = classSource.classes()
         checkTargets(filters.includes, classes.map { it.name }, onWarning)
-        val targets = classes.filter { filters.acceptsClass(it.name) }
+        val accepted = classes.filter { filters.acceptsClass(it.name) }
+        val discovered = generator.discover(classes, accepted)
+        // Discovered first: the generator knows a class's source file only afterwards.
+        val targets = config.since?.select(accepted, generator::sourceFile) ?: accepted
+        val inScope = targets.mapTo(HashSet()) { it.name }
         val (mutants, omitted) =
             filters.limit(
-                generator.discover(classes, targets).filter { filters.acceptsMethod(it.className, it.methodName) },
+                discovered.filter { it.className in inScope && filters.acceptsMethod(it.className, it.methodName) },
             )
         val timeout = config.timeout
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
         val bound = timeout.ceiling()
         val unmutated = unmutated(targets, mutants)
+        val since = config.since?.ref
+        val notChanged = accepted.size - targets.size
         if (mutants.isEmpty()) {
-            return MutationReport(emptyList(), omitted, timeout = bound, unmutated = unmutated).also(writer::write)
+            return MutationReport(emptyList(), omitted, null, bound, unmutated, since, notChanged).also(writer::write)
         }
         val instrumented = instrumenter.instrument(classes, mutants)
         val baseline = BaselineRun(executor, timeout.baselineDeadline(), onBaselineWait).green(instrumented, onWarning)
@@ -88,7 +94,8 @@ public class RunMutationAnalysis(
         val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline)
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
-        return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated).also(writer::write)
+        return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated, since, notChanged)
+            .also(writer::write)
     }
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the

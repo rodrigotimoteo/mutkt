@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `since` (`mutkt { since = "origin/master" }` or `-Pmutkt.since=origin/master`): mutate only the classes whose source file changed against a git ref, plus uncommitted changes, so a pull request job costs what the pull request touches. The summary counts the classes left out (`Classes not changed since origin/master: 41`), a task with `since` is never up to date, and a missing git, a project outside a repository or an unknown ref fails with one message. Results of mutants that did not run stay in the history ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
+
 ## [0.6.1] - 2026-12-02
 
 ### Added

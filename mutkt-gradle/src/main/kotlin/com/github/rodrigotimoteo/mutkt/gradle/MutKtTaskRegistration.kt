@@ -88,6 +88,11 @@ private fun <T : MutKtTask> Project.configureMutkt(
     task.includeTests.set(extension.includeTests)
     task.excludeTests.set(extension.excludeTests)
     task.failBelowScore.set(extension.failBelowScore)
+    task.since.set(extension.since)
+    task.projectDirectory.set(layout.projectDirectory)
+    // What changed is in git, not in the task's inputs.
+    val since = task.since
+    task.outputs.upToDateWhen { !since.isPresent }
     task.consoleReport.set(extension.reports.console)
     task.readTestSettings(test)
     // What the tests need (generated resources, a local repository) is built first; Test tasks among the

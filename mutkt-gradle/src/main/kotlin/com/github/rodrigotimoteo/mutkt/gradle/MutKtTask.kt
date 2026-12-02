@@ -117,6 +117,15 @@ public abstract class MutKtTask : DefaultTask() {
     @get:Input
     public abstract val excludeTests: ListProperty<String>
 
+    /** See [MutKtExtension.since]. */
+    @get:Input
+    @get:Optional
+    public abstract val since: Property<String>
+
+    /** The project directory, where git runs for [since]. */
+    @get:Internal
+    public abstract val projectDirectory: DirectoryProperty
+
     /** See [MutKtExtension.failBelowScore]. */
     @get:Input
     @get:Optional

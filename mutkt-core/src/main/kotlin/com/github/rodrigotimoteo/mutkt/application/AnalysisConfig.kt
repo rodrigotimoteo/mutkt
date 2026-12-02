@@ -4,11 +4,12 @@ import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
-/** Settings of one analysis run; [timeout] bounds the per-mutant deadline. */
+/** Settings of one analysis run; [timeout] bounds the per-mutant deadline, [since] limits it to changed classes. */
 public data class AnalysisConfig(
     val filters: ClassFilters,
     val timeout: TimeoutSetting,
     val parallelism: Int,
+    val since: ChangeScope? = null,
 ) {
     init {
         require(timeout.limit.isPositive()) { "timeout must be positive: ${timeout.limit}" }

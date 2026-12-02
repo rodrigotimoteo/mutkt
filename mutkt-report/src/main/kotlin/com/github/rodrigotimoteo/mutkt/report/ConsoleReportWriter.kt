@@ -38,6 +38,7 @@ public class ConsoleReportWriter(
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
         out.appendLine("Score: ${percent(report.score)}$suffix")
         report.deadlineCap?.let { out.appendLine(deadlineWarning(it)) }
+        report.since?.let { out.appendLine("Classes not changed since $it: ${report.notChanged}") }
         if (excludedTestClasses > 0) {
             out.appendLine("Test classes excluded by includeTests/excludeTests: $excludedTestClasses")
         }

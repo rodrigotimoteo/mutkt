@@ -56,6 +56,12 @@ public abstract class MutKtExtension {
     /** Fails the build on survivors that the committed survivor baseline does not accept (`mutktUpdateBaseline`). */
     public abstract val failOnNewSurvivors: Property<Boolean>
 
+    /**
+     * Git ref (`origin/master`): only classes whose source file changed since it, plus uncommitted changes, are
+     * mutated. Unset, the `mutkt.since` Gradle property; unset too, all classes.
+     */
+    public abstract val since: Property<String>
+
     /** Where the results are kept between runs, so mutants whose code and tests did not change are not run again. */
     public abstract val historyFile: RegularFileProperty
 
