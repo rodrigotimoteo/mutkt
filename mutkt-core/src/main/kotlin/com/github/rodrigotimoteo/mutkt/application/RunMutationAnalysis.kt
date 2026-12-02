@@ -70,8 +70,15 @@ public class RunMutationAnalysis(
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
         val bound = timeout.ceiling()
         val unmutated = unmutated(targets, mutants)
+        val logOnly = generator.logOnlySkipped
         if (mutants.isEmpty()) {
-            return MutationReport(emptyList(), omitted, timeout = bound, unmutated = unmutated).also(writer::write)
+            return MutationReport(
+                emptyList(),
+                omitted,
+                timeout = bound,
+                unmutated = unmutated,
+                logOnlySkipped = logOnly,
+            ).also(writer::write)
         }
         val instrumented = instrumenter.instrument(classes, mutants)
         val baseline = BaselineRun(executor, timeout.baselineDeadline(), onBaselineWait).green(instrumented, onWarning)
@@ -88,7 +95,7 @@ public class RunMutationAnalysis(
         val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline)
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
-        return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated).also(writer::write)
+        return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated, logOnly).also(writer::write)
     }
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the

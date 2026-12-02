@@ -22,6 +22,7 @@ On this page: [Settings](#settings), [Class selection](#class-globs), [Test sele
 | `excludedClasses` | List<String> | `<generated>` (Android: also the generated-class globs below) | Class globs never mutated; `<generated>` skips classes compiled from generated sources (see [Generated sources](#generated-sources)) |
 | `excludedMethods` | List<String> | empty | `method` or `pkg.Class#method` entries to skip |
 | `operators` | Set<String> | empty (default operators) | Operator ids to enable, from [operators.md](operators.md); empty runs the eight default-on operators, a non-empty set runs exactly those ids (list every id to run all); an unknown id fails the run and lists the valid ones |
+| `logFunctions` | Set<String> | empty (the default loggers only) | Loggers whose calls only log, added to the defaults: slf4j `Logger`, `android.util.Log`, Timber, kotlin-logging `KLogger` and `java.util.logging.Logger`. An entry is `pkg.Class` (every method) or `pkg.Class#method`, a nested class written with `$`; a project helper is its facade class and function, `com.example.LogKt#debug`. Sites that only serve logging are skipped (see [Log-only code](operators.md#log-only-code)), and the summary counts them. A default cannot be removed |
 | `threads` | Int | unset (available processors, resolved at run time) | Parallel test runs; more than the cores can cause false TIMEOUTs, since deadlines scale from a baseline run alone. Set `1` when tests share a fixed file path, port or database, which concurrent runs would clobber (see the [FAQ](faq.md#what-about-flaky-tests)) |
 | `timeoutMs` | Long | 60000 | Upper bound of the per-mutant deadline in milliseconds, also of the rerun that confirms a TIMEOUT. Unset, 60000 is only a floor; set, even to 60000, it is a hard bound (see [Timeouts](#timeouts)) |
 | `maxMutantsPerClass` | Int | unset (unlimited) | Cap on mutants per class, keeping the first of each class in discovery order (omissions are shown in the summary, see [Score line](#score-line)) |
@@ -276,7 +277,7 @@ The task writes all four (none for a module without test classes) and the direct
 
 - **Statuses** map to `Killed`, `Survived`, `Timeout`, `NoCoverage` and `RuntimeError` (ERROR, with its cause as `statusReason`).
 - **`coveredBy`** lists the test classes that reached each mutant (empty for NO_COVERAGE, absent when it ran every test class), each defined under `testFiles` so the viewer can show them.
-- **`config`** counts each status in `config.killed`, `config.timedOut`, `config.survived`, `config.noCoverage` and `config.error`, so the kills and the timeouts the score counts alike are seen apart. `config.omittedByCap` (a cap omission) and `config.reused` (see [Result history](#result-history)) appear only when above zero.
+- **`config`** counts each status in `config.killed`, `config.timedOut`, `config.survived`, `config.noCoverage` and `config.error`, so the kills and the timeouts the score counts alike are seen apart. `config.omittedByCap` (a cap omission), `config.logOnlySkipped` (sites skipped as log-only) and `config.reused` (see [Result history](#result-history)) appear only when above zero.
 - **`config.timeoutMs`** is the per-mutant deadline's upper bound the run used (600000 when an unset `timeoutMs` grew to its 10 minutes at most, never the 60000 floor) and `config.timeoutSource` says whether it is `default` (`timeoutMs` unset) or `configured` (set, even to 60000). The deadline-cap values are in [Timeouts](#timeouts).
 - **Position.** Bytecode has no columns, so a mutant spans the text of its line (at least one column). Mutants of one operator on one line end their `description` with `(n of m on this line)`, numbered by class, method name and descriptor, then by the site's position in the method's bytecode (a mutant without a line number is not numbered). The report leaves out the optional `replacement` field: the viewer shows it in place of the mutant's span, which is the whole line. A mutant without line numbers, without a source file or with a line past the end of the file is placed on the first or last line.
 - **Files.** A source file whose analysed classes have no mutant (only `throw` bodies, or every method excluded) is still listed, with its source and no mutants, so it reads apart from a file outside `targetClasses`. A class that no file of the project holds (one kotlinc regenerated for an inline function, `Caller$f$$inlined$map$1`, a class declared in an inline function, or one without a `SourceFile`) is not listed.
@@ -306,7 +307,8 @@ A killed mutant's `killedBy` is the first test to fail in run order, possibly on
 
 - When any mutant timed out, the score line names the kills and the timeouts it counts, `Score: 87.5% (13 killed, 1 timed out)`.
 - When `maxMutantsPerClass` omits any, it reads `Score: 100.0% (1 evaluated, 2 omitted by the cap)`. Evaluated counts every mutant that ran, ERROR included, and omitted counts the mutants left after `excludedClasses` and `excludedMethods` that the cap skipped.
-- Both share one parenthesis: `Score: 66.7% (1 killed, 1 timed out; 3 evaluated, 2 omitted by the cap)`.
+- Sites skipped as log-only ([Log-only code](operators.md#log-only-code)) are counted too, `12 log-only sites skipped`.
+- All share one parenthesis: `Score: 66.7% (1 killed, 1 timed out; 3 evaluated, 2 omitted by the cap; 12 log-only sites skipped)`.
 - The score and `failBelowScore` use the evaluated mutants only.
 
 ### Score gate
@@ -328,7 +330,7 @@ Each run stores its KILLED, SURVIVED and TIMEOUT results in `historyFile`, and t
 **Drops the whole history:** anything else that can change a result:
 
 - the MutKt plugin itself;
-- the settings `operators`, `engines`, `includeTags`, `excludeTags`, `includeTests`, `excludeTests`, `timeoutMs` and `threads`;
+- the settings `operators`, `logFunctions`, `engines`, `includeTags`, `excludeTags`, `includeTests`, `excludeTests`, `timeoutMs` and `threads`;
 - the patterns of the Test task's `filter`, its `include` and `exclude` class-file patterns;
 - the JVM arguments, working directory and Java runtime of the Test task MutKt reads (`testTask`);
 - any jar or resource directory on the test runtime classpath, test-fixture classes, and test classes without test methods (shared fixtures, a base class with only `@BeforeEach`).

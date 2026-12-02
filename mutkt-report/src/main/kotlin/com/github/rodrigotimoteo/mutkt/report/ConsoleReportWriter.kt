@@ -34,7 +34,7 @@ public class ConsoleReportWriter(
             out.appendLine("  ${status.name.padEnd(STATUS_WIDTH)}$count")
         }
         killSplit(report)?.let { out.appendLine(it) }
-        val notes = listOfNotNull(timeouts(report), omission(report))
+        val notes = listOfNotNull(timeouts(report), omission(report), logOnly(report))
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
         out.appendLine("Score: ${percent(report.score)}$suffix")
         report.deadlineCap?.let { out.appendLine(deadlineWarning(it)) }
@@ -169,3 +169,6 @@ private fun timeouts(report: MutationReport): String? {
 
 private fun omission(report: MutationReport): String? =
     if (report.omitted == 0) null else "${report.results.size} evaluated, ${report.omitted} omitted by the cap"
+
+private fun logOnly(report: MutationReport): String? =
+    if (report.logOnlySkipped == 0) null else "${report.logOnlySkipped} log-only sites skipped"

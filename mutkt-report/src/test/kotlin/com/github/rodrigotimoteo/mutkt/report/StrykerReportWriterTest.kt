@@ -100,6 +100,14 @@ class StrykerReportWriterTest {
     }
 
     @Test
+    fun `the sites skipped as log-only are counted in the config`() {
+        val json = render(fixtureReport(dir).copy(logOnlySkipped = 7))
+
+        assertEquals(emptyList<String>(), SchemaValidator(schemaText()).validate(json))
+        assertEquals(7, (ObjectMapper().readValue(json, Map::class.java)["config"] as Map<*, *>)["logOnlySkipped"])
+    }
+
+    @Test
     fun `results reused from history are counted in the config and still validate`() {
         val fixture = fixtureReport(dir)
         val report = fixture.copy(results = fixture.results.mapIndexed { i, result -> result.copy(reused = i < 2) })

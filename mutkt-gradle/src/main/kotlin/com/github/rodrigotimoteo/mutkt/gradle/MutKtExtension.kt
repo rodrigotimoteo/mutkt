@@ -26,6 +26,13 @@ public abstract class MutKtExtension {
     /** Operator ids to enable; empty means the default operators (see docs/operators.md). */
     public abstract val operators: SetProperty<String>
 
+    /**
+     * Loggers whose calls only log, added to the defaults (slf4j, android.util.Log, Timber, kotlin-logging,
+     * java.util.logging): `pkg.Class` for every method or `pkg.Class#method`. Sites that only serve logging are
+     * skipped.
+     */
+    public abstract val logFunctions: SetProperty<String>
+
     /** Parallel test runs; unset means the available processors, resolved at run time. */
     public abstract val threads: Property<Int>
 

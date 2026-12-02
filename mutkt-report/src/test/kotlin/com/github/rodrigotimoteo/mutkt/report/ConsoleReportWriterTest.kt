@@ -81,6 +81,13 @@ class ConsoleReportWriterTest {
     }
 
     @Test
+    fun `score line counts the sites skipped as log-only`() {
+        val text = render(MutationReport(listOf(result(KILLED)), omitted = 2, logOnlySkipped = 12))
+        assertTrue("Score: 100.0% (1 evaluated, 2 omitted by the cap; 12 log-only sites skipped)\n" in text, text)
+        assertTrue("log-only" !in render(MutationReport(listOf(result(KILLED)))))
+    }
+
+    @Test
     fun `score line names the kills and the timeouts it counts`() {
         val text = render(MutationReport(listOf(result(KILLED), result(TIMEOUT, method = "baz"), result(SURVIVED))))
         assertTrue("Score: 66.7% (1 killed, 1 timed out)\n" in text, text)

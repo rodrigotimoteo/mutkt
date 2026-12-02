@@ -9,7 +9,8 @@ import kotlin.time.Duration
  * [threads] is the resolved number of parallel runs: their load decides whether a slow mutant ends in TIMEOUT.
  * [java] names the runtime's vendor and full version (java.vendor + java.runtime.version), not just the major.
  * [includeTests] and [excludeTests] are the test class globs, [testNameFilter] the Test task's filter, and
- * [testClassIncludes] and [testClassExcludes] its class-file patterns.
+ * [testClassIncludes] and [testClassExcludes] its class-file patterns, [logFunctions] the extra loggers whose sites are
+ * skipped (they move the ordinals of the sites that stay).
  */
 public data class RunFingerprint(
     val pluginVersion: String,
@@ -29,6 +30,7 @@ public data class RunFingerprint(
     val testNameFilter: TestNameFilter = TestNameFilter(),
     val testClassIncludes: Set<String> = emptySet(),
     val testClassExcludes: Set<String> = emptySet(),
+    val logFunctions: Set<String> = emptySet(),
 ) {
     /** The digest stored as the history's fingerprint. */
     public fun digest(): String =
@@ -39,6 +41,6 @@ public data class RunFingerprint(
                 classpath.parts() + helperTestClasses.toSortedMap().parts() + includeTests.sorted().counted() +
                 excludeTests.sorted().counted() + testNameFilter.includes.sorted().counted() +
                 testNameFilter.excludes.sorted().counted() + testClassIncludes.sorted().counted() +
-                testClassExcludes.sorted().counted(),
+                testClassExcludes.sorted().counted() + logFunctions.sorted().counted(),
         )
 }

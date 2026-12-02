@@ -97,6 +97,10 @@ public abstract class MutKtTask : DefaultTask() {
     @get:Input
     public abstract val operators: SetProperty<String>
 
+    /** See [MutKtExtension.logFunctions]. */
+    @get:Input
+    public abstract val logFunctions: SetProperty<String>
+
     /** See [MutKtExtension.engines]. */
     @get:Input
     public abstract val engines: SetProperty<String>

@@ -3,7 +3,8 @@ package com.github.rodrigotimoteo.mutkt.domain
 /**
  * All results of a run; [omitted] counts eligible mutants the per-class cap left unevaluated, [deadlineCap] is set
  * when timeoutMs cut the deadline the baseline asked for, [timeout] is the timeoutMs the run used, [unmutated] lists
- * the analysed classes without mutants, by name, that a project file holds.
+ * the analysed classes without mutants, by name, that a project file holds, [logOnlySkipped] counts the sites left out
+ * because they only serve logging.
  */
 public data class MutationReport(
     val results: List<MutantResult>,
@@ -11,6 +12,7 @@ public data class MutationReport(
     val deadlineCap: DeadlineCap? = null,
     val timeout: TimeoutSetting? = null,
     val unmutated: List<UnmutatedClass> = emptyList(),
+    val logOnlySkipped: Int = 0,
 ) {
     /** (KILLED + TIMEOUT) / (total - ERROR) as a fraction; null when nothing is scorable (empty or only ERROR). */
     val score: Double? =
