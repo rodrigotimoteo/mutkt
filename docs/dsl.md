@@ -58,7 +58,7 @@ So `com.example.*` matches `com.example.Foo` but not `com.example.data.Repo`, an
 
 The check runs per module and only warns, so a convention plugin can set the same `targetClasses` on every module.
 
-- When `targetClasses` is set and none of its globs matches a class of the module, the build log warns `targetClasses matched no class:` and names each glob with `matched 0 classes`, the packages nearest to it and the `*`/`**` difference; the run then has `Mutants: 0`.
+- When `targetClasses` is set and none of its globs matches a class of the module, the build log warns `targetClasses matched no class:` and names each glob with `matched 0 classes`, the packages nearest to it and the `*`/`**` difference; the run then has `Mutants: 0`. When the globs match classes but none produces a mutant (generated classes, excluded or suppressed code, no mutable code), the log warns `targetClasses matched N classes, but none produced a mutant` and the report lists them as unmutated.
 - When only some globs match nothing, the warning names those globs.
 - A glob that matches only classes `excludedClasses` removes (including the classes `<generated>` skips) raises no warning and still gives `Mutants: 0`.
 
