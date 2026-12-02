@@ -28,5 +28,5 @@ The task runs your tests once on the original classes, then once per mutant, and
 - [Operators](operators.md): what gets mutated
 - [FAQ](faq.md): statuses, timeouts, flaky tests, troubleshooting
 - [Benchmark, 0.6.1](benchmark-0.6.1.md): 111 public projects, 31,602 mutants
-- [Migration](migration.md)
+- [Migration](migration.md): 0.6.0 to 0.6.1, and from 0.3.x
 - [API reference](https://rodrigotimoteo.github.io/mutkt/api/)
