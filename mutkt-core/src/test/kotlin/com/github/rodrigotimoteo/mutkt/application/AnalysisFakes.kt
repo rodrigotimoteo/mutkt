@@ -33,6 +33,10 @@ internal fun mutant(
 
 internal fun classFile(name: String) = ClassFile(name, name.toByteArray())
 
+// The reason of a kill whose test also fails on the original classes.
+internal fun untrustedKill(test: String) =
+    "$test killed the mutant but also fails on the original classes when run alone, so the kill is not trusted"
+
 internal class FakeClassSource(
     private val classes: List<ClassFile>,
 ) : ClassSource {

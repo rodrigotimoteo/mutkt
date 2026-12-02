@@ -49,7 +49,7 @@ class RunMutationAnalysisFlakyTest {
     @Test
     fun `reports a kill as an error when the killing test also fails on the original classes`() =
         assertEquals(
-            MutantResult(m, MutantStatus.ERROR, "flaky test a.FooTest.adds"),
+            MutantResult(m, MutantStatus.ERROR, untrustedKill("a.FooTest.adds")),
             run(FakeExecutor(behavior = { KILLED }, original = { KILLED })),
         )
 
@@ -67,7 +67,7 @@ class RunMutationAnalysisFlakyTest {
             run(FakeExecutor(behavior = { missing }, original = { Outcome.Survived })),
         )
         assertEquals(
-            MutantResult(m, MutantStatus.ERROR, "flaky test a.FooTest.adds"),
+            MutantResult(m, MutantStatus.ERROR, untrustedKill("a.FooTest.adds")),
             run(FakeExecutor(behavior = { missing }, original = { missing })),
         )
     }
@@ -159,7 +159,7 @@ class RunMutationAnalysisFlakyTest {
         val executor = FakeExecutor(behavior = byOrdinal, original = { KILLED })
         val results = analysis(executor, mutants).run().results
         assertEquals(List(3) { MutantStatus.ERROR }, results.map { it.status })
-        assertEquals((0..2).map { "flaky test a.FooTest.t$it" }, results.map { it.detail })
+        assertEquals((0..2).map { untrustedKill("a.FooTest.t$it") }, results.map { it.detail })
         assertEquals(1, originalRuns(executor))
     }
 

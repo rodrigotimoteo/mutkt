@@ -184,7 +184,7 @@ public class RunMutationAnalysis(
             }
         return confirmation
             .flakyKiller(outcome, mutant, selection)
-            ?.let { MutantResult(mutant, MutantStatus.ERROR, "flaky test $it", coveredBy = covering) }
+            ?.let { MutantResult(mutant, MutantStatus.ERROR, "$it$UNTRUSTED_KILL", coveredBy = covering) }
             ?: outcome.toResult(mutant, selection, timeouts.reason(selection))
     }
 }
@@ -192,6 +192,9 @@ public class RunMutationAnalysis(
 private const val SHUTDOWN_WAIT_SECONDS = 5L
 
 private const val MAX_CAUSE = 200
+
+private const val UNTRUSTED_KILL =
+    " killed the mutant but also fails on the original classes when run alone, so the kill is not trusted"
 
 private const val OUTPUT_MARKER = ". Last output:"
 
