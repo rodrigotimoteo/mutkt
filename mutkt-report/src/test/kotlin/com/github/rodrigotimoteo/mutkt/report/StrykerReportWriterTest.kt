@@ -100,6 +100,14 @@ class StrykerReportWriterTest {
     }
 
     @Test
+    fun `the sites skipped as log-only are counted in the config`() {
+        val json = render(fixtureReport(dir).copy(logOnlySkipped = 7))
+
+        assertEquals(emptyList<String>(), SchemaValidator(schemaText()).validate(json))
+        assertEquals(7, (ObjectMapper().readValue(json, Map::class.java)["config"] as Map<*, *>)["logOnlySkipped"])
+    }
+
+    @Test
     fun `results reused from history are counted in the config and still validate`() {
         val fixture = fixtureReport(dir)
         val report = fixture.copy(results = fixture.results.mapIndexed { i, result -> result.copy(reused = i < 2) })
@@ -153,7 +161,7 @@ class StrykerReportWriterTest {
             reasons["No debug info"],
         )
         assertEquals(
-            "Killed by demo.MaxTest.sums() (assertion); also covered by demo.CalcTest",
+            "Killed by demo.MaxTest.sums() (assertion failed); also covered by demo.CalcTest",
             reasons["Replaced + with - (1 of 3 on this line)"],
         )
     }
@@ -176,8 +184,7 @@ class StrykerReportWriterTest {
         val reasons = byDescription(render(fixtureReport(dir)), "statusReason")
 
         assertEquals(
-            "No test reached this part of the line: the branch or call that this mutant changes never ran " +
-                "(other code on this line did)",
+            "No test ran the branch or call this mutant changes; other code on this line did run",
             reasons["Replaced return value"],
         )
     }

@@ -12,7 +12,7 @@ mutkt { targetClasses.add 'com.example.**' }
 
 Requires the Java, Kotlin JVM or Android plugin. A test fails when the table below drifts from the extension.
 
-On this page: [Settings](#settings), [Class selection](#class-globs), [Test selection](#engines), [Timeouts](#timeouts), [Running](#running), [Result history](#result-history), [Survivor baseline](#survivor-baseline), [SARIF](#sarif-and-github-annotations).
+On this page: [Settings](#settings), [Class selection](#class-globs), [Test selection](#engines), [Timeouts](#timeouts), [Running](#running), [Changed classes only](#changed-classes-only), [Result history](#result-history), [Survivor baseline](#survivor-baseline), [SARIF](#sarif-and-github-annotations).
 
 ## Settings
 
@@ -22,6 +22,7 @@ On this page: [Settings](#settings), [Class selection](#class-globs), [Test sele
 | `excludedClasses` | List<String> | `<generated>` (Android: also the generated-class globs below) | Class globs never mutated; `<generated>` skips classes compiled from generated sources (see [Generated sources](#generated-sources)) |
 | `excludedMethods` | List<String> | empty | `method` or `pkg.Class#method` entries to skip |
 | `operators` | Set<String> | empty (default operators) | Operator ids to enable, from [operators.md](operators.md); empty runs the eight default-on operators, a non-empty set runs exactly those ids (list every id to run all); an unknown id fails the run and lists the valid ones |
+| `logFunctions` | Set<String> | empty (the default loggers only) | Loggers whose calls only log, added to the defaults: slf4j `Logger`, `android.util.Log`, Timber, kotlin-logging `KLogger` and `java.util.logging.Logger`. An entry is `pkg.Class` (every method) or `pkg.Class#method`, a nested class written with `$`; a project helper is its facade class and function, `com.example.LogKt#debug`. Sites that only serve logging are skipped (see [Log-only code](operators.md#log-only-code)), and the summary counts them. A default cannot be removed |
 | `threads` | Int | unset (available processors, resolved at run time) | Parallel test runs; more than the cores can cause false TIMEOUTs, since deadlines scale from a baseline run alone. Set `1` when tests share a fixed file path, port or database, which concurrent runs would clobber (see the [FAQ](faq.md#what-about-flaky-tests)) |
 | `timeoutMs` | Long | 60000 | Upper bound of the per-mutant deadline in milliseconds, also of the rerun that confirms a TIMEOUT. Unset, 60000 is only a floor; set, even to 60000, it is a hard bound (see [Timeouts](#timeouts)) |
 | `maxMutantsPerClass` | Int | unset (unlimited) | Cap on mutants per class, keeping the first of each class in discovery order (omissions are shown in the summary, see [Score line](#score-line)) |
@@ -33,8 +34,10 @@ On this page: [Settings](#settings), [Class selection](#class-globs), [Test sele
 | `includeTests` | List<String> | empty (all) | Test class globs to run, as in `targetClasses` (see [Test classes](#test-classes)); they narrow what the `test` task's `filter` selects |
 | `excludeTests` | List<String> | empty | Test class globs never run; they win over `includeTests` |
 | `historyFile` | RegularFile | `build/mutkt/history.json` | Where results are kept between runs; a mutant whose code, covering tests and reached classes did not change keeps its result without running (see [Result history](#result-history)) |
-| `testTask` | String | `test` (Android: the `variant`'s unit-test task, `testDebugUnitTest`) | The Test task of this project whose JVM arguments, system properties, working directory, Java launcher, classpath, test classes, test `filter` and `include`/`exclude` patterns the mutants' test runs use (see [Test task](#test-task)); a name that is not a Test task of the project fails the build with the names of those that are |
+| `since` | String | unset (all classes); `-Pmutkt.since=<ref>` when that property is set | A git ref (`origin/master`): only classes whose source file changed since it, uncommitted changes included, are mutated (see [Changed classes only](#changed-classes-only)) |
+| `testTask` | String | `test` (Android: the `variant`'s unit-test task, `testDebugUnitTest`; Kotlin Multiplatform: the `target`'s, `jvmTest`) | The Test task of this project whose JVM arguments, system properties, working directory, Java launcher, classpath, test classes, test `filter` and `include`/`exclude` patterns the mutants' test runs use (see [Test task](#test-task)); a name that is not a Test task of the project fails the build with the names of those that are |
 | `variant` | String | `debug` | Android only: the variant whose classes are mutated and whose unit tests run against the mutants (`freeDebug` in a flavored build); a variant that does not exist or has no unit tests fails the build with the names of those that have them. AGP 9 gives unit tests to the tested build type only, so `release` needs `android.onlyEnableUnitTestForTheTestedBuildType=false` in `gradle.properties` |
+| `target` | String | the only JVM target | Kotlin Multiplatform only: the JVM target whose main classes are mutated and whose `<target>Test` task runs against the mutants ([kmp.md](kmp.md)); a build with several JVM targets and no `target`, a name that is not a JVM target, or no JVM target at all fails with the names of the targets |
 
 `reports { }`:
 
@@ -276,7 +279,7 @@ The task writes all four (none for a module without test classes) and the direct
 
 - **Statuses** map to `Killed`, `Survived`, `Timeout`, `NoCoverage` and `RuntimeError` (ERROR, with its cause as `statusReason`).
 - **`coveredBy`** lists the test classes that reached each mutant (empty for NO_COVERAGE, absent when it ran every test class), each defined under `testFiles` so the viewer can show them.
-- **`config`** counts each status in `config.killed`, `config.timedOut`, `config.survived`, `config.noCoverage` and `config.error`, so the kills and the timeouts the score counts alike are seen apart. `config.omittedByCap` (a cap omission) and `config.reused` (see [Result history](#result-history)) appear only when above zero.
+- **`config`** counts each status in `config.killed`, `config.timedOut`, `config.survived`, `config.noCoverage` and `config.error`, so the kills and the timeouts the score counts alike are seen apart. `config.omittedByCap` (a cap omission), `config.logOnlySkipped` (sites skipped as log-only) and `config.reused` (see [Result history](#result-history)) appear only when above zero.
 - **`config.timeoutMs`** is the per-mutant deadline's upper bound the run used (600000 when an unset `timeoutMs` grew to its 10 minutes at most, never the 60000 floor) and `config.timeoutSource` says whether it is `default` (`timeoutMs` unset) or `configured` (set, even to 60000). The deadline-cap values are in [Timeouts](#timeouts).
 - **Position.** Bytecode has no columns, so a mutant spans the text of its line (at least one column). Mutants of one operator on one line end their `description` with `(n of m on this line)`, numbered by class, method name and descriptor, then by the site's position in the method's bytecode (a mutant without a line number is not numbered). The report leaves out the optional `replacement` field: the viewer shows it in place of the mutant's span, which is the whole line. A mutant without line numbers, without a source file or with a line past the end of the file is placed on the first or last line.
 - **Files.** A source file whose analysed classes have no mutant (only `throw` bodies, or every method excluded) is still listed, with its source and no mutants, so it reads apart from a file outside `targetClasses`. A class that no file of the project holds (one kotlinc regenerated for an inline function, `Caller$f$$inlined$map$1`, a class declared in an inline function, or one without a `SourceFile`) is not listed.
@@ -286,8 +289,8 @@ The task writes all four (none for a module without test classes) and the direct
 | Status | `statusReason` |
 |---|---|
 | SURVIVED | What the mutant changed, in source terms where the bytecode allows, the covering test classes that still passed (at most three named, or `every test class`), then its operator's hint |
-| NO_COVERAGE | `No test reached this code`, or `No test reached this part of the line: the branch or call that this mutant changes never ran (other code on this line did)` when a test reached another mutant on its line |
-| KILLED | `Killed by <test> (assertion)` or `(exception)`: whether that test failed with an `AssertionError` or any other throwable; the first failing test is also `killedBy` |
+| NO_COVERAGE | `No test ran this code: add a test that calls it`, or `No test ran the branch or call this mutant changes; other code on this line did run` when a test reached another mutant on its line |
+| KILLED | `Killed by <test> (assertion failed)` or `(threw an exception)`: whether that test failed with an `AssertionError` or any other throwable; the first failing test is also `killedBy` |
 | TIMEOUT | Both deadlines and where the first came from (see [TIMEOUT confirmation](#timeout-confirmation)) |
 | ERROR | The cause |
 
@@ -297,8 +300,8 @@ A killed mutant's `killedBy` is the first test to fail in run order, possibly on
 
 ### Console summary
 
-- It groups survivors by method, the method with the most first, each with the test classes that reached it (at most three named, or `the whole suite`).
-- It lists at most 10 methods and 5 survivors per method, names how many more there are (all are in the HTML report), and ends with a one-line hint per operator of the listed survivors.
+- It groups survivors by source file, the file with the most first, then one line per survivor: `line 42  negate-conditionals  ifeq -> ifne  covered by ParserTest` (at most three test classes named, or `the whole suite`).
+- It lists at most 10 files and 5 survivors per file, names how many more there are (`... and 3 more files (3 survivors), see the HTML report`; all are in the HTML report), then a one-line hint per operator of the listed survivors and `Next: add tests for` the three files with the most survivors.
 - Mutants that ended in ERROR are listed after the survivors as `<mutant id>: <cause>` (the first line of the cause, at most 200 characters, for example a `VerifyError` or `exit code 7` of a child JVM that died before the tests started; one that dies after is KILLED by `JVM exit 7`, see the [FAQ](faq.md)), at most 10 of them followed by `... and N more`.
 - Each survivor shows the source lines around it when its file is found under the main source directories by the compiled `SourceFile` name (so `Prices.kt` for `PricesKt`, an `@file:JvmName` facade or a class in a differently named file): at `<package directory>/<name>`, else the only file with that name in all source directories. Several same-named files outside the package directory, no file, or a class compiled without the attribute show only the location.
 
@@ -306,8 +309,19 @@ A killed mutant's `killedBy` is the first test to fail in run order, possibly on
 
 - When any mutant timed out, the score line names the kills and the timeouts it counts, `Score: 87.5% (13 killed, 1 timed out)`.
 - When `maxMutantsPerClass` omits any, it reads `Score: 100.0% (1 evaluated, 2 omitted by the cap)`. Evaluated counts every mutant that ran, ERROR included, and omitted counts the mutants left after `excludedClasses` and `excludedMethods` that the cap skipped.
-- Both share one parenthesis: `Score: 66.7% (1 killed, 1 timed out; 3 evaluated, 2 omitted by the cap)`.
+- Sites skipped as log-only ([Log-only code](operators.md#log-only-code)) are counted too, `12 log-only sites skipped`.
+- All share one parenthesis: `Score: 66.7% (1 killed, 1 timed out; 3 evaluated, 2 omitted by the cap; 12 log-only sites skipped)`.
 - The score and `failBelowScore` use the evaluated mutants only.
+
+### Progress
+
+While the mutants run, the build log (`lifecycle` level, plain lines, no cursor control) gets a line about every 15 seconds or every 5% of the mutants, and one at the end:
+
+```text
+MutKt: 340/1331 mutants (25%) | killed 250 survived 60 timeout 4 no coverage 20 | elapsed 4m12s, about 12m left
+```
+
+The forecast is the elapsed time per finished mutant times the mutants left; results reused from the [history](#result-history) finish at once and make it too short. `error N` follows `no coverage` once a mutant ended in ERROR. With `--info`, each class also logs one line when its last mutant finishes: `Parser 23 mutants, 91% (2 survived)` (the score as the report counts it, ERROR left out). `reports.console = false` does not silence these lines.
 
 ### Score gate
 
@@ -321,6 +335,28 @@ Mutation score 62.50% is below the threshold of 80.00% (report: <path>)
 - A failed task is never up to date, so it fails again until the score or the setting changes.
 - When no mutant is scorable (none generated, or all errored) there is no score: the build succeeds with a warning and `failBelowScore` is not applied.
 
+### Changed classes only
+
+`since` limits a run to the classes whose source file changed against a git ref, so a pull request job mutates what the pull request touches:
+
+```kotlin
+mutkt { since = "origin/master" }
+```
+
+```bash
+./gradlew mutkt -Pmutkt.since=origin/master
+```
+
+The DSL value wins over the property when both are set.
+
+- **What changed.** The files in `git diff --name-only <ref>...HEAD` (this branch's commits since its merge base with the ref), plus staged, modified and untracked files. Git runs in the project directory when the task executes, so the configuration cache holds no git state, and a task with `since` is never up to date.
+- **Which classes.** A class is changed when the file it was compiled from is: the file is found as the survivor snippets find it (see [Reports](#reports)), so a Kotlin file outside its package directory or an `@file:JvmName` facade maps too. A class with no project source file (a copy kotlinc regenerated for an inline function, or no `SourceFile` attribute) is out of scope. A change in a test file or in a class's dependency does not select it.
+- **The rest.** Classes left out are not mutated and not in the report's mutants, `unmutated` list or score. The summary counts them, `Classes not changed since origin/master: 41`. `targetClasses`, `excludedClasses` and `excludedMethods` still apply first. The baseline still runs the whole test suite once, and a run where nothing changed analyses nothing and still writes the reports.
+- **History.** `since` is not part of the history's fingerprint: a mutant that was not run keeps its stored result, and one that runs is reused or stored by the usual key, so results are shared between full and change-scoped runs. The keys a change-scoped run stores can differ from a full run's (fewer classes are probed), so the next full run may rerun some of them.
+- **Failures.** One message and no analysis when git cannot start (`since needs git on the PATH`), the project is not in a repository (`since = 'origin/master' needs the project to be in a git repository`), the ref is not a commit (`... is not a commit of this repository (fetch it in a shallow clone)`) or has no merge base with `HEAD`. A shallow CI checkout needs `fetch-depth: 0` or the ref fetched.
+
+For CI, see [getting-started.md](getting-started.md#mutate-only-what-a-pull-request-changes).
+
 ### Result history
 
 Each run stores its KILLED, SURVIVED and TIMEOUT results in `historyFile`, and the next run reuses a mutant's result instead of running it when nothing it depends on changed: its mutated bytes, the test classes that reached it in the baseline (with their nested and enclosing classes and their supertypes in the test sources) and every main class those test classes reached.
@@ -328,7 +364,7 @@ Each run stores its KILLED, SURVIVED and TIMEOUT results in `historyFile`, and t
 **Drops the whole history:** anything else that can change a result:
 
 - the MutKt plugin itself;
-- the settings `operators`, `engines`, `includeTags`, `excludeTags`, `includeTests`, `excludeTests`, `timeoutMs` and `threads`;
+- the settings `operators`, `logFunctions`, `engines`, `includeTags`, `excludeTags`, `includeTests`, `excludeTests`, `timeoutMs` and `threads`;
 - the patterns of the Test task's `filter`, its `include` and `exclude` class-file patterns;
 - the JVM arguments, working directory and Java runtime of the Test task MutKt reads (`testTask`);
 - any jar or resource directory on the test runtime classpath, test-fixture classes, and test classes without test methods (shared fixtures, a base class with only `@BeforeEach`).

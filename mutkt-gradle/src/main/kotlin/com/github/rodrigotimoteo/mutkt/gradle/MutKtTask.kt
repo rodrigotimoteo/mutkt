@@ -97,6 +97,10 @@ public abstract class MutKtTask : DefaultTask() {
     @get:Input
     public abstract val operators: SetProperty<String>
 
+    /** See [MutKtExtension.logFunctions]. */
+    @get:Input
+    public abstract val logFunctions: SetProperty<String>
+
     /** See [MutKtExtension.engines]. */
     @get:Input
     public abstract val engines: SetProperty<String>
@@ -116,6 +120,15 @@ public abstract class MutKtTask : DefaultTask() {
     /** See [MutKtExtension.excludeTests]. */
     @get:Input
     public abstract val excludeTests: ListProperty<String>
+
+    /** See [MutKtExtension.since]. */
+    @get:Input
+    @get:Optional
+    public abstract val since: Property<String>
+
+    /** The project directory, where git runs for [since]. */
+    @get:Internal
+    public abstract val projectDirectory: DirectoryProperty
 
     /** See [MutKtExtension.failBelowScore]. */
     @get:Input

@@ -10,7 +10,7 @@ One file per decision: `NNNN-title.md` with Context, Decision, Consequences.
 | 0004 | No test-side API / runner module | accepted |
 | 0005 | Support matrix (JDK, Gradle, engines) | accepted |
 | 0006 | Android design | accepted (2026-11-26) |
-| 0007 | KMP scope | later |
+| 0007 | KMP scope: one JVM target, `target` DSL; native, JS, wasm and the Android target out | accepted (2026-12-02) |
 | 0008 | Forked JVM pool instead of WorkerExecutor | accepted (autopilot, owner to confirm) |
 | 0009 | Single release pipeline | accepted (autopilot, owner to confirm) |
 | 0010 | Per-test coverage selects each mutant's tests; amends NO_COVERAGE of 0002 | accepted (autopilot, owner to confirm) |

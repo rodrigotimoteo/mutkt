@@ -48,6 +48,7 @@ private fun config(report: MutationReport): Map<String, Any> =
         val byStatus = report.results.groupingBy { it.status }.eachCount()
         COUNTED.forEach { (key, status) -> put(key, byStatus[status] ?: 0) }
         if (report.omitted > 0) put("omittedByCap", report.omitted)
+        if (report.logOnlySkipped > 0) put("logOnlySkipped", report.logOnlySkipped)
         if (report.reused > 0) put("reused", report.reused)
         report.timeout?.let {
             put("timeoutMs", it.limit.inWholeMilliseconds)

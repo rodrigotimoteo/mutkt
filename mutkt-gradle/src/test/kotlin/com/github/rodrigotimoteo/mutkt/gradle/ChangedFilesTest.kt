@@ -1,0 +1,98 @@
+package com.github.rodrigotimoteo.mutkt.gradle
+
+import com.github.rodrigotimoteo.mutkt.report.FileSourceLookup
+import org.gradle.api.GradleException
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+
+class ChangedFilesTest {
+    @TempDir
+    lateinit var dir: File
+
+    private val nul = Char(0)
+    private val root by lazy { dir.toPath().toRealPath() }
+
+    // Answers by command; a command it does not know exits non-zero, as git does without a repository.
+    private fun git(vararg answers: Pair<String, String>): Git {
+        val known = answers.toMap()
+        return { args -> known[args.joinToString(" ")] }
+    }
+
+    private fun repo(
+        committed: String = "",
+        uncommitted: String = "",
+        untracked: String = "",
+    ) = git(
+        "rev-parse --show-toplevel" to "$root\n",
+        "rev-parse --verify --quiet origin/master^{commit}" to "abc\n",
+        "diff --name-only -z origin/master...HEAD" to committed,
+        "diff --name-only -z HEAD" to uncommitted,
+        "ls-files --others --exclude-standard -z" to untracked,
+    )
+
+    private fun fails(
+        git: Git,
+        ref: String = "origin/master",
+    ) = assertThrows(GradleException::class.java) { changedFiles(git, ref) }.message.orEmpty()
+
+    @Test
+    fun `committed, uncommitted and untracked files are resolved against the repository root`() {
+        val files =
+            changedFiles(
+                repo("a/One.kt${nul}b/Two.kt$nul", "b/Two.kt${nul}c/Three.kt$nul", "d/Four.kt$nul"),
+                "origin/master",
+            )
+
+        assertEquals(setOf("a/One.kt", "b/Two.kt", "c/Three.kt", "d/Four.kt").map(root::resolve).toSet(), files)
+    }
+
+    @Test
+    fun `a project outside a git repository fails with one message`() {
+        assertEquals("since = 'origin/master' needs the project to be in a git repository", fails(git()))
+    }
+
+    @Test
+    fun `an unknown ref fails with one message`() {
+        val message = fails(git("rev-parse --show-toplevel" to "$dir\n"))
+
+        assertTrue("since = 'origin/master' is not a commit of this repository" in message, message)
+    }
+
+    @Test
+    fun `a ref without a merge base fails with one message`() {
+        val message =
+            fails(
+                git(
+                    "rev-parse --show-toplevel" to "$dir\n",
+                    "rev-parse --verify --quiet origin/master^{commit}" to "abc\n",
+                ),
+            )
+
+        assertTrue("has no merge base with HEAD" in message, message)
+    }
+
+    @Test
+    fun `a blank ref or one that looks like an option never reaches git`() {
+        listOf("", "  ", "--output=x").forEach { assertTrue("must name a git ref" in fails(repo(), it), it) }
+    }
+
+    @Test
+    fun `a class is changed when the file it was compiled from is`() {
+        val sources = dir.resolve("src/main/kotlin").also { it.resolve("a/b").mkdirs() }
+        sources.resolve("a/b/Foo.kt").writeText("class Foo")
+        sources.resolve("a/b/Bar.kt").writeText("class Bar")
+        val git = repo("src/main/kotlin/a/b/Foo.kt$nul")
+
+        val scope = changeScope("origin/master", git, FileSourceLookup(listOf(sources.toPath())))
+
+        assertEquals("origin/master", scope.ref)
+        assertTrue(scope.isChanged("a.b.Foo", "Foo.kt"))
+        assertFalse(scope.isChanged("a.b.Bar", "Bar.kt"))
+        assertFalse(scope.isChanged("a.b.Gone", "Gone.kt"))
+    }
+}

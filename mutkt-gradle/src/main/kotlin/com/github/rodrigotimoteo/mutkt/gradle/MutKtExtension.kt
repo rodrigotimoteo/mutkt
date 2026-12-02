@@ -26,6 +26,13 @@ public abstract class MutKtExtension {
     /** Operator ids to enable; empty means the default operators (see docs/operators.md). */
     public abstract val operators: SetProperty<String>
 
+    /**
+     * Loggers whose calls only log, added to the defaults (slf4j, android.util.Log, Timber, kotlin-logging,
+     * java.util.logging): `pkg.Class` for every method or `pkg.Class#method`. Sites that only serve logging are
+     * skipped.
+     */
+    public abstract val logFunctions: SetProperty<String>
+
     /** Parallel test runs; unset means the available processors, resolved at run time. */
     public abstract val threads: Property<Int>
 
@@ -56,6 +63,12 @@ public abstract class MutKtExtension {
     /** Fails the build on survivors that the committed survivor baseline does not accept (`mutktUpdateBaseline`). */
     public abstract val failOnNewSurvivors: Property<Boolean>
 
+    /**
+     * Git ref (`origin/master`): only classes whose source file changed since it, plus uncommitted changes, are
+     * mutated. Unset, the `mutkt.since` Gradle property; unset too, all classes.
+     */
+    public abstract val since: Property<String>
+
     /** Where the results are kept between runs, so mutants whose code and tests did not change are not run again. */
     public abstract val historyFile: RegularFileProperty
 
@@ -64,6 +77,9 @@ public abstract class MutKtExtension {
 
     /** Android only: the variant whose unit tests run against the mutants. */
     public abstract val variant: Property<String>
+
+    /** Kotlin Multiplatform only: the JVM target whose classes are mutated; unset means the only JVM target. */
+    public abstract val target: Property<String>
 
     /** The `reports { }` block. */
     @get:Nested

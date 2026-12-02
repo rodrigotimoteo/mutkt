@@ -1,14 +1,16 @@
 package com.github.rodrigotimoteo.mutkt.application
 
+import com.github.rodrigotimoteo.mutkt.domain.DeadlineCap
 import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
-/** Settings of one analysis run; [timeout] bounds the per-mutant deadline. */
+/** Settings of one analysis run; [timeout] bounds the per-mutant deadline, [since] limits it to changed classes. */
 public data class AnalysisConfig(
     val filters: ClassFilters,
     val timeout: TimeoutSetting,
     val parallelism: Int,
+    val since: ChangeScope? = null,
 ) {
     init {
         require(timeout.limit.isPositive()) { "timeout must be positive: ${timeout.limit}" }
@@ -32,3 +34,12 @@ private val DEFAULT_CEILING = 10.minutes
 private val DEFAULT_BASELINE_DEADLINE = 30.minutes
 
 private const val BASELINE_TIMEOUT_FACTOR = 5
+
+// An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
+internal fun deadlineCap(
+    bound: TimeoutSetting,
+    elapsed: Duration,
+): DeadlineCap? {
+    val needed = neededDeadline(elapsed)
+    return DeadlineCap(bound.limit, elapsed, needed, bound.isDefault).takeIf { needed > bound.limit }
+}

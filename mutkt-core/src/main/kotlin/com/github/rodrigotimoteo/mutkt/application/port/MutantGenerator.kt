@@ -24,4 +24,7 @@ public interface MutantGenerator {
      * no file of the project holds. Valid after [discover].
      */
     public fun sourceFile(target: ClassFile): String?
+
+    /** How many sites [discover] left out because they only serve logging (a log message or a guard around a call). */
+    public val logOnlySkipped: Int get() = 0
 }

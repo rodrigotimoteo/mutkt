@@ -146,7 +146,7 @@ private fun MutKtTask.reportWriter(
 
 private fun MutKtTask.generator(loader: ClassLoader) =
     try {
-        AsmMutantGenerator(operators.get(), { logger.warn(it) }) { name -> loader.classBytes(name) }
+        AsmMutantGenerator(operators.get(), { logger.warn(it) }, logFunctions.get()) { name -> loader.classBytes(name) }
     } catch (e: IllegalArgumentException) {
         throw GradleException(e.message.orEmpty(), e)
     }
@@ -164,6 +164,7 @@ private fun MutKtTask.analysisConfig(source: ClassSource) =
         ),
         timeoutSetting(),
         threads.orNull ?: Runtime.getRuntime().availableProcessors(),
+        sinceScope(),
     )
 
 // Each generated class is excluded by its exact name, which escapes '$' like any other literal.

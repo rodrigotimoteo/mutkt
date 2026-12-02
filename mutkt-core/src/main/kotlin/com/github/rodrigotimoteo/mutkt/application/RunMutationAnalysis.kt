@@ -48,12 +48,14 @@ public class RunMutationAnalysis(
      * tests the original ones pass (those test classes are left out, or coverage is not used when the failures cannot
      * be pinned on them),
      * [onBaselineWait] with the time since the baseline started, every minute it lasts, on another thread,
+     * [onMutants] with the mutants about to run, once after the baseline, on the calling thread,
      * [progress] on the calling thread once per finished mutant, in completion order.
      */
     public fun run(
         onDeadlineCap: (DeadlineCap) -> Unit = {},
         onWarning: (String) -> Unit = {},
         onBaselineWait: (Duration) -> Unit = {},
+        onMutants: (List<Mutant>) -> Unit = {},
         progress: (MutantResult) -> Unit = {},
     ): MutationReport {
         val filters = config.filters
@@ -61,44 +63,32 @@ public class RunMutationAnalysis(
         val stored = history?.history?.read()
         val classes = classSource.classes()
         checkTargets(filters.includes, classes.map { it.name }, onWarning)
-        val targets = classes.filter { filters.acceptsClass(it.name) }
-        val (mutants, omitted) =
-            filters.limit(
-                generator.discover(classes, targets).filter { filters.acceptsMethod(it.className, it.methodName) },
-            )
+        val scope = Scope.of(classes, config, generator)
+        val (targets, mutants, omitted) = scope
         val timeout = config.timeout
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
         val bound = timeout.ceiling()
         val unmutated = unmutated(targets, mutants)
+        val extra = RunExtras(config.since?.ref, scope.notChanged, generator.logOnlySkipped)
         if (mutants.isEmpty()) {
-            if (targets.isNotEmpty()) onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
-            return MutationReport(emptyList(), omitted, timeout = bound, unmutated = unmutated).also(writer::write)
+            if (targets.isNotEmpty()) {
+                onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
+            }
+            return extra.report(writer, emptyList(), omitted, null, bound, unmutated)
         }
         val instrumented = instrumenter.instrument(classes, mutants)
         val baseline = BaselineRun(executor, timeout.baselineDeadline(), onBaselineWait).green(instrumented, onWarning)
-        // An endless loop is cut soon after the suite's own time instead of at timeoutMs, which stays the upper bound.
-        val needed = neededDeadline(baseline.elapsed)
-        val cap =
-            DeadlineCap(bound.limit, baseline.elapsed, needed, bound.isDefault)
-                .takeIf { needed > bound.limit }
-                ?.also(onDeadlineCap)
+        val cap = deadlineCap(bound, baseline.elapsed)?.also(onDeadlineCap)
         val map = CoverageMap(instrumented, baseline.coverage, bound, baseline.elapsed, baseline.excluded)
         val reuse =
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
         val originals = classes.associate { it.name to it.bytes }
         val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline)
+        onMutants(mutants)
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
-        return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated).also(writer::write)
+        return extra.report(writer, evaluated.map { it.result }, omitted, cap, bound, unmutated)
     }
-
-    // Not an error: a module of generated or constant-only classes is legitimate, but a silent exit 0 reads as a bug.
-    private fun noMutants(
-        count: Int,
-        targeted: Boolean,
-    ) = "${if (targeted) "targetClasses matched" else "The module has"} $count classes, but none produced a mutant: " +
-        "they are generated classes (lambda adapters, serializers), excluded, suppressed or have no mutable code; " +
-        "the report lists them as unmutated"
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
     // run never analysed.

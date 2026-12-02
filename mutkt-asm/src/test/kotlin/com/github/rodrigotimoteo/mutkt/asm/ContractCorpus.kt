@@ -226,6 +226,16 @@ private val SOURCE =
     fun built(a: Long, d: Double): String = buildString { append("v="); append(a); append(';'); append(d) }
     fun keyed(): Class<*> = Class.forName("java.lang.String")
 
+    // Connective and precondition shapes: a mixed chain over three operands, require/check/requireNotNull.
+    fun gates(a: Int, b: Boolean, c: Boolean): Boolean = a > 0 && b || c
+    fun guarded(x: Int, s: String?): String {
+        require(x > 0)
+        check(x < 10) { "too big" }
+        return requireNotNull(s)
+    }
+    // A delay call, with a coroutine library on the classpath.
+    suspend fun pause(ms: Long): Long { kotlinx.coroutines.delay(ms); return ms + 1 }
+
     fun pick(flag: Boolean, a: Int): Int {
         val pet: Animal = if (flag) Dog() else Cat()
         return pet.legs() + a
@@ -233,4 +243,4 @@ private val SOURCE =
     """.trimIndent()
 
 /** Class bytes by binary name for a representative Kotlin program, compiled once for all operators. */
-internal val corpus: Map<String, ByteArray> by lazy { compileKotlin(SOURCE) }
+internal val corpus: Map<String, ByteArray> by lazy { compileKotlin(SOURCE, inheritClassPath = true) }

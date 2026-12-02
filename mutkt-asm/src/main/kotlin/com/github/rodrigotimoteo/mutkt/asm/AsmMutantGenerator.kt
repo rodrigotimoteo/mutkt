@@ -2,6 +2,7 @@ package com.github.rodrigotimoteo.mutkt.asm
 
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.MutantGenerator
+import com.github.rodrigotimoteo.mutkt.asm.filters.LogOnlyFilter
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantId
 
@@ -16,6 +17,7 @@ private class Plan(
     val byId: Map<MutantId, Planned>,
     val hierarchy: Hierarchy,
     val templates: InlineTemplates,
+    val logs: LogOnlyFilter,
 )
 
 /**
@@ -25,6 +27,8 @@ private class Plan(
  *
  * Suppression names are validated against the full catalog, not the enabled subset.
  *
+ * Sites that only serve logging are dropped (see [LogOnlyFilter]); [logFunctions] adds to the default list of loggers.
+ *
  * [discover] applies every site eagerly (fail-fast, and it drops mutants that change nothing), so a broken
  * operator fails the run before any test executes. A class whose frames need a type that neither [classpath] nor
  * the JDK running the generator knows yields no mutants; [onSkip] receives one message naming the class and type.
@@ -32,14 +36,23 @@ private class Plan(
 public class AsmMutantGenerator internal constructor(
     private val operators: List<Operator>,
     private val onSkip: (String) -> Unit,
+    private val logFunctions: LogFunctions = LogFunctions(),
     private val classpath: (String) -> ByteArray?,
 ) : MutantGenerator {
     public constructor(onSkip: (String) -> Unit, classpath: (String) -> ByteArray?) :
-        this(Operators.defaults, onSkip, classpath)
+        this(Operators.defaults, onSkip, classpath = classpath)
 
     /** Enables only these operator ids (empty means the defaults); an unknown id fails with the valid ones. */
     public constructor(operatorIds: Set<String>, onSkip: (String) -> Unit, classpath: (String) -> ByteArray?) :
-        this(Operators.byId(operatorIds), onSkip, classpath)
+        this(Operators.byId(operatorIds), onSkip, classpath = classpath)
+
+    /** Like the above, with [logFunctions] added to the loggers: each entry is `pkg.Class` or `pkg.Class#method`. */
+    public constructor(
+        operatorIds: Set<String>,
+        onSkip: (String) -> Unit,
+        logFunctions: Collection<String>,
+        classpath: (String) -> ByteArray?,
+    ) : this(Operators.byId(operatorIds), onSkip, LogFunctions(logFunctions), classpath)
 
     @Volatile
     private var plan: Plan? = null
@@ -56,21 +69,32 @@ public class AsmMutantGenerator internal constructor(
                 targets.mapTo(mutableSetOf()) { it.name.replace('.', '/') },
                 Operators.all.map { it.id },
             )
-        val planned = targets.sortedBy { it.name }.flatMap { plannedOrSkipped(it, hierarchy, templates, suppressions) }
+        val logs = LogOnlyFilter(logFunctions)
+        val planned =
+            targets.sortedBy { it.name }.flatMap { plannedOrSkipped(it, hierarchy, templates, suppressions, logs) }
         val byId = planned.associateBy { it.mutant.id }
         require(byId.size == planned.size) {
             "Duplicate mutant ids (duplicate class names or operator ids): " +
                 planned.groupBy { it.mutant.id }.filterValues { it.size > 1 }.keys
         }
-        plan = Plan(byId, hierarchy, templates)
+        plan = Plan(byId, hierarchy, templates, logs)
         return planned.map { it.mutant }
     }
 
     override fun materialize(mutant: Mutant): ByteArray {
         val current = checkNotNull(plan) { "discover must run before materialize" }
         val planned = requireNotNull(current.byId[mutant.id]) { "Unknown mutant ${mutant.id}" }
-        return mutate(planned.original, planned.operator, planned.found, current.hierarchy, current.templates)
+        return mutate(
+            planned.original,
+            planned.operator,
+            planned.found,
+            current.hierarchy,
+            current.templates,
+            current.logs,
+        )
     }
+
+    override val logOnlySkipped: Int get() = plan?.logs?.skipped ?: 0
 
     // A copy kotlinc regenerated for an inline function names the library's file, or none, so it has no place in the
     // project's files; its mutants are attributed by the SMAP and a template has none.
@@ -91,9 +115,10 @@ public class AsmMutantGenerator internal constructor(
         hierarchy: Hierarchy,
         templates: InlineTemplates,
         suppressions: Suppressions,
+        logs: LogOnlyFilter,
     ): List<Planned> =
         try {
-            plannedFor(target.bytes, hierarchy, templates, suppressions)
+            plannedFor(target.bytes, hierarchy, templates, suppressions, logs)
         } catch (e: UnresolvedTypeException) {
             onSkip("Skipped ${target.name}: ${e.message}")
             emptyList()
@@ -106,11 +131,12 @@ public class AsmMutantGenerator internal constructor(
         hierarchy: Hierarchy,
         templates: InlineTemplates,
         suppressions: Suppressions,
+        logs: LogOnlyFilter,
     ): List<Planned> {
         val unchanged by lazy { HierarchyClassWriter(hierarchy).also { parse(bytes).accept(it) }.toByteArray() }
         return operators.flatMap { op ->
-            discover(bytes, op, suppressions, hierarchy, templates)
-                .filterNot { mutate(bytes, op, it, hierarchy, templates).contentEquals(unchanged) }
+            discover(bytes, op, suppressions, hierarchy, templates, logs)
+                .filterNot { mutate(bytes, op, it, hierarchy, templates, logs).contentEquals(unchanged) }
                 .map { Planned(mutantOf(op, it), op, it, bytes) }
         }
     }

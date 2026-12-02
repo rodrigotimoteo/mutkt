@@ -256,10 +256,12 @@ class RunMutationAnalysisTest {
     }
 
     @Test
-    fun `writes the returned report once and reports progress per mutant`() {
+    fun `writes the returned report once, announces the mutants and reports progress per mutant`() {
         val mutants = (0 until 5).map { mutant(ordinal = it) }
         val progress = ConcurrentLinkedQueue<MutantResult>()
-        val report = analysis(mutants).run(progress = progress::add)
+        val announced = mutableListOf<List<Mutant>>()
+        val report = analysis(mutants).run(onMutants = { announced += it }, progress = progress::add)
+        assertEquals(listOf(mutants), announced)
         assertEquals(listOf(report), writer.written.toList())
         assertEquals(report.results.toSet(), progress.toSet())
         assertEquals(mutants.size, progress.size)

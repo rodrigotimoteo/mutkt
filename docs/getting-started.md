@@ -60,7 +60,7 @@ If the launcher cannot be resolved (offline, for instance), the mutants run on t
 ./gradlew mutkt
 ```
 
-MutKt mutates the `main` classes with the eight default operators and runs the `test` classes against each mutant, in child JVMs set up like the `test` task. The build log shows the counts per status, the score, a table per class and the survivors grouped by method, with their source lines, covering test classes and a hint per operator:
+MutKt mutates the `main` classes with the eight default operators and runs the `test` classes against each mutant, in child JVMs set up like the `test` task. The build log shows the counts per status, the score, a table per class and the survivors grouped by source file, worst first, with their source lines, covering test classes, a hint per operator and the files to add tests to first. While it runs the log also shows a progress line every 15 seconds or 5% of the mutants ([dsl.md](dsl.md#progress)):
 
 ```text
 Mutation report
@@ -77,15 +77,17 @@ Class                Detected  Score
 com.example.Parser       9/10  90.0%
 com.example.Pricing       5/6  83.3%
 
-Survivors (2 in 2 methods)
-com.example.Parser.parse(Ljava/lang/String;)I  1 survivor, covered by ParserTest
-  line 42  negate-conditionals  ifeq -> ifne
+Survivors (2 in 2 files)
+com/example/Parser.kt  1 survivor
+  line 42  negate-conditionals  ifeq -> ifne  covered by ParserTest
         41 | val text = input.trim()
     >   42 | if (text.isEmpty()) {
 ...
 
 Hints
   negate-conditionals: no test checks what happens on both sides of the condition
+
+Next: add tests for Parser.kt (1 survivor), Pricing.kt (1 survivor)
 ```
 
 Score = (KILLED + TIMEOUT) / (all mutants − ERROR). A survivor is a change to your code that no test noticed: add or tighten a test, or, if the change cannot alter behavior, suppress it (see [faq.md](faq.md#equivalent-mutants)).
@@ -157,6 +159,19 @@ tasks.check { dependsOn("mutkt") }
 ```groovy
 tasks.named('check') { dependsOn 'mutkt' }
 ```
+
+## Mutate only what a pull request changes
+
+`mutkt -Pmutkt.since=origin/master` (or `since = "origin/master"` in the `mutkt { }` block) mutates only the classes whose source file changed against that git ref, uncommitted changes included, so a pull request job costs what the pull request touches ([dsl.md](dsl.md#changed-classes-only)). The checkout needs the ref and the history up to the merge base:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- run: ./gradlew mutkt -Pmutkt.since=origin/${{ github.base_ref }}
+```
+
+A missing git, a project outside a repository or an unknown ref fails the task with one message instead of running everything. Combine it with the history cache below: results of unchanged mutants stay valid.
 
 ## Keep results between CI runs
 

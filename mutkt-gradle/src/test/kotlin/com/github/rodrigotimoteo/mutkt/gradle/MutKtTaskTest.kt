@@ -95,12 +95,14 @@ class MutKtTaskTest {
                 "excludedClasses",
                 "excludedMethods",
                 "operators",
+                "logFunctions",
                 "engines",
                 "includeTags",
                 "excludeTags",
                 "includeTests",
                 "excludeTests",
                 "failBelowScore",
+                "since",
                 "failOnNewSurvivors",
                 "threads",
                 "maxMutantsPerClass",
@@ -221,6 +223,7 @@ class MutKtTaskTest {
     fun `selection settings are wired from the extension`() {
         val project = project("java")
         project.mutkt().operators.add("arithmetic")
+        project.mutkt().logFunctions.add("com.example.LogKt#debug")
         project.mutkt().engines.set(setOf("junit-jupiter", "junit-vintage"))
         project.mutkt().includeTags.add("fast")
         project.mutkt().excludeTags.add("slow")
@@ -229,6 +232,7 @@ class MutKtTaskTest {
         val task = project.task()
 
         assertEquals(setOf("arithmetic"), task.operators.get())
+        assertEquals(setOf("com.example.LogKt#debug"), task.logFunctions.get())
         assertEquals(setOf("junit-jupiter", "junit-vintage"), task.engines.get())
         assertEquals(setOf("fast"), task.includeTags.get())
         assertEquals(setOf("slow"), task.excludeTags.get())

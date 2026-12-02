@@ -79,7 +79,7 @@ tasks.withType<Test>().configureEach {
 }
 
 tasks.test {
-    useJUnitPlatform { excludeTags("e2e", "agp") }
+    useJUnitPlatform { excludeTags("e2e", "agp", "kmp") }
 }
 
 // Own JVM: the end-to-end timeout mutant leaves a spinning thread that must not outlive its test JVM's other tests.
@@ -131,6 +131,27 @@ tasks.register<Test>("agpTest") {
     }
 }
 
+// Kotlin Multiplatform builds on real KGP; needs the network (Maven Central), so it is not in check.
+tasks.register<Test>("kmpTest") {
+    description =
+        "Runs the Kotlin Multiplatform TestKit scenarios on -Pmutkt.kgp and -Pmutkt.kmpGradle (default: minimum KGP)."
+    group = "verification"
+    testClassesDirs = tasks.test.get().testClassesDirs
+    classpath = tasks.test.get().classpath
+    useJUnitPlatform { includeTags("kmp") }
+    // Read at configuration, so a new cell is a new task input rather than an up-to-date skip.
+    systemProperty("mutkt.kgpVersion", providers.gradleProperty("mutkt.kgp").getOrElse(libs.versions.kgp.get()))
+    // MutKt's minimum Gradle (ADR 0005), which KGP 2.1 supports.
+    systemProperty("mutkt.kmpGradleVersion", providers.gradleProperty("mutkt.kmpGradle").getOrElse("8.11.1"))
+    // A fixed Gradle user home for the scenarios, so CI can cache what they download (KGP, the stdlib) between runs.
+    val testKitDir =
+        layout.buildDirectory
+            .dir("testkit")
+            .get()
+            .asFile
+    systemProperty("mutkt.testKitDir", testKitDir.absolutePath)
+}
+
 tasks.check {
     dependsOn("e2eTest")
 }
@@ -139,7 +160,7 @@ tasks.check {
 kover {
     currentProject {
         instrumentation {
-            disabledForTestTasks.addAll("matrixTest", "agpTest")
+            disabledForTestTasks.addAll("matrixTest", "agpTest", "kmpTest")
         }
     }
     reports {
@@ -147,6 +168,8 @@ kover {
             excludes {
                 // Covered by agpTest, which needs an Android SDK and runs in its own CI job (ROD-217).
                 classes("com.github.rodrigotimoteo.mutkt.gradle.MutKtAndroid*")
+                // Covered by kmpTest, which needs the network and runs in its own CI job.
+                classes("com.github.rodrigotimoteo.mutkt.gradle.MutKtKmp*")
             }
         }
     }
@@ -162,6 +185,7 @@ dependencies {
     implementation(libs.asm)
     implementation(libs.asm.tree)
     compileOnly(libs.agp.api)
+    compileOnly(libs.kgp.api)
 
     bundledPlatform(platform(libs.junit.bom))
     bundledPlatform(libs.junit.platform.launcher)

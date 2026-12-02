@@ -8,6 +8,7 @@ import com.android.build.api.variant.UnitTest
 import com.android.build.api.variant.Variant
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.tasks.testing.Test
 
 /**
  * Registers the MutKt tasks for the variant the `variant` DSL names, reading the classes from AGP and the tests from
@@ -66,7 +67,13 @@ private fun Project.registerAndroidMutkt(
             )
             task.compileClasspath.from(variant.compileClasspath)
             task.sourceDirs.from(sources)
+            task.buildDirectory.set(layout.buildDirectory)
         }
+    // mutkt leaves Test tasks out of the graph; a baseline failure reports whether any was in it.
+    gradle.taskGraph.whenReady { graph ->
+        val tests = graph.allTasks.any { it is Test }
+        graph.allTasks.filterIsInstance<MutKtAndroidTask>().forEach { it.testTaskInGraph.set(tests) }
+    }
     tasks.forEach { task ->
         variant.artifacts
             .forScope(ScopedArtifacts.Scope.PROJECT)

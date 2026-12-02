@@ -34,3 +34,11 @@ private fun nearest(
     val nearest = best?.takeIf { it.key > 0 }?.value ?: return ""
     return "; nearest packages: " + nearest.take(MAX_NEAREST).joinToString()
 }
+
+// Not an error: a module of generated or constant-only classes is legitimate, but a silent exit 0 reads as a bug.
+internal fun noMutants(
+    count: Int,
+    targeted: Boolean,
+) = "${if (targeted) "targetClasses matched" else "The module has"} $count classes, but none produced a mutant: " +
+    "they are generated classes (lambda adapters, serializers), excluded, suppressed or have no mutable code; " +
+    "the report lists them as unmutated"

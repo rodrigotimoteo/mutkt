@@ -2,7 +2,6 @@ package com.github.rodrigotimoteo.mutkt.gradle
 
 import org.gradle.testkit.runner.GradleRunner
 import java.io.File
-import java.util.Properties
 
 /** A throwaway Android build on real AGP for `agpTest`, which sets the AGP and Gradle versions and the TestKit dir. */
 internal class AndroidBuild(
@@ -41,7 +40,7 @@ internal class AndroidBuild(
         |$dsl
         """.trimMargin()
 
-    fun mutktClasspath() = "classpath files(${MUTKT_CLASSPATH.joinToString { "'${it.invariantSeparatorsPath}'" }})"
+    fun mutktClasspath() = mutktPluginClasspath()
 
     fun agpClasspath() = "classpath 'com.android.tools.build:gradle:$AGP_VERSION'"
 
@@ -81,16 +80,5 @@ internal class AndroidBuild(
             checkNotNull(System.getProperty("mutkt.agpGradleVersion")) { "mutkt.agpGradleVersion is not set" }
 
         val TEST_KIT_DIR = File(checkNotNull(System.getProperty("mutkt.testKitDir")) { "mutkt.testKitDir is not set" })
-
-        // What withPluginClasspath() would inject: the plugin and its runtime dependencies.
-        private val MUTKT_CLASSPATH: List<File> =
-            Properties()
-                .apply {
-                    AndroidBuild::class.java
-                        .getResourceAsStream("/plugin-under-test-metadata.properties")
-                        .use(::load)
-                }.getProperty("implementation-classpath")
-                .split(File.pathSeparator)
-                .map(::File)
     }
 }

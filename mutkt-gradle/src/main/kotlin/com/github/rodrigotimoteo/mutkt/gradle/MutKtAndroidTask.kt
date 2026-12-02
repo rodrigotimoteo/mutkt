@@ -1,8 +1,10 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
 import org.gradle.api.file.Directory
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Internal
 import org.gradle.work.DisableCachingByDefault
 
@@ -15,4 +17,12 @@ internal abstract class MutKtAndroidTask : MutKtTask() {
 
     @get:Internal
     abstract val classDirectories: ListProperty<Directory>
+
+    // Failure hints only, so not inputs.
+    @get:Internal
+    abstract val buildDirectory: DirectoryProperty
+
+    // Set when the task graph is ready; unset when the build did not run the graph callback.
+    @get:Internal
+    abstract val testTaskInGraph: Property<Boolean>
 }
