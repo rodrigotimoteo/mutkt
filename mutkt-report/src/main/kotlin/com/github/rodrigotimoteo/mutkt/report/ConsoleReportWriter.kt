@@ -151,12 +151,13 @@ private fun tests(coveredBy: List<String>?): String? =
         else -> "  covered by ${coveredBy.joinToString(", ")}"
     }
 
-private fun count(
+internal fun count(
     n: Int,
     noun: String,
 ): String = if (n == 1) "1 $noun" else "$n ${noun}s"
 
-private fun percent(score: Double?): String = score?.let { String.format(Locale.ROOT, "%.1f%%", it * PERCENT) } ?: "n/a"
+internal fun percent(score: Double?): String =
+    score?.let { String.format(Locale.ROOT, "%.1f%%", it * PERCENT) } ?: "n/a"
 
 private fun detected(report: MutationReport): String {
     val found = report.results.count { it.status == MutantStatus.KILLED || it.status == MutantStatus.TIMEOUT }
@@ -175,14 +176,14 @@ private fun killSplit(report: MutationReport): String? {
 }
 
 // The score counts a TIMEOUT as detected, so the kills behind it are named apart when there are any.
-private fun timeouts(report: MutationReport): String? {
+internal fun timeouts(report: MutationReport): String? {
     val timeouts = report.results.count { it.status == MutantStatus.TIMEOUT }
     val killed = report.results.count { it.status == MutantStatus.KILLED }
     return if (timeouts == 0) null else "$killed killed, $timeouts timed out"
 }
 
-private fun omission(report: MutationReport): String? =
+internal fun omission(report: MutationReport): String? =
     if (report.omitted == 0) null else "${report.results.size} evaluated, ${report.omitted} omitted by the cap"
 
-private fun logOnly(report: MutationReport): String? =
-    if (report.logOnlySkipped == 0) null else "${report.logOnlySkipped} log-only sites skipped"
+internal fun logOnly(report: MutationReport): String? =
+    if (report.logOnlySkipped == 0) null else "${report.logOnlySkipped} log-only sites skipped, not scored"

@@ -35,6 +35,9 @@ class MutKtTestKitTest {
         val version = System.getProperty("mutkt.pluginVersion")
         assertTrue("\"name\": \"MutKt\",\n" + " ".repeat(10) + "\"version\": \"$version\"" in sarif, sarif)
 
+        val markdown = project.report.resolveSibling("mutation-report.md").readText()
+        assertTrue("## MutKt mutation report" in markdown && "Score: **100.0%**" in markdown, markdown)
+
         val second = project.build()
         assertEquals(TaskOutcome.UP_TO_DATE, second.task(":mutkt")?.outcome, second.output)
         assertTrue("Reusing configuration cache" in second.output, second.output)

@@ -18,6 +18,7 @@ import com.github.rodrigotimoteo.mutkt.junit.PROBE_REGISTRY
 import com.github.rodrigotimoteo.mutkt.report.ConsoleReportWriter
 import com.github.rodrigotimoteo.mutkt.report.FileSourceLookup
 import com.github.rodrigotimoteo.mutkt.report.GithubAnnotationWriter
+import com.github.rodrigotimoteo.mutkt.report.MarkdownReportWriter
 import com.github.rodrigotimoteo.mutkt.report.SarifReportWriter
 import com.github.rodrigotimoteo.mutkt.report.StrykerReportWriter
 import org.gradle.api.GradleException
@@ -96,6 +97,7 @@ private class ReportTexts {
     val json = StringBuilder()
     val html = StringBuilder()
     val sarif = StringBuilder()
+    val markdown = StringBuilder()
     val annotations = StringBuilder()
 
     fun result(
@@ -120,6 +122,7 @@ private class ReportTexts {
         json.toString(),
         html.toString(),
         sarif.toString(),
+        markdown.toString(),
         annotations.toString(),
         survivors,
     )
@@ -138,6 +141,7 @@ private fun MutKtTask.reportWriter(
             ConsoleReportWriter(texts.summary, lookup, excludedTestClasses(tests)),
             StrykerReportWriter(texts.json, texts.html, lookup),
             SarifReportWriter(texts.sarif, version, paths),
+            MarkdownReportWriter(texts.markdown),
             GithubAnnotationWriter(texts.annotations, paths),
         )
     return object : ReportWriter {

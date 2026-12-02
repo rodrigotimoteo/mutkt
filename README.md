@@ -45,7 +45,7 @@ com/example/Parser.kt  1 survivor
 ...
 ```
 
-Reports land in `build/reports/mutkt/`: `mutation-report.html` (one offline page), `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0, for GitHub code scanning) and `mutkt.txt` (the printed summary). A survivor is a change to your code that no test noticed; [getting started](docs/getting-started.md) covers reading the report, Groovy DSL and CI.
+Reports land in `build/reports/mutkt/`: `mutation-report.html` (one offline page), `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0, for GitHub code scanning), `mutation-report.md` (a short page for a pull request comment) and `mutkt.txt` (the printed summary). A survivor is a change to your code that no test noticed; [getting started](docs/getting-started.md) covers reading the report, Groovy DSL and CI.
 
 ## Benchmark
 
