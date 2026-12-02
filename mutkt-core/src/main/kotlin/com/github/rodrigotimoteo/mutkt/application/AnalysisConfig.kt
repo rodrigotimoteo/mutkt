@@ -5,16 +5,25 @@ import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
-/** Settings of one analysis run; [timeout] bounds the per-mutant deadline, [since] limits it to changed classes. */
+/**
+ * Settings of one analysis run; [timeout] bounds the per-mutant deadline, [since] limits it to changed classes,
+ * [sampleRatio] keeps that fraction of the mutants and [timeBudget] stops starting mutants once it is spent.
+ */
 public data class AnalysisConfig(
     val filters: ClassFilters,
     val timeout: TimeoutSetting,
     val parallelism: Int,
     val since: ChangeScope? = null,
+    val sampleRatio: Double? = null,
+    val timeBudget: Duration? = null,
 ) {
     init {
         require(timeout.limit.isPositive()) { "timeout must be positive: ${timeout.limit}" }
         require(parallelism >= 1) { "parallelism must be at least 1: $parallelism" }
+        require(sampleRatio == null || (sampleRatio > 0.0 && sampleRatio <= 1.0)) {
+            "sampleRatio must be above 0 and at most 1: $sampleRatio"
+        }
+        require(timeBudget == null || timeBudget.isPositive()) { "timeBudget must be positive: $timeBudget" }
     }
 }
 

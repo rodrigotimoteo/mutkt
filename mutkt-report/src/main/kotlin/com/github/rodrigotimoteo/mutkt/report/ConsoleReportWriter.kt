@@ -35,10 +35,12 @@ public class ConsoleReportWriter(
             out.appendLine("  ${status.name.padEnd(STATUS_WIDTH)}$count")
         }
         killSplit(report)?.let { out.appendLine(it) }
-        val notes = listOfNotNull(timeouts(report), omission(report), logOnly(report))
+        val notes = listOfNotNull(timeouts(report), omission(report), sampling(report), logOnly(report))
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
         out.appendLine("Score: ${percent(report.score)}$suffix")
         report.deadlineCap?.let { out.appendLine(deadlineWarning(it)) }
+        report.sample?.let { out.appendLine(sampleLine(report, it)) }
+        report.budget?.takeIf { it.notEvaluated > 0 }?.let { out.appendLine(budgetLine(report, it)) }
         report.since?.let { out.appendLine("Classes not changed since $it: ${report.notChanged}") }
         if (excludedTestClasses > 0) {
             out.appendLine("Test classes excluded by includeTests/excludeTests: $excludedTestClasses")

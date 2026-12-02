@@ -93,6 +93,16 @@ public abstract class MutKtTask : DefaultTask() {
     @get:Optional
     public abstract val maxMutantsPerClass: Property<Int>
 
+    /** See [MutKtExtension.samplePercent]. */
+    @get:Input
+    @get:Optional
+    public abstract val samplePercent: Property<Int>
+
+    /** See [MutKtExtension.timeBudgetMinutes]. */
+    @get:Input
+    @get:Optional
+    public abstract val timeBudgetMinutes: Property<Int>
+
     /** See [MutKtExtension.operators]. */
     @get:Input
     public abstract val operators: SetProperty<String>

@@ -106,6 +106,8 @@ class MutKtTaskTest {
                 "failOnNewSurvivors",
                 "threads",
                 "maxMutantsPerClass",
+                "samplePercent",
+                "timeBudgetMinutes",
                 "timeoutMs",
                 "consoleReport",
                 "testJvmArgs",
@@ -189,6 +191,8 @@ class MutKtTaskTest {
             timeoutMs.set(500L)
             threads.set(3)
             maxMutantsPerClass.set(7)
+            samplePercent.set(20)
+            timeBudgetMinutes.set(20)
             reports { it.console.set(false) }
         }
         val task = project.task()
@@ -199,6 +203,8 @@ class MutKtTaskTest {
         assertEquals(500L, task.timeoutMs.get())
         assertEquals(3, task.threads.get())
         assertEquals(7, task.maxMutantsPerClass.get())
+        assertEquals(20, task.samplePercent.get())
+        assertEquals(20, task.timeBudgetMinutes.get())
         assertFalse(task.consoleReport.get())
     }
 
@@ -208,6 +214,8 @@ class MutKtTaskTest {
 
         assertFalse(task.threads.isPresent)
         assertFalse(task.maxMutantsPerClass.isPresent)
+        assertFalse(task.samplePercent.isPresent)
+        assertFalse(task.timeBudgetMinutes.isPresent)
         assertTrue(task.consoleReport.get())
     }
 
@@ -280,6 +288,20 @@ class MutKtTaskTest {
         val failure = assertThrows<GradleException> { project.task().runAnalysis() }
 
         assertTrue("between 0 and 100" in failure.message.orEmpty(), failure.message)
+    }
+
+    @Test
+    fun `rejects a sample or a time budget out of range before running`() {
+        listOf(
+            { m: MutKtExtension -> m.samplePercent.set(0) } to "samplePercent must be between 1 and 100, but is 0",
+            { m: MutKtExtension -> m.samplePercent.set(101) } to "samplePercent must be between 1 and 100, but is 101",
+            { m: MutKtExtension -> m.timeBudgetMinutes.set(0) } to "timeBudgetMinutes must be at least 1, but is 0",
+        ).forEach { (set, message) ->
+            val project = project("java")
+            set(project.mutkt())
+
+            assertEquals(message, assertThrows<GradleException> { project.task().runAnalysis() }.message)
+        }
     }
 
     @Test

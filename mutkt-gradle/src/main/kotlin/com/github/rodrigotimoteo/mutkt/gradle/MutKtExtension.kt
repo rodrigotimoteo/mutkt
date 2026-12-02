@@ -42,6 +42,18 @@ public abstract class MutKtExtension {
     /** Cap on mutants per class; unset means unlimited. */
     public abstract val maxMutantsPerClass: Property<Int>
 
+    /**
+     * Share of the mutants to run in percent (1..100): a fixed pseudo-random subset chosen from the mutant ids, so the
+     * same code gives the same sample. Unset means all.
+     */
+    public abstract val samplePercent: Property<Int>
+
+    /**
+     * Minutes after the first mutant starts when no new mutant is started; the ones running finish and the rest are
+     * reported as not evaluated. Mutants start class by class in turn. Unset means no limit.
+     */
+    public abstract val timeBudgetMinutes: Property<Int>
+
     /** Minimum mutation score in percent (0..100); the build fails below it. Unset means no gate. */
     public abstract val failBelowScore: Property<Int>
 

@@ -14,6 +14,7 @@ import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
+import com.github.rodrigotimoteo.mutkt.domain.TimeBudget
 import com.github.rodrigotimoteo.mutkt.domain.UnmutatedClass
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -23,6 +24,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
+import kotlin.time.TimeSource
 
 /**
  * Discovers mutants, runs the tests that reach each one (all of them when coverage cannot tell) and writes the report.
@@ -38,6 +40,7 @@ public class RunMutationAnalysis(
     private val writer: ReportWriter,
     private val config: AnalysisConfig,
     private val history: HistoryReuse? = null,
+    private val clock: TimeSource = TimeSource.Monotonic,
 ) {
     private val timeouts = TimeoutConfirmation(executor, config.timeout.ceiling().limit)
     private val gate = RunGate()
@@ -69,7 +72,7 @@ public class RunMutationAnalysis(
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
         val bound = timeout.ceiling()
         val unmutated = unmutated(targets, mutants)
-        val extra = RunExtras(config.since?.ref, scope.notChanged, generator.logOnlySkipped)
+        val extra = RunExtras(config.since?.ref, scope.notChanged, generator.logOnlySkipped, scope.sample)
         if (mutants.isEmpty()) {
             if (targets.isNotEmpty()) {
                 onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
@@ -87,7 +90,8 @@ public class RunMutationAnalysis(
         onMutants(mutants)
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
-        return extra.report(writer, evaluated.map { it.result }, omitted, cap, bound, unmutated)
+        val budget = config.timeBudget?.let { TimeBudget(it, mutants.size - evaluated.size) }
+        return extra.report(writer, evaluated.map { it.result }, omitted, cap, bound, unmutated, budget)
     }
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
@@ -103,7 +107,8 @@ public class RunMutationAnalysis(
             .mapNotNull { target -> generator.sourceFile(target)?.let { UnmutatedClass(target.name, it) } }
     }
 
-    // Results are keyed by discovery index so completion order never leaks into the report.
+    // Results are keyed by discovery index so completion order never leaks into the report. With a time budget the
+    // mutants start class by class in turn, and a mutant not started when the budget is spent is left out.
     private fun analyse(
         mutants: List<Mutant>,
         map: CoverageMap,
@@ -112,20 +117,26 @@ public class RunMutationAnalysis(
         progress: (MutantResult) -> Unit,
     ): List<Keyed> {
         val pool = Executors.newFixedThreadPool(config.parallelism)
+        val budget = config.timeBudget?.let { BudgetClock(it, clock) }
         try {
-            val completion = ExecutorCompletionService<IndexedValue<Keyed>>(pool)
-            for ((index, mutant) in mutants.withIndex()) {
+            val completion = ExecutorCompletionService<IndexedValue<Keyed?>>(pool)
+            for (index in startOrder(mutants, budget)) {
                 completion.submit(
-                    Callable { IndexedValue(index, evaluate(mutant, map.selection(mutant), reuse, confirmation)) },
+                    Callable {
+                        val keyed = if (budget.isSpent()) null else evaluate(mutants[index], map, reuse, confirmation)
+                        IndexedValue(index, keyed)
+                    },
                 )
             }
             val byIndex = mutableMapOf<Int, Keyed>()
             repeat(mutants.size) {
                 val (index, keyed) = completion.take().getOrRethrowCause()
-                byIndex[index] = keyed
-                progress(keyed.result)
+                if (keyed != null) {
+                    byIndex[index] = keyed
+                    progress(keyed.result)
+                }
             }
-            return mutants.indices.map { byIndex.getValue(it) }
+            return mutants.indices.mapNotNull { byIndex[it] }
         } finally {
             pool.stopAndAwait()
         }
@@ -136,10 +147,11 @@ public class RunMutationAnalysis(
     @Suppress("TooGenericExceptionCaught")
     private fun evaluate(
         mutant: Mutant,
-        selection: Selection,
+        map: CoverageMap,
         reuse: ResultReuse?,
         confirmation: KillConfirmation,
     ): Keyed {
+        val selection = map.selection(mutant)
         val covering = selection.covering()
         val capped = selection.cappedBelowBaseline()
         var key: String? = null

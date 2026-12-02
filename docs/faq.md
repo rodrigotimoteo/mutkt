@@ -213,6 +213,10 @@ An Android module starts `excludedClasses` with globs for the classes the build 
 
 Yes. The plugin reads only its own project's state and hands the dependencies of the Test task to Gradle to resolve, so `org.gradle.isolated-projects=true` (`org.gradle.unsafe.isolated-projects` on Gradle 8) works with the plugin applied to any number of projects. The tasks the Test task declares with `dependsOn`, and the producers of its input files, run before `mutkt`; the Test tasks it declares do not, but a Test task that only produces an input file of the `test` task does.
 
+## How do I run MutKt on a very large module?
+
+Set `samplePercent` and `timeBudgetMinutes` ([dsl.md](dsl.md#sampling-and-time-budget)). `samplePercent = 20` runs a fixed fifth of the mutants (the same ones on every run of the same code), and `timeBudgetMinutes = 20` stops starting new mutants after 20 minutes, with the mutants taken one class at a time in turn so a partial run covers the module evenly. Mutants left out or not started are counted in the summary (`Sample: 20% of 1331 mutants`, `Time budget of 20 min spent: 640 of 1331 mutants evaluated`), are in no result and not in the score. Results are kept in the [history](dsl.md#result-history), so the next run with a bigger sample or budget only runs what is new.
+
 ## Why doesn't `check` run it?
 
 A run executes the test suite once per mutant, which is too slow for every build. Opt in with `tasks.check { dependsOn("mutkt") }`.
