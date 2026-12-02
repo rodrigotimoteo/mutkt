@@ -10,6 +10,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - A survivor's `statusReason` for a return replaced inside a lambda starts with `in a lambda body,`.
 
 ## [0.6.1-rc.1] - 2026-12-02
+## [0.6.1] - 2026-12-02
 
 ### Added
 
