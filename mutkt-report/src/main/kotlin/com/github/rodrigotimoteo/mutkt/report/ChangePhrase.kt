@@ -61,8 +61,19 @@ internal fun changePhrase(mutant: Mutant): String {
     // The last arrow, since a mutated string literal may hold one.
     val from = description.substringBeforeLast(ARROW)
     val to = description.substringAfterLast(ARROW)
-    return condition(from, to) ?: value(from, to) ?: "`$from` became `$to`"
+    val phrase = condition(from, to) ?: value(from, to)
+    return when {
+        phrase == null -> "`$from` became `$to`"
+        RETURN_OPCODE.matches(from) && mutant.isLambda() -> "in a lambda body, $phrase"
+        else -> phrase
+    }
 }
+
+// kotlinc names the static method of an invokedynamic lambda `f$lambda$0`; a lambda class is `Outer$f$1` with `invoke`.
+private fun Mutant.isLambda() =
+    "\$lambda" in methodName || (methodName == "invoke" && LAMBDA_CLASS.containsMatchIn(className))
+
+private val LAMBDA_CLASS = Regex("\\$\\d+$")
 
 private fun condition(
     from: String,

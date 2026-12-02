@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- A run whose target classes all yield no mutant (generated classes, excluded or suppressed code, classes without mutable code) warns `targetClasses matched N classes, but none produced a mutant` and points to the report's unmutated list, instead of ending with `Mutants: 0` alone.
+- A survivor's `statusReason` for a return replaced inside a lambda starts with `in a lambda body,`.
+
 ## [0.6.1-rc.1] - 2026-12-02
 
 ### Added
