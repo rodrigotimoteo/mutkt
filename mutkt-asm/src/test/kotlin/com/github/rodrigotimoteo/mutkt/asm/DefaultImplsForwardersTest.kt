@@ -31,7 +31,8 @@ class DefaultImplsForwardersTest {
             kotlincArguments = listOf("-Xjvm-default=disable"),
         )
 
-    // Older kotlinc versions write the forwarder without ACC_BRIDGE, so it is not skipped as generated.
+    // kotlinc 2.4 flags the forwarder ACC_BRIDGE, which is skipped before the shape rule runs. The flag is cleared to
+    // test the rule itself, for the compilers that do not set it.
     private fun sitesIn(className: String): Set<String> {
         val node = parse(classes.getValue(className))
         node.methods.forEach { it.access = it.access and ACC_BRIDGE.inv() }
