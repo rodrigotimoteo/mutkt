@@ -9,7 +9,21 @@ tools/e2e/run.sh --corpus <file> [<name>]
 tools/e2e/selftest/run.sh            # the runner's own test, on a local fixture
 ```
 
-Needs macOS (`/usr/libexec/java_home` picks each repo's `jdk`), git, `python3`, every JDK the corpus names and, for Android repos, an Android SDK (`ANDROID_HOME`) and the network.
+Needs macOS or Linux, git, `python3`, every JDK the corpus names and, for Android repos, an Android SDK (`ANDROID_HOME`) and the network. See [Linux](#linux) for the JDK layout and [Queue](#queue) for long runs.
+
+## Linux
+
+Each repo's `jdk` N is looked up in `$MUTKT_JDKS/jdk-<N>` (default `~/jdks/jdk-<N>`) when `/usr/libexec/java_home` is absent, or whenever `MUTKT_JDKS` is set. A missing one fails that repo with a message naming the expected directory. User-space JDKs are enough, no root needed:
+
+```bash
+ls ~/jdks            # jdk-17  jdk-21, each with bin/java
+```
+
+Android repos need an Android SDK and are skipped on a box without one.
+
+## Queue
+
+`tools/e2e/queue.sh <corpus.json> <reports-dir> <repo>...` runs `run.sh` on each repo in turn (output in `<reports-dir>/<name>.txt`), copies its `mutation-report.json` to `<reports-dir>/<name>.json` and appends `<name> rc=<exit> minutes=<n> report=yes|no` to `<reports-dir>/queue.log`. When the copy worked and less than 30 GB is free, the repo's checkout is removed once its run has ended (builds are then not incremental). A failed repo does not stop the queue. `<reports-dir>` feeds `e2e.py operators` and `benchmark.py`.
 
 ## What a run does
 

@@ -16,6 +16,17 @@ cache=${MUTKT_E2E_CACHE:-$HOME/.cache/mutkt-e2e}
 local_repo=$root/build/e2e-repo
 json() { python3 -I "$e2e/e2e.py" "$@"; }
 
+# JAVA_HOME of JDK $1: $MUTKT_JDKS/jdk-<N> when set or when macOS's java_home is absent (Linux: default ~/jdks).
+find_jdk() {
+  local dir
+  if [[ -z ${MUTKT_JDKS:-} && -x /usr/libexec/java_home ]]; then
+    /usr/libexec/java_home -v "$1" 2>/dev/null || echo "no JDK $1 installed" >&2
+  else
+    dir=${MUTKT_JDKS:-$HOME/jdks}/jdk-$1
+    if [[ -x $dir/bin/java ]]; then echo "$dir"; else echo "no JDK $1: expected $dir (MUTKT_JDKS moves the directory)" >&2; return 1; fi
+  fi
+}
+
 [[ -f $corpus ]] || { echo "no corpus at $corpus" >&2; exit 1; }
 # Fails before any clone when the corpus or the repo name is wrong.
 fields=$(json fields "$corpus" ${only:+"$only"})
@@ -51,7 +62,7 @@ run_repo() {
   local java_home gradle_args=() arg args_text
   args_text=$(json gradle-args "$corpus" "$name" 2>&1) || { echo "FAIL $args_text"; return; }
   [[ -z $args_text ]] || while IFS= read -r arg; do gradle_args+=("$arg"); done <<<"$args_text"
-  java_home=$(/usr/libexec/java_home -v "$jdk" 2>/dev/null) || { echo "FAIL no JDK $jdk installed"; return; }
+  java_home=$(find_jdk "$jdk" 2>&1) || { echo "FAIL $java_home"; return; }
   # --no-scan is the only switch that beats a build's own publishing.onlyIf { true }: Develocity ORs every onlyIf.
   # Lenient verification: the init script adds MutKt's artifacts, which no repo's verification metadata lists.
   # Run from the repo: some builds read files relative to the working directory (pluto's version.properties).
