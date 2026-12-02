@@ -65,12 +65,16 @@ class ForkedRetryTest {
                 "assertEquals(5, Calc().add(2, 3)) } }"
         val pool = pool(test)
         assertEquals(Outcome.Survived, pool.run(mutantOf(), mutantBytes(CALC), 60.seconds))
+        val stale = pool.liveProcesses.single()
 
         val outcome = pool.run(mutantOf(), mutantBytes(), 60.seconds)
         assertKilledBy("CalcTest.adds", outcome)
         assertEquals(KillKind.ASSERTION, (outcome as Outcome.Killed).kind)
         assertFalse(outcome.missingClass)
         assertEquals(2, pool.startedChildren)
+        // The stale child is discarded, not left idle beside the fresh one: the pool never outgrows its parallelism.
+        assertFalse(stale.isAlive)
+        assertEquals(1, pool.liveProcesses.size)
     }
 
     @Test
@@ -85,6 +89,7 @@ class ForkedRetryTest {
         assertKilledBy("CalcTest.adds", outcome)
         assertTrue((outcome as Outcome.Killed).missingClass)
         assertEquals(2, pool.startedChildren)
+        assertEquals(1, pool.liveProcesses.size)
     }
 
     @Test
