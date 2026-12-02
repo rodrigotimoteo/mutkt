@@ -54,6 +54,10 @@ Reports and API:
 - API: `AnalysisConfig.timeout` is a `TimeoutSetting` (the limit and whether it is the default) instead of a `Duration`: wrap the value, `TimeoutSetting(60.seconds)`. `MutationReport` has new `timeout` (null by default) and `unmutated` (the analysed classes without mutants, empty by default) properties. The `TestExecutor` port has a new abstract method, `runIsolated`, which kill and timeout confirmation use (null `tests` runs every test class, as in `run`; delegating to `run` keeps the old behavior). The `MutantGenerator` port has a new abstract method, `sourceFile`, which returns the project file a class was compiled from, null for a class that has none (valid after `discover`; null lists such a class under its class path). `RunMutationAnalysis.run` throws the new `NoTestsRanException` when no test ran in the baseline.
 - API (`mutkt-junit`, see [migration](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/migration.md#upgrading-from-060-to-061)): `derivedEngineClasspath()` is now `mutktClasspath()` and returns only MutKt's own classes; `ForkSettings.engineClasspath` is a required `List<Path>` (it was optional, `null` meant the derived one) and must now include the JUnit Platform jars and the vintage engine; `ForkSettings` and `JUnitTestExecutor` have a new `testNameFilter` parameter, which changes their constructor signatures for compiled callers (rebuild against 0.6.1).
 
+Release:
+
+- A Plugin Portal version that is not served within 15 minutes of the upload fails the release job, now that the plugin id is approved; re-run it and the finished stages are skipped.
+
 ### Fixed
 
 - A class file read as a resource in the test JVMs (`Foo::class.java.getResource("Foo.class")`) came back as a `mutkt-class:` URL that `java.nio.file.Path` cannot resolve, so a test that did `url.toURI().toPath()` failed in the baseline with `FileSystemNotFoundException: Provider "mutkt-class" not installed`. The URL is now the real `file:` or `jar:` URL of the class on the project classpath; for a replaced class (a mutant, or a class the baseline instrumented) it is a `file:` URL of a copy of the replacement's bytes.

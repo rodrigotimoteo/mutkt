@@ -33,10 +33,7 @@ expect() {
   [[ $got == "$want" ]] || { echo "FAIL: $* exited $got, expected $want" >&2; cat "$work/out" >&2; exit 1; }
 }
 
-pending='Plugin io.github.rodrigotimoteo.mutkt 1.0.0 has been submitted for approval'
-expect 0 PLUGIN_PORTAL_URL="$url/missing" "$here/publish-plugin.sh" 1.0.0 0 echo "$pending"
-grep -q '^::warning::' "$work/out" || { echo "FAIL: no warning for a plugin held for approval" >&2; exit 1; }
 expect 0 PLUGIN_PORTAL_URL="$url/ok" "$here/publish-plugin.sh" 1.0.0 0 echo published
 expect 1 PLUGIN_PORTAL_URL="$url/missing" "$here/publish-plugin.sh" 1.0.0 0 echo published
-expect 1 PLUGIN_PORTAL_URL="$url/ok" "$here/publish-plugin.sh" 1.0.0 0 sh -c "echo '$pending'; exit 1"
+expect 1 PLUGIN_PORTAL_URL="$url/ok" "$here/publish-plugin.sh" 1.0.0 0 sh -c "echo failed; exit 1"
 echo "publish-plugin.sh checks passed"
