@@ -9,10 +9,12 @@ import com.github.rodrigotimoteo.mutkt.asm.operators.EmptyReturnsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.ExtremeOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.FalseReturnsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.IncrementsOperator
+import com.github.rodrigotimoteo.mutkt.asm.operators.LogicalConnectivesOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.NegateConditionalsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.NonVoidMethodCallsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.NullReturnsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.NullSafetyOperator
+import com.github.rodrigotimoteo.mutkt.asm.operators.PreconditionRemovalOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.RemoveNegationOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.ReturnValsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.SealedWhenOperator
@@ -51,6 +53,8 @@ internal object Operators {
             StdlibSwapOperator,
             ExtremeOperator,
             StringsOperator,
+            LogicalConnectivesOperator,
+            PreconditionRemovalOperator,
         )
 
     /** Every operator, in the order they are applied and reported. */

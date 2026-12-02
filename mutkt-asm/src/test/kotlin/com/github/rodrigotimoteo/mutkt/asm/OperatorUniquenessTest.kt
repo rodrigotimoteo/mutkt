@@ -15,6 +15,12 @@ private val SHARING_PAIRS =
         setOf("true-returns", "false-returns"),
         setOf("stdlib-swap", "non-void-method-calls"),
         setOf("strings", "non-void-method-calls"),
+        // The first jump of a condition chain is also the jump the comparison operators change; the connective
+        // swap retargets it as well, so its mutant differs from theirs.
+        setOf("logical-connectives", "negate-conditionals"),
+        setOf("logical-connectives", "negate-conditionals", "conditionals-boundary"),
+        setOf("logical-connectives", "conditionals-boundary"),
+        setOf("logical-connectives", "null-safety"),
     )
 
 internal class OperatorUniquenessTest {

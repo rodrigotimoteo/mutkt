@@ -226,6 +226,14 @@ private val SOURCE =
     fun built(a: Long, d: Double): String = buildString { append("v="); append(a); append(';'); append(d) }
     fun keyed(): Class<*> = Class.forName("java.lang.String")
 
+    // Connective and precondition shapes: a mixed chain over three operands, require/check/requireNotNull.
+    fun gates(a: Int, b: Boolean, c: Boolean): Boolean = a > 0 && b || c
+    fun guarded(x: Int, s: String?): String {
+        require(x > 0)
+        check(x < 10) { "too big" }
+        return requireNotNull(s)
+    }
+
     fun pick(flag: Boolean, a: Int): Int {
         val pet: Animal = if (flag) Dog() else Cat()
         return pet.legs() + a
