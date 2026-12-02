@@ -4,6 +4,7 @@ import com.github.rodrigotimoteo.mutkt.testing.buildClass
 import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -14,9 +15,13 @@ import org.objectweb.asm.Opcodes.ICONST_2
 import org.objectweb.asm.Opcodes.IRETURN
 import java.net.URLClassLoader
 import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.Paths
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
 
 class MutantClassLoaderTest {
     private val testLoader = MutantClassLoaderTest::class.java.classLoader
@@ -148,6 +153,64 @@ class MutantClassLoaderTest {
                 )
             }
         }
+    }
+
+    // Libraries resolve a class resource with Paths.get(url.toURI()), so a private URL scheme cannot be used.
+    private fun MutantClassLoader.pathOf(resource: String) = Paths.get(getResource(resource)!!.toURI())
+
+    private fun classDir(classes: Map<String, ByteArray>): Path {
+        val root = Files.createTempDirectory("mutkt-classes")
+        classes.forEach { (name, bytes) ->
+            val file = root.resolve(name.replace('.', '/') + ".class")
+            Files.createDirectories(file.parent)
+            Files.write(file, bytes)
+        }
+        return root
+    }
+
+    @Test
+    fun `class resource of an unmutated class is the file on the classpath`() {
+        val classes = compileKotlin("package p\nclass Foo")
+        val root = classDir(classes)
+        MutantClassLoader(testLoader, classes, listOf(root)).use {
+            assertEquals("file", it.getResource("p/Foo.class")!!.protocol)
+            assertEquals(root.resolve("p/Foo.class"), it.pathOf("p/Foo.class"))
+            assertArrayEquals(classes.getValue("p.Foo"), Files.readAllBytes(it.pathOf("p/Foo.class")))
+            assertEquals(it.getResource("p/Foo.class"), it.getResources("p/Foo.class").toList().single())
+        }
+    }
+
+    @Test
+    fun `class resource of an unmutated class in a jar is a jar URL`() {
+        val classes = compileKotlin("package p\nclass Foo")
+        val jar = Files.createTempFile("mutkt-classes", ".jar")
+        JarOutputStream(Files.newOutputStream(jar)).use {
+            it.putNextEntry(JarEntry("p/Foo.class"))
+            it.write(classes.getValue("p.Foo"))
+            it.closeEntry()
+        }
+        MutantClassLoader(testLoader, classes, listOf(jar)).use {
+            val url = it.getResource("p/Foo.class")!!
+            assertEquals("jar", url.protocol)
+            assertArrayEquals(classes.getValue("p.Foo"), url.bytes())
+        }
+    }
+
+    @Test
+    fun `class resource of a mutated class is a file with the mutant bytes`() {
+        val original = compileKotlin("package p\nclass Foo { fun n() = 1 }")
+        val mutant = compileKotlin("package p\nclass Foo { fun n() = 2 }").getValue("p.Foo")
+        val root = classDir(original)
+        val loader = MutantClassLoader(testLoader, original + ("p.Foo" to mutant), listOf(root))
+        val staged =
+            loader.use {
+                assertEquals("file", it.getResource("p/Foo.class")!!.protocol)
+                assertArrayEquals(mutant, Files.readAllBytes(it.pathOf("p/Foo.class")))
+                assertArrayEquals(mutant, it.getResourceAsStream("p/Foo.class")!!.use { s -> s.readBytes() })
+                assertArrayEquals(original.getValue("p.Foo"), Files.readAllBytes(root.resolve("p/Foo.class")))
+                it.pathOf("p/Foo.class")
+            }
+        assertFalse(Files.exists(staged))
     }
 
     @Test

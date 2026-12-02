@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Fixed
 
+- A class file read as a resource in the test JVMs (`Foo::class.java.getResource("Foo.class")`) came back as a `mutkt-class:` URL that `java.nio.file.Path` cannot resolve, so a test that did `url.toURI().toPath()` failed in the baseline with `FileSystemNotFoundException: Provider "mutkt-class" not installed`, although it passes under the `test` task. The URL is now the real `file:` or `jar:` URL of the class on the project classpath, and for a class that is replaced (a mutant, or a class the baseline instrumented) a `file:` URL of a copy of the replacement's bytes, so the resource always reads the definition the tests run.
 - The overloads `@JvmOverloads` generates are also skipped when they start with the null checks of their non-null reference parameters (`Intrinsics.checkNotNullParameter`). The previous filter required every instruction before the `$default` call to be a load or a constant, so an overload such as `scan(scope: String)` of `scan(scope: String, extra: List<String> = emptyList())` was still mutated and reported at line 1 of the file ([docs/operators.md](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
 
 ### Added
