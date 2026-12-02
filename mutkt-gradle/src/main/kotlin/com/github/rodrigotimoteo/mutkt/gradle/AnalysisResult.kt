@@ -14,6 +14,7 @@ internal data class AnalysisResult(
     val json: String,
     val html: String,
     val sarif: String,
+    val markdown: String,
     val annotations: String,
     // Read only for the survivor baseline, after the reports are written.
     val survivors: () -> List<Survivor>,

@@ -101,6 +101,7 @@ All in `build/reports/mutkt/`, rewritten on every run (a run that fails before s
 | `mutation-report.html` | One offline page: source with each mutant and its status |
 | `mutation-report.json` | Stryker mutation-testing-elements schema 2, sources included |
 | `mutation-report.sarif` | SARIF 2.1.0: survivors and uncovered mutants at their source lines, for code scanning |
+| `mutation-report.md` | Score, status counts and survivors by file, under 60 KB, for a pull request comment |
 | `mutkt.txt` | The summary printed in the build log |
 
 The task is up to date until classes, sources, the test classpath or the settings change; an up-to-date run prints nothing.
@@ -131,6 +132,15 @@ jobs:
 ```
 
 `if: always()` uploads the report when `failBelowScore` fails the build; a red baseline writes no report, so that step fails too. Paths in the file are relative to the checkout (`GITHUB_WORKSPACE`), so a module in a subdirectory works as is: point `sarif_file` at that module's `build/reports/mutkt/`, and give each module's upload its own `category`.
+
+To post the survivors as a pull request comment, add `pull-requests: write` to the permissions and a step after the run (`mutation-report.md` stays under 60 KB, so it fits a comment; [what it holds](dsl.md#markdown-for-pull-request-comments)):
+
+```yaml
+      - run: gh pr comment ${{ github.event.pull_request.number }} --body-file build/reports/mutkt/mutation-report.md
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+```
 
 ## Android
 

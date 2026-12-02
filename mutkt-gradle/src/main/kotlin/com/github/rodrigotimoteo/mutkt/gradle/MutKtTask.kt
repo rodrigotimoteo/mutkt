@@ -214,8 +214,9 @@ public abstract class MutKtTask : DefaultTask() {
     public abstract val githubAnnotations: Property<Boolean>
 
     /**
-     * Receives `mutkt.txt` (the console summary), `mutation-report.json`, `mutation-report.html` and
-     * `mutation-report.sarif`, or [BASELINE_FAILURES] when the tests fail on the original classes.
+     * Receives `mutkt.txt` (the console summary), `mutation-report.json`, `mutation-report.html`,
+     * `mutation-report.sarif` and `mutation-report.md`, or [BASELINE_FAILURES] when the tests fail on the original
+     * classes.
      */
     @get:OutputDirectory
     public abstract val reportsDir: DirectoryProperty
@@ -230,7 +231,14 @@ public abstract class MutKtTask : DefaultTask() {
         val baselineFile = survivorBaseline.orNull?.asFile?.takeIf { failOnNewSurvivors.get() }
         val accepted = baselineFile?.let { it.path to readSurvivorBaseline(it) }
         val dir = reportsDir.get().asFile.also(File::mkdirs)
-        val names = listOf("mutkt.txt", "mutation-report.json", "mutation-report.html", "mutation-report.sarif")
+        val names =
+            listOf(
+                "mutkt.txt",
+                "mutation-report.json",
+                "mutation-report.html",
+                "mutation-report.sarif",
+                "mutation-report.md",
+            )
         val reports = names.map { File(dir, it) }
         // A run that fails before writing (a red baseline) must not leave the last run's reports looking current.
         reports.forEach(File::delete)
@@ -241,7 +249,7 @@ public abstract class MutKtTask : DefaultTask() {
             return
         }
         val result = runAnalysis()
-        val texts = listOf(result.summary, result.json, result.html, result.sarif)
+        val texts = listOf(result.summary, result.json, result.html, result.sarif, result.markdown)
         reports.zip(texts).forEach { (file, text) -> file.writeText(text) }
         if (consoleReport.get()) logger.lifecycle(result.summary.trimEnd())
         if (githubAnnotations.get()) result.annotations.lines().forEach { if (it.isNotEmpty()) logger.warn(it) }

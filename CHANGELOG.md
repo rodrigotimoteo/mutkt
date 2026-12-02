@@ -12,8 +12,11 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - Opt-in operator `constants`: shifts an int or long constant by one (`5` to `6` and `4`) where it is a call argument, a stored or returned value, or an operand of arithmetic or an ordering comparison. Booleans, chars, array sizes and indexes, bit masks, switch keys and the `label` of a suspend function's state machine are not sites, and neither is the shift that repeats the `conditionals-boundary` mutant of a `a > c` comparison. Field initialisers and default parameter values are not mutated (constructors, `<clinit>` and the synthetic `f$default` bridge never are). Reports read `no test depends on the exact value of this number`
 - Opt-in operator `delay-zero`: replaces the time of a kotlinx.coroutines `delay` (a Long or a Duration) by zero and keeps the call. A mutant of the same effect as the `coroutine` operator's skipped `delay` call, with a different mutated class
 
+- `mutation-report.md`: a Markdown page for pull request comments with the score line, the status counts and the survivors by file (at most 30 files, 10 survivors each, three covering test classes named; no source snippets), under 60 KB. It is written on every run next to the other reports; [getting-started](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/getting-started.md#github-actions) shows a workflow step that posts it ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
+
 ### Changed
 
+- The summary's score line says `12 log-only sites skipped, not scored`: the log-only filter removes those sites before they become mutants, so the score already leaves them out.
 - A run whose target classes all yield no mutant (generated classes, excluded or suppressed code, classes without mutable code) warns `targetClasses matched N classes, but none produced a mutant` and points to the report's unmutated list, instead of ending with `Mutants: 0` alone.
 - A survivor's `statusReason` for a return replaced inside a lambda starts with `in a lambda body,`.
 

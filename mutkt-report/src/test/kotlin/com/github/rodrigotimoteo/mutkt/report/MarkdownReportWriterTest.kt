@@ -1,0 +1,127 @@
+package com.github.rodrigotimoteo.mutkt.report
+
+import com.github.rodrigotimoteo.mutkt.domain.Mutant
+import com.github.rodrigotimoteo.mutkt.domain.MutantId
+import com.github.rodrigotimoteo.mutkt.domain.MutantResult
+import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
+import com.github.rodrigotimoteo.mutkt.domain.MutationReport
+import com.github.rodrigotimoteo.mutkt.domain.OperatorId
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+
+class MarkdownReportWriterTest {
+    @TempDir
+    lateinit var dir: Path
+
+    private fun render(report: MutationReport): String =
+        StringBuilder().also { MarkdownReportWriter(it).write(report) }.toString()
+
+    private fun survivor(
+        file: String,
+        line: Int,
+        description: String = "Replaced + with -",
+        coveredBy: List<String>? = listOf("demo.CalcTest"),
+    ): MutantResult {
+        val op = OperatorId("arithmetic")
+        val id = MutantId(op, "demo.${file.removeSuffix(".kt")}", "m", "()V", line)
+        val mutant = Mutant(id, op, id.className, "m", "()V", line, description, file)
+        return MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = coveredBy)
+    }
+
+    @Test
+    fun `the fixture report renders as a score line, a counts table and its survivors by file`() {
+        val report = fixtureReport(dir).copy(logOnlySkipped = 12)
+
+        assertEquals(
+            """
+            ## MutKt mutation report
+
+            Score: **33.3%** (1 killed, 1 timed out; 7 evaluated, 2 omitted by the cap; 12 log-only sites skipped, not scored)
+
+            | Status | Mutants |
+            |---|---:|
+            | KILLED | 1 |
+            | SURVIVED | 3 |
+            | TIMEOUT | 1 |
+            | NO_COVERAGE | 1 |
+            | ERROR | 1 |
+
+            ### Survivors (3 in 2 files)
+
+            #### `demo/Calc.kt` (2 survivors)
+
+            - line 7 · negate-conditionals · `if_icmple -> if_icmpgt` · covered by `demo.MaxTest`, `demo.CalcTest`
+            - line 99 · arithmetic · `Line past the end of the source` · covered by the whole suite
+
+            #### `demo.Other` (1 survivor)
+
+            - no line · arithmetic · `No debug info` · covered by the whole suite
+            """.trimIndent() + "\n",
+            render(report),
+        )
+    }
+
+    @Test
+    fun `a run without survivors says so and has no survivor section`() {
+        val text = render(MutationReport(emptyList()))
+
+        assertTrue("Score: **n/a**" in text, text)
+        assertTrue("No survivors." in text, text)
+        assertFalse("### Survivors" in text, text)
+    }
+
+    @Test
+    fun `a file lists ten survivors and counts the rest, and a survivor names three tests and counts the rest`() {
+        val tests = listOf("A", "B", "C", "D", "E")
+        val results = (1..12).map { survivor("Big.kt", it, coveredBy = tests) }
+        val text = render(MutationReport(results))
+
+        assertTrue("- line 10 · " in text && "- line 11 · " !in text, text)
+        assertTrue("- ... and 2 more" in text, text)
+        assertTrue("covered by `A`, `B`, `C` and 2 more" in text, text)
+    }
+
+    @Test
+    fun `a survivor reached by the whole suite says so`() {
+        val text = render(MutationReport(listOf(survivor("A.kt", 1, coveredBy = null))))
+
+        assertTrue("covered by the whole suite" in text, text)
+    }
+
+    @Test
+    fun `thirty files are listed, worst first, and the rest is counted`() {
+        val results = (1..32).flatMap { n -> (1..n).map { survivor("F${n.toString().padStart(2, '0')}.kt", it) } }
+        val text = render(MutationReport(results))
+
+        assertTrue(text.indexOf("F32.kt") < text.indexOf("F03.kt"), text)
+        assertTrue("F02.kt" !in text, text)
+        assertTrue("... and 2 more files (3 survivors), see the HTML report" in text, text)
+    }
+
+    @Test
+    fun `markdown characters in a description stay in a code span`() {
+        val text = render(MutationReport(listOf(survivor("A.kt", 1, description = "a | b `c` <d>"))))
+
+        assertTrue("· `a | b 'c' <d>`" in text, text)
+    }
+
+    @Test
+    fun `the page stays under 60 KB and says what it left out`() {
+        val long = "x".repeat(900)
+        val results =
+            (1..30).flatMap { n ->
+                (1..10).map { survivor("G${n.toString().padStart(2, '0')}.kt", it, long) }
+            }
+        val text = render(MutationReport(results))
+
+        assertTrue(text.toByteArray().size <= 60_000, "${text.toByteArray().size}")
+        assertTrue(
+            Regex("\\.\\.\\. and \\d+ more files? \\(\\d+ survivors?\\), see the HTML report").containsMatchIn(text),
+            text.takeLast(200),
+        )
+    }
+}

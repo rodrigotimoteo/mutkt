@@ -12,7 +12,7 @@ mutkt { targetClasses.add 'com.example.**' }
 
 Requires the Java, Kotlin JVM or Android plugin. A test fails when the table below drifts from the extension.
 
-On this page: [Settings](#settings), [Class selection](#class-globs), [Test selection](#engines), [Timeouts](#timeouts), [Running](#running), [Changed classes only](#changed-classes-only), [Result history](#result-history), [Survivor baseline](#survivor-baseline), [SARIF](#sarif-and-github-annotations).
+On this page: [Settings](#settings), [Class selection](#class-globs), [Test selection](#engines), [Timeouts](#timeouts), [Running](#running), [Changed classes only](#changed-classes-only), [Result history](#result-history), [Survivor baseline](#survivor-baseline), [SARIF](#sarif-and-github-annotations), [Markdown](#markdown-for-pull-request-comments).
 
 ## Settings
 
@@ -272,8 +272,9 @@ The summary is also written to `build/reports/mutkt/mutkt.txt`, next to:
 | JSON | `mutation-report.json` | Stryker mutation-testing-elements schema 2, sources included |
 | HTML | `mutation-report.html` | One offline page that embeds the viewer and the report; it carries a comment that points to the viewer's license and third-party notices, which ship in the `mutkt-report` jar |
 | SARIF | `mutation-report.sarif` | See [SARIF](#sarif-and-github-annotations) |
+| Markdown | `mutation-report.md` | See [Markdown](#markdown-for-pull-request-comments) |
 
-The task writes all four (none for a module without test classes) and the directory is its declared output. It deletes the four files before it starts, so a run that fails before writing them (a red baseline) leaves no report from an earlier run.
+The task writes all five (none for a module without test classes) and the directory is its declared output. It deletes the five files before it starts, so a run that fails before writing them (a red baseline) leaves no report from an earlier run.
 
 #### JSON report
 
@@ -309,8 +310,8 @@ A killed mutant's `killedBy` is the first test to fail in run order, possibly on
 
 - When any mutant timed out, the score line names the kills and the timeouts it counts, `Score: 87.5% (13 killed, 1 timed out)`.
 - When `maxMutantsPerClass` omits any, it reads `Score: 100.0% (1 evaluated, 2 omitted by the cap)`. Evaluated counts every mutant that ran, ERROR included, and omitted counts the mutants left after `excludedClasses` and `excludedMethods` that the cap skipped.
-- Sites skipped as log-only ([Log-only code](operators.md#log-only-code)) are counted too, `12 log-only sites skipped`.
-- All share one parenthesis: `Score: 66.7% (1 killed, 1 timed out; 3 evaluated, 2 omitted by the cap; 12 log-only sites skipped)`.
+- Sites skipped as log-only ([Log-only code](operators.md#log-only-code)) are counted too, `12 log-only sites skipped, not scored`: they are removed before they become mutants, so the score already leaves them out and no separate adjusted score exists.
+- All share one parenthesis: `Score: 66.7% (1 killed, 1 timed out; 3 evaluated, 2 omitted by the cap; 12 log-only sites skipped, not scored)`.
 - The score and `failBelowScore` use the evaluated mutants only.
 
 ### Progress
@@ -408,3 +409,11 @@ Design in [ADR 0013](adr/0013-survivor-baseline.md).
 - When `GITHUB_ACTIONS=true`, the task also logs `::warning file=<path>,line=<n>,title=Survived mutant::<operator>: <description>` for each of the first 50 survivors (no `file` when the source is not found), then one `::notice` that counts the rest, so they show on the pull request diff. An up-to-date run logs none.
 
 See [getting-started.md](getting-started.md#github-actions) for a workflow.
+
+### Markdown for pull request comments
+
+`mutation-report.md` is a short GitHub-flavoured Markdown page for a pull request comment, written on every run like the other reports (there is no setting for it; `reports.console` only affects the build log).
+
+- It holds the score line (as in the [console summary](#score-line)), a table with the count of each status and the survivors grouped by source file, the file with the most first, then by line: `line 7 · negate-conditionals · \`if_icmple -> if_icmpgt\` · covered by \`demo.MaxTest\`, \`demo.CalcTest\``. No source snippets.
+- At most 30 files and 10 survivors per file are listed, the rest counted (`... and 2 more files (3 survivors), see the HTML report`, `- ... and 4 more`), and at most three covering test classes are named.
+- The page stays under 60 KB, so it fits a GitHub comment (65536 characters): files that would pass it are counted like the rest. Output is deterministic for the same results.
