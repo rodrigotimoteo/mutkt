@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
@@ -67,7 +69,9 @@ class ForkedIsolatedRunTest {
         assertEquals(2, pool.startedChildren)
     }
 
+    // The launcher is a /bin/sh script.
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     fun `an isolated run whose new child cannot start fails as a rerun that cannot run, not as a stopped executor`() {
         // A launcher the test removes once the mutant ran, so only the isolated run's new child fails to start.
         val java = dir.resolve("java")

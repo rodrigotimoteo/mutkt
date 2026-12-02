@@ -35,6 +35,9 @@ No setting was removed or renamed. What can change in an existing build, with th
 - `AnalysisConfig.timeout` is a `TimeoutSetting` instead of a `Duration`: `TimeoutSetting(60.seconds)`.
 - `MutantGenerator` has a new abstract `sourceFile`, and `TestExecutor` a new abstract `runIsolated`; implementations outside MutKt must add them (`runIsolated` may delegate to `run`).
 - `MutationReport` has new `timeout` and `unmutated` properties; `RunMutationAnalysis.run` throws the new `NoTestsRanException`.
+- `derivedEngineClasspath()` is renamed `mutktClasspath()`. It returns only MutKt's own jars or class directories; it no longer includes the JUnit Platform.
+- `ForkSettings.engineClasspath` is a required `List<Path>` argument, placed after `parallelism`; it was optional (`null` meant the derived classpath). It must now hold `mutktClasspath()`, the JUnit Platform jars and the vintage engine, as the plugin passes them.
+- `ForkSettings` and `JUnitTestExecutor` have a new `testNameFilter` parameter (default empty). A default parameter changes the constructor and `copy` signatures, so code compiled against 0.6.0 fails with `NoSuchMethodError`: rebuild it against 0.6.1.
 
 ### Report wording
 

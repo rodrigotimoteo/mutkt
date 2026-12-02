@@ -11,12 +11,14 @@ import kotlin.time.Duration
  * Confirms one run's kills on the original classes ([originals] by class name): a test that fails there too is flaky
  * and its failure says nothing about the mutant. The killing class reruns whole, once; only when that fails do the
  * tests of it the mutant ran rerun, once per such set, and decide. This catches a test that fails alone or every time,
- * not every intermittent one. Each rerun waits until no other mutant run is active ([gate]).
+ * not every intermittent one. Each rerun waits until no other mutant run is active ([gate]). The whole class gets
+ * the deadline its baseline time asks for ([classDeadline]), whichever mutant asks first, since a verdict is shared.
  */
 internal class KillConfirmation(
     private val executor: TestExecutor,
     private val originals: Map<String, ByteArray>,
     private val gate: RunGate,
+    private val classDeadline: (String) -> Duration,
 ) {
     // The lock covers only the lookup; the lazy reruns a set once even when several workers ask at the same time.
     private val verdicts = mutableMapOf<List<TestId>, Lazy<Boolean>>()
@@ -32,8 +34,9 @@ internal class KillConfirmation(
         val whole = listOf(TestId(killer.className))
         // A test the mutant never ran must not decide its kill, so a class that fails whole reruns what the mutant ran.
         val ran = selection.tests?.filter { it.className == killer.className }?.takeIf { it.isNotEmpty() } ?: whole
-        val deadline = selection.deadline
-        val flaky = failsOnOriginal(mutant, deadline, whole) && (ran == whole || failsOnOriginal(mutant, deadline, ran))
+        val flaky =
+            failsOnOriginal(mutant, classDeadline(killer.className), whole) &&
+                (ran == whole || failsOnOriginal(mutant, selection.deadline, ran))
         return killed.by.takeIf { flaky }
     }
 
@@ -48,7 +51,7 @@ internal class KillConfirmation(
 
     // Isolated: the mutant's run may have left state in its JVM (a server on a fixed port, a thread) that fails the
     // original classes too. A rerun that cannot run says nothing about the test, so the kill stands; an executor that
-    // cannot continue still stops the analysis.
+    // cannot continue, or an interrupt (the pool is shutting down), still stops the analysis and caches no verdict.
     @Suppress("TooGenericExceptionCaught")
     private fun rerunFails(
         mutant: Mutant,
@@ -65,6 +68,9 @@ internal class KillConfirmation(
                 )
             } is Outcome.Killed
         } catch (e: TestExecutionStopped) {
+            throw e
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
             throw e
         } catch (_: Exception) {
             false

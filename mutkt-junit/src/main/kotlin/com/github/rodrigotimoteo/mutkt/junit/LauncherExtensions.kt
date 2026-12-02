@@ -15,6 +15,7 @@ private const val DEACTIVATE_LISTENERS = "junit.platform.execution.listeners.dea
 
 // Far more providers than any classpath declares: a bound in case an iterator keeps failing without moving on.
 private const val MAX_PROVIDERS = 1000
+private const val MAX_CAUSES = 100
 
 /**
  * Registers the engines and launcher extensions (META-INF/services) that [loader] sees, as a default launcher does,
@@ -127,7 +128,7 @@ private fun skipMessage(
     error: Throwable,
 ): String {
     val detail = if (error is ServiceConfigurationError) error.message?.substringAfter(": ") else error.toString()
-    val root = generateSequence(error) { it.cause }.last()
+    val root = generateSequence(error) { it.cause }.take(MAX_CAUSES).last()
     val cause = if (root === error) "" else " ($root)"
     return "Skipped a JUnit Platform launcher extension (${service.simpleName}) that cannot load: $detail$cause"
 }

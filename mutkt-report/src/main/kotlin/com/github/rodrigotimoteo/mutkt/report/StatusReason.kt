@@ -42,7 +42,7 @@ private fun survived(
 
 private fun passed(coveredBy: List<String>?): String =
     when {
-        coveredBy.isNullOrEmpty() -> "every test class"
+        coveredBy.isNullOrEmpty() -> "every test class that ran"
         coveredBy.size == 1 -> coveredBy.single()
         coveredBy.size > MAX_NAMED_TESTS ->
             coveredBy.take(MAX_NAMED_TESTS).joinToString(", ") + " and ${coveredBy.size - MAX_NAMED_TESTS} more"

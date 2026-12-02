@@ -134,6 +134,19 @@ class MutKtTaskRunTest {
     }
 
     @Test
+    fun `a mutant no test reaches does not keep the build green when every mutant that ran ended in ERROR`() {
+        val task =
+            fixtureTask(
+                EXITING_EARLY.replace("class NamesTest", "class Spare { fun f(a: Int) = a > 0 }\n\nclass NamesTest"),
+            )
+        task.operators.add("negate-conditionals")
+
+        val error = assertThrows<GradleException> { task.analyse() }
+
+        assertTrue("All 1 mutants ended in ERROR" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
     fun `a JVM exit before the tests start is an ERROR, and when every mutant errs the task fails after the report`() {
         val task = fixtureTask(EXITING_EARLY)
         task.operators.add("negate-conditionals")

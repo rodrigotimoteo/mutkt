@@ -182,13 +182,13 @@ With `timeoutMs` unset the warning reads `Per-mutant deadline capped at 600.0s, 
 
 ### Tests longer than the bound
 
-A mutant whose selected tests take the bound or longer on the original classes is not run but reported ERROR (`deadline capped below the tests' baseline time`), since it would time out whatever the mutation does. When that holds for every mutant, the task fails after writing the report:
+A mutant whose selected tests take the bound or longer on the original classes is not run but reported ERROR (`deadline capped below the tests' baseline time`), since it would time out whatever the mutation does. Only the covering tests' own time and their set-up count; the warm-up that widens the deadline for class loading does not, so a long test class no mutant uses cannot cap the others. When that holds for every mutant that could run (every one a test reached; NO_COVERAGE mutants are left out of the check), the task fails after writing the report:
 
 ```text
 timeoutMs (60.0s) is shorter than the tests (about 70.0s), so no mutant ran: set timeoutMs to at least 284000, see the report
 ```
 
-When every mutant ends in ERROR for another reason (mutants the JVM refuses to load, for instance) the task fails after writing the report with `All N mutants ended in ERROR: none loaded or ran, see the report`.
+When every mutant that ran ends in ERROR for another reason (mutants the JVM refuses to load, for instance) the task fails after writing the report with `All N mutants ended in ERROR: none loaded or ran, see the report`; N counts the mutants a test reached, so mutants no test reached (NO_COVERAGE) do not keep the build green.
 
 ### TIMEOUT confirmation
 
@@ -236,6 +236,8 @@ Before any mutant is scored, a nonempty run executes the selected tests once aga
 **No test ran.** When test classes exist but the baseline runs none of their tests, the task fails, since every mutant would be NO_COVERAGE. The message is `No test ran in the baseline, so no mutant was scored: ` then the cause:
 
 - `the test class globs leave out every test class (3 compiled; includeTests = [com.other.**])` when `includeTests` and `excludeTests` leave none;
+- `the Test task's include and exclude patterns leave out every test class (3 compiled; excludes = [**/*Test.class])` when the Test task's class-file `include` and `exclude` patterns leave none of the rest;
+- `the Test task's filter leaves out every test class (3 compiled; includeTestsMatching = [com.other.*])` when its `filter` leaves none of the rest;
 - else `the engines setting runs junit-jupiter, which found no test; the test runtime classpath registers the JUnit Platform engines junit-jupiter, kotest: set engines to the ids of the engines your tests use` (the engines listed in `META-INF/services/org.junit.platform.engine.TestEngine`, by id for Jupiter, vintage, suite, Kotest, Spek, jqwik, Spock and Cucumber, else by class name);
 - followed by `includeTags` and `excludeTags` when they are set, since they too can leave out every test.
 

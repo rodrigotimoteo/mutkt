@@ -149,7 +149,7 @@ class StrykerReportWriterTest {
             reasons["if_icmple -> if_icmpgt"],
         )
         assertEquals(
-            "No debug info; every test class still passed. Hint: no test asserts on the computed value.",
+            "No debug info; every test class that ran still passed. Hint: no test asserts on the computed value.",
             reasons["No debug info"],
         )
         assertEquals(

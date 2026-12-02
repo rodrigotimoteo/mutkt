@@ -101,7 +101,8 @@ class CoverageMapTest {
                 ),
                 emptySet(),
             )
-        assertEquals(Selection(listOf(TestId("BTest")), 20.seconds, null, 4.seconds), map(coverage).selection(add))
+        val expected = Selection(listOf(TestId("BTest")), 20.seconds, null, 1.seconds, warmUp = 3.seconds)
+        assertEquals(expected, map(coverage).selection(add))
     }
 
     @Test
@@ -131,7 +132,7 @@ class CoverageMapTest {
             )
         val methods = listOf(TestId("ATest", "a1"), TestId("BTest", "b1"))
         // Each class's time outside its methods (1 s and 0.5 s) is paid again around the selected methods.
-        assertEquals(Selection(methods, 28.seconds, null, 6.seconds), map(coverage).selection(add))
+        assertEquals(Selection(methods, 28.seconds, null, 3.seconds, warmUp = 3.seconds), map(coverage).selection(add))
     }
 
     @Test
@@ -147,7 +148,7 @@ class CoverageMapTest {
                 emptySet(),
             )
         val tests = listOf(TestId("ATest"), TestId("BTest", "b1"))
-        assertEquals(Selection(tests, 24.seconds, null, 5.seconds), map(coverage).selection(add))
+        assertEquals(Selection(tests, 24.seconds, null, 3.seconds, warmUp = 2.seconds), map(coverage).selection(add))
     }
 
     @Test
@@ -244,6 +245,7 @@ class CoverageMapTest {
             )
         val selection = map(coverage).selection(add)
         assertEquals(28.seconds, selection.deadline)
+        assertEquals(1.seconds, selection.elapsed)
         assertEquals(
             "Timed out twice, after 28.0 s (4 x 6.0 s of covering tests, set-up and warm-up + 4 s)$RERUN",
             selection.reason(),
@@ -254,11 +256,29 @@ class CoverageMapTest {
     fun `tests that take timeoutMs or longer on the original classes are capped below their baseline`() {
         val slow = map(covered("ATest" to 30.seconds)).selection(add)
         assertEquals(
-            "deadline capped below the tests' baseline time (timeoutMs = 30 s, tests need about 60 s)",
+            "deadline capped below the tests' baseline time (timeoutMs = 30 s, tests need about 30 s)",
             slow.cappedBelowBaseline(),
         )
         assertEquals(null, map(covered("ATest" to 6.seconds)).selection(add).cappedBelowBaseline())
         assertEquals(null, map(covered("ATest" to 1.seconds)).selection(add).cappedBelowBaseline())
+    }
+
+    // The warm-up only widens the deadline: a covering test that fits timeoutMs on its own still runs, capped at it.
+    @Test
+    fun `a longer test class that does not reach the mutant does not cap it below its baseline`() {
+        val coverage =
+            Coverage(
+                listOf(
+                    TestCoverage(TestId("ATest"), setOf(Probe("a.Foo", 0)), 50.milliseconds),
+                    TestCoverage(TestId("BTest"), emptySet(), 35.seconds),
+                ),
+                emptySet(),
+            )
+        val selection = map(coverage).selection(add)
+        assertEquals(null, selection.cappedBelowBaseline())
+        assertEquals(TIMEOUT, selection.deadline)
+        assertEquals(LIMIT, selection.cap)
+        assertEquals(null, map(covered("ATest" to 29.seconds)).selection(add).cappedBelowBaseline())
     }
 
     @Test

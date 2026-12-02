@@ -20,9 +20,10 @@ internal fun MutKtTask.baselineFailure(e: BaselineFailedException): Exception {
 internal fun MutKtTask.analysisFailure(
     e: IllegalStateException,
     tests: TestClassShapes,
+    leftOut: Set<String>,
 ): Exception =
     when (e) {
         is BaselineFailedException -> baselineFailure(e)
-        is NoTestsRanException -> noTestsFailure(e, tests)
+        is NoTestsRanException -> noTestsFailure(e, tests, leftOut)
         else -> e
     }

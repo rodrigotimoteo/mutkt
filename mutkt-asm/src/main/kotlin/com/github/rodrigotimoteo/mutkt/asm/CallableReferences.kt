@@ -24,16 +24,23 @@ private val REFERENCE_BASE =
 internal fun ClassNode.isCallableReference() =
     access and ACC_SYNTHETIC != 0 && superName?.let(REFERENCE_BASE::matches) == true
 
+// The receiver and the parameters of a generated forwarder; a local function names its own.
+private val FORWARDER_LOCALS = Regex("""<this>|p\d+""")
+
 /**
  * True for the static `caller$name` kotlinc (2.4) writes for a reference converted to a Java SAM interface through
  * invokedynamic: null checks of its parameters, every parameter loaded in order (boxed or cast), one call of a method
- * named `name`, an optional cast or unboxing, and a return. User lambdas are named `caller$lambda$N`.
+ * named `name`, an optional cast or unboxing, and a return. User lambdas are named `caller$lambda$N`. A local
+ * function (`outer$name`) that only passes its parameters to a function of its own name has the same code and a line,
+ * but it names its parameters (and the variables it captures, `$v`) where a forwarder's are `<this>` and `p0`, `p1`,
+ * ...; without debug info it is taken for a forwarder.
  */
 internal fun isReferenceForwarder(method: MethodNode): Boolean {
     val code = withoutNullChecks(method.instructions.filter { it.opcode >= 0 })
     val call = code.indexOfFirst { it is MethodInsnNode && !isConversion(it) }
     return method.access and PRIVATE_STATIC == PRIVATE_STATIC &&
         '$' in method.name &&
+        method.hasOnlyLocals(FORWARDER_LOCALS) &&
         call >= 0 &&
         (code[call] as MethodInsnNode).name == method.name.substringAfterLast('$') &&
         code.subList(0, call).filterNot(::isConversion).map(::loadOf) == parameterLoads(method.desc, firstSlot = 0) &&

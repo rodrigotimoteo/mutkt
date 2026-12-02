@@ -16,7 +16,8 @@ import kotlin.time.Duration.Companion.seconds
  * the timeoutMs that cut the deadline those tests' baseline time asked for, null when it did not; [whole] when [tests]
  * stand for the whole suite, as they do when some test classes are left out of it; [leftOut] names the left-out test
  * classes that reached a mutant no other test does. [elapsed] is the time those tests took on the original classes,
- * with the set-up and warm-up each run pays again, which the [deadline] derives from.
+ * with their set-up; the [deadline] derives from it plus [warmUp], the allowance for class loading and shared set-up
+ * that no test of them needs to have paid.
  */
 internal data class Selection(
     val tests: List<TestId>?,
@@ -25,6 +26,7 @@ internal data class Selection(
     val elapsed: Duration,
     val whole: Boolean = tests == null,
     val leftOut: List<String> = emptyList(),
+    val warmUp: Duration = Duration.ZERO,
 ) {
     // A TIMEOUT tells a real hang from a tight deadline only when it names the deadlines and where they came from.
     fun timeoutReason(rerun: Duration): String {
@@ -38,11 +40,12 @@ internal data class Selection(
                     "capped at timeoutMs = ${seconds(it.limit)}, configured"
                 }
             }
-                ?: "${MUTANT_DEADLINE_FACTOR} x ${tenths(elapsed)} s of $basis + $constant s"
+                ?: "${MUTANT_DEADLINE_FACTOR} x ${tenths(elapsed + warmUp)} s of $basis + $constant s"
         return "Timed out twice, after ${tenths(deadline)} s ($source) and after ${tenths(rerun)} s on a rerun"
     }
 
     // Tests that take the cap or longer on the original classes time out against any mutant, so the run says nothing.
+    // The warm-up of classes that are not run does not count: they would not slow this run.
     fun cappedBelowBaseline(): String? =
         cap?.takeIf { elapsed >= it.limit }?.let {
             val bound = if (it.isDefault) "a default timeoutMs allows at most" else "timeoutMs ="
@@ -116,7 +119,7 @@ internal class CoverageMap(
         val tests = narrowest(reaching[probe].orEmpty())
         val narrowed = tests.filterNot { it.test.isClass }.mapTo(LinkedHashSet()) { it.test.className }
         val elapsed = narrowed.fold(tests.time()) { sum, name -> sum + setUp.getValue(name) }
-        val selection = bounded(tests.map { it.test }, elapsed + warmUp)
+        val selection = bounded(tests.map { it.test }, elapsed, warmUp = warmUp)
         return if (tests.isEmpty()) selection.copy(leftOut = leftOutReaching { probe in it.hits }) else selection
     }
 
@@ -147,9 +150,17 @@ internal class CoverageMap(
         tests: List<TestId>?,
         elapsed: Duration,
         whole: Boolean = false,
+        warmUp: Duration = Duration.ZERO,
     ): Selection {
-        val needed = neededDeadline(elapsed)
-        return Selection(tests, minOf(timeout.limit, needed), timeout.takeIf { needed > it.limit }, elapsed, whole)
+        val needed = neededDeadline(elapsed + warmUp)
+        val cap = timeout.takeIf { needed > it.limit }
+        return Selection(tests, minOf(timeout.limit, needed), cap, elapsed, whole, warmUp = warmUp)
+    }
+
+    /** The deadline for [className] run whole on the original classes: its own baseline time and the warm-up. */
+    fun classDeadline(className: String): Duration {
+        val time = tests.firstOrNull { it.test.isClass && it.test.className == className }?.elapsed
+        return minOf(timeout.limit, neededDeadline(time?.plus(warmUp) ?: suiteElapsed))
     }
 
     // Every method of a probed class marks it entered, so the baseline ran none of the code of a class nothing entered:

@@ -87,6 +87,23 @@ class RunMutationAnalysisCoverageTest {
     }
 
     @Test
+    fun `a mutant covered by a short test runs, capped at timeoutMs, although another class takes longer`() {
+        val slow =
+            Coverage(
+                listOf(
+                    TestCoverage(TestId("ATest"), setOf(Probe("a.Foo", 0)), 50.milliseconds),
+                    TestCoverage(TestId("BTest"), emptySet(), 35.seconds),
+                ),
+                emptySet(),
+            )
+        val executor = FakeExecutor(baselineElapsed = 36.seconds, coverage = slow)
+        val results = run(executor).results
+        assertEquals(MutantStatus.SURVIVED, results.first { it.mutant == add }.status)
+        assertEquals(TIMEOUT, executor.deadlineOf(add))
+        assertEquals(listOf(TestId("ATest")), executor.selectionOf(add))
+    }
+
+    @Test
     fun `an unmapped mutant runs the whole suite with the baseline's deadline`() {
         val executor = FakeExecutor(baselineElapsed = 3.seconds, coverage = coverage)
         run(executor)

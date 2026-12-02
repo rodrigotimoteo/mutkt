@@ -84,7 +84,8 @@ public class RunMutationAnalysis(
         val map = CoverageMap(instrumented, baseline.coverage, bound, baseline.elapsed, baseline.excluded)
         val reuse =
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
-        val confirmation = KillConfirmation(executor, classes.associate { it.name to it.bytes }, gate)
+        val originals = classes.associate { it.name to it.bytes }
+        val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline)
         val evaluated = analyse(mutants, map, reuse, confirmation, progress)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
         return MutationReport(evaluated.map { it.result }, omitted, cap, bound, unmutated).also(writer::write)
@@ -158,6 +159,10 @@ public class RunMutationAnalysis(
                 }
             } catch (e: TestExecutionStopped) {
                 throw e
+            } catch (e: InterruptedException) {
+                // The pool is shutting down: an interrupted run says nothing about the mutant.
+                Thread.currentThread().interrupt()
+                throw e
             } catch (e: Exception) {
                 val detail = cause(e.message?.takeIf(String::isNotBlank) ?: e.toString())
                 MutantResult(mutant, MutantStatus.ERROR, detail, coveredBy = covering)
@@ -208,7 +213,7 @@ private fun ExecutorService.stopAndAwait() {
     }
 }
 
-private fun <T> Future<T>.getOrRethrowCause(): T =
+internal fun <T> Future<T>.getOrRethrowCause(): T =
     try {
         get()
     } catch (e: ExecutionException) {

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private const val WAIT_SECONDS = 10L
@@ -33,13 +34,14 @@ class RunMutationAnalysisFlakyTest {
         mutants: List<Mutant> = listOf(m),
         parallelism: Int = 1,
         instrumenter: FakeInstrumenter = FakeInstrumenter(),
+        limit: Duration = 7.seconds,
     ) = RunMutationAnalysis(
         FakeClassSource(listOf(classFile(m.className))),
         FakeGenerator(mutants),
         instrumenter,
         executor,
         RecordingWriter(),
-        AnalysisConfig(ClassFilters(), TimeoutSetting(7.seconds), parallelism),
+        AnalysisConfig(ClassFilters(), TimeoutSetting(limit), parallelism),
     )
 
     private fun run(executor: FakeExecutor): MutantResult = analysis(executor).run().results.single()
@@ -132,6 +134,27 @@ class RunMutationAnalysisFlakyTest {
         name: String,
         probe: Int,
     ) = TestCoverage(TestId(KILLER.className, name), setOf(Probe(m.className, probe)), 1.seconds)
+
+    // The mutant ran only t1, so its deadline is short; the killing class reruns whole, as long as the baseline ran it.
+    @Test
+    fun `the whole-class rerun gets the class's own deadline, not that of the narrowed run that killed`() {
+        val coverage =
+            Coverage(
+                listOf(
+                    TestCoverage(KILLER, emptySet(), 7.seconds),
+                    method("t1", 0).copy(elapsed = 1.seconds),
+                    method("t2", 1).copy(elapsed = 5.seconds),
+                ),
+                emptySet(),
+            )
+        val executor = FakeExecutor(coverage = coverage, behavior = { KILLED })
+        val probes = mapOf(m.id to Probe(m.className, 0))
+        val results = analysis(executor, instrumenter = FakeInstrumenter(probes), limit = 100.seconds).run().results
+        assertEquals(MutantStatus.KILLED, results.single().status)
+        // 4 x (1 s of t1 + 1 s of the class's set-up + 7 s of warm-up) + 4 s, then 4 x (7 s + 7 s) + 4 s.
+        val deadlines = executor.received.map { it.third }
+        assertEquals(listOf(40.seconds, 60.seconds), deadlines)
+    }
 
     @Test
     fun `does not rerun a kill that names no test class`() {

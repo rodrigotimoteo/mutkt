@@ -248,10 +248,10 @@ public abstract class MutKtTask : DefaultTask() {
         reportPath: String,
         newSurvivors: String?,
     ): String? {
-        // Every error is a mutant the tests never ran against: not a clean build.
-        if (result.mutants > 0 && result.errors == result.mutants) {
+        // Every mutant that ran ended in ERROR, so the tests never ran against one: not a clean build.
+        if (result.ran > 0 && result.errors == result.ran) {
             return result.cappedBelowTests?.let(::cappedFailure)
-                ?: "All ${result.mutants} mutants ended in ERROR: none loaded or ran, see the report"
+                ?: "All ${result.ran} mutants ended in ERROR: none loaded or ran, see the report"
         }
         if (result.score == null) {
             val note = if (failBelowScore.isPresent) "; failBelowScore is not applied" else ""
