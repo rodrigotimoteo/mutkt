@@ -55,6 +55,11 @@ run_repo() {
   local expect=$(dirname "$corpus")/expectations/$name.json
   [[ -f $expect ]] || { echo "FAIL no expectations file $expect"; return; }
   checkout "$dir" "$url" "$commit" >"$log" 2>&1 || { echo "FAIL checkout failed (log: $log)"; return; }
+  # Small machines (the 15 GB test box) lose Gradle daemons to the OOM killer when a project asks for large heaps.
+  local low_mem_args=
+  if [[ -r /proc/meminfo ]] && (( $(awk '/MemTotal/ { print int($2 / 1048576) }' /proc/meminfo) < 20 )); then
+    low_mem_args="-Dorg.gradle.jvmargs=-Xmx3g -Dkotlin.daemon.jvm.options=-Xmx1536m --max-workers=2"
+  fi
   # A project without a wrapper is built with MutKt's own (8.11+).
   local gw=$dir/gradlew
   [[ -f $gw ]] || gw=$root/gradlew
@@ -73,7 +78,7 @@ run_repo() {
   # Lenient verification: the init script adds MutKt's artifacts, which no repo's verification metadata lists.
   # Run from the repo: some builds read files relative to the working directory (pluto's version.properties).
   local built=true
-  (cd "$dir" && JAVA_HOME=$java_home "$gw" --no-scan --dependency-verification lenient \
+  (cd "$dir" && JAVA_HOME=$java_home "$gw" $low_mem_args --no-scan --dependency-verification lenient \
     --init-script "$e2e/mutkt-e2e.init.gradle" \
     "-Dmutkt.e2e.repo=file://$local_repo" "-Dmutkt.e2e.entry=$cache/logs/$name.entry.json" \
     ${gradle_args[@]+"${gradle_args[@]}"} "$task") >>"$log" 2>&1 || built=false
