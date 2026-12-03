@@ -17,6 +17,20 @@ beforeSettings { settings ->
     repositories.gradlePluginPortal()
     repositories.google()
     repositories.mavenCentral()
+    // mutkt-annotations and the other MutKt artifacts come from the local repository, for every project type.
+    settings.dependencyResolutionManagement.repositories.maven {
+        url = repo
+        content { includeGroup 'io.github.rodrigotimoteo' }
+    }
+}
+
+// A project that declares its own repositories ignores the settings ones (PREFER_PROJECT), so it gets the local one too.
+gradle.afterProject { project ->
+    if (gradle.parent != null || project.repositories.isEmpty()) return
+    project.repositories.maven {
+        url = repo
+        content { includeGroup 'io.github.rodrigotimoteo' }
+    }
 }
 
 // Every project's plugin scope inherits the root buildscript classpath, so the module can apply MutKt by id. AGP
@@ -31,7 +45,19 @@ if (entry.apply == 'init-script') {
     }
 }
 
-def configure = { mutkt ->
+// Variants of the unit-test-enabled debug build type, collected from AGP's public beforeVariants hook. Every
+// beforeVariants runs before any onVariants, where MutKt reads its variant, so the choice is made lazily.
+def debugVariants = [:].withDefault { [] }
+def picked = [:]
+def pickVariant = { project ->
+    def found = debugVariants[project.path].sort()
+    if (!found) return 'debug'
+    // The provider is read many times: one line per module.
+    if (picked.put(project.path, found[0]) == null) println "e2e: variant ${found[0]}"
+    found[0]
+}
+
+def configure = { mutkt, project ->
     def settings = entry.mutkt ?: [:]
     if (settings.targetClasses) mutkt.targetClasses.set(settings.targetClasses)
     if (settings.threads != null) mutkt.threads.set(settings.threads as Integer)
@@ -39,13 +65,23 @@ def configure = { mutkt ->
     if (settings.samplePercent != null) mutkt.samplePercent.set(settings.samplePercent as Integer)
     if (settings.operators) mutkt.operators.set(settings.operators as Set)
     if (entry.variant) mutkt.variant.set(entry.variant)
+    else mutkt.variant.set(project.provider { pickVariant(project) })
     def engines = (entry.tests ?: []).collect { engineIds[it] }.findAll { it } as Set
     if (engines) mutkt.engines.set(engines)
 }
 
 gradle.beforeProject { project ->
     if (gradle.parent != null || project.path != entry.module) return
-    project.pluginManager.withPlugin(pluginId) { configure(project.extensions.getByName('mutkt')) }
+    project.pluginManager.withPlugin(pluginId) { configure(project.extensions.getByName('mutkt'), project) }
+    ['com.android.application', 'com.android.library'].each { id ->
+        project.pluginManager.withPlugin(id) {
+            def components = project.extensions.getByName('androidComponents')
+            components.beforeVariants(components.selector().all()) { builder ->
+                def unitTests = builder.hasProperty('enableUnitTest') ? builder.enableUnitTest : true
+                if (builder.buildType == 'debug' && unitTests) debugVariants[project.path] << builder.name
+            }
+        }
+    }
     if (entry.apply != 'init-script') return
     // After the module's own JVM or Android plugin. Applied by id: reading the root's buildscript from the module
     // breaks isolated projects.

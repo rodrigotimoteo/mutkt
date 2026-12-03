@@ -43,6 +43,9 @@ checkout() {
   git -C "$dir" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$dir" fetch -q --depth 1 "$url" "$commit"
   git -C "$dir" checkout -q --force --detach "$commit"
   git -C "$dir" clean -qfd
+  # A failed submodule fetch is tolerated: the build then says what is missing.
+  git -C "$dir" submodule update -q --init --recursive || true
+  [[ ! -f $dir/gradlew ]] || chmod +x "$dir/gradlew"
 }
 
 # Prints one result line: PASS or FAIL, then the details. Gradle's output goes to the log.
@@ -52,6 +55,7 @@ run_repo() {
   local expect=$(dirname "$corpus")/expectations/$name.json
   [[ -f $expect ]] || { echo "FAIL no expectations file $expect"; return; }
   checkout "$dir" "$url" "$commit" >"$log" 2>&1 || { echo "FAIL checkout failed (log: $log)"; return; }
+  [[ -f $dir/gradlew ]] || { echo "FAIL no gradle wrapper"; return; }
   if [[ $apply == patch ]]; then
     git -C "$dir" apply "$(dirname "$corpus")/$patch" >>"$log" 2>&1 || { echo "FAIL patch $patch does not apply"; return; }
   fi

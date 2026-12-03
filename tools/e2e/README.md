@@ -23,12 +23,12 @@ Android repos need an Android SDK and are skipped on a box without one.
 
 ## Queue
 
-`tools/e2e/queue.sh <corpus.json> <reports-dir> <repo>...` runs `run.sh` on each repo in turn (output in `<reports-dir>/<name>.txt`), copies its `mutation-report.json` to `<reports-dir>/<name>.json` and appends `<name> rc=<exit> minutes=<n> report=yes|no` to `<reports-dir>/queue.log`. When the copy worked and less than 30 GB is free, the repo's checkout is removed once its run has ended (builds are then not incremental). A failed repo does not stop the queue. `<reports-dir>` feeds `e2e.py operators` and `benchmark.py`.
+`tools/e2e/queue.sh <corpus.json> <reports-dir> <repo>...` runs `run.sh` on each repo in turn (output in `<reports-dir>/<name>.txt`), copies its `mutation-report.json` to `<reports-dir>/<name>.json` and appends `<name> rc=<exit> minutes=<n> report=yes|no reason=<first FAIL detail, at most 80 characters>` to `<reports-dir>/queue.log` (`reason` is empty when the run printed no FAIL row). When the copy worked and less than 30 GB is free, the repo's checkout is removed once its run has ended (builds are then not incremental). A failed repo does not stop the queue. `<reports-dir>` feeds `e2e.py operators` and `benchmark.py`.
 
 ## What a run does
 
 1. Publishes the plugin and its modules at version `0.0.0-e2e` to `build/e2e-repo` with the repository's own wrapper, unsigned.
-2. For each repo: fetches its pinned `commit` into `~/.cache/mutkt-e2e/repos/<name>` (`MUTKT_E2E_CACHE` moves the cache), checks it out over any local changes and removes untracked files; ignored files such as `build/` stay, so reruns are incremental.
+2. For each repo: fetches its pinned `commit` into `~/.cache/mutkt-e2e/repos/<name>` (`MUTKT_E2E_CACHE` moves the cache), checks it out over any local changes and removes untracked files; ignored files such as `build/` stay, so reruns are incremental. It then runs `git submodule update --init --recursive` (a failure is tolerated), makes `gradlew` executable and, when the repo has no `gradlew`, prints `FAIL no gradle wrapper` without building.
 3. Runs `<module>:mutkt` from the repo's directory with its own `gradlew`, `JAVA_HOME` set from `jdk`, `--dependency-verification lenient` (MutKt's artifacts are in no repo's verification metadata), the init script `mutkt-e2e.init.gradle` and the entry's optional `gradleArgs`. Gradle's output goes to `~/.cache/mutkt-e2e/logs/<name>.log`.
 
 `gradleArgs` is an array of extra Gradle arguments for every Gradle call on that repo, such as `["-PossrhToken=unused"]` for a build script that reads a publishing property at configuration time. Values are placeholders, never credentials; each must be a non-empty single-line string.
@@ -46,7 +46,11 @@ The init script changes only the main build, never an included build (whose excl
 - `init-script`: adds `mutkt-gradle` to the root project's buildscript classpath and applies MutKt by id to `module` once its Java or Android plugin is applied. It never reads another project's model, so it works under isolated projects.
 - `patch`: applies `patch` (a path relative to the corpus file) with `git apply`; the patch adds `id("io.github.rodrigotimoteo.mutkt") version "0.0.0-e2e"` to the module's `plugins { }` block.
 
+The init script also adds the local repository (restricted to the group `io.github.rodrigotimoteo`) to the settings' `dependencyResolutionManagement` and to every project that declares its own repositories, so `mutkt-annotations` resolves in Android, KMP and plain builds.
+
 Both modes then set the entry's `mutkt` values (`targetClasses`, `threads`, `timeoutMs`, `operators`), `variant`, and `engines` from `tests`: `jupiter` is `junit-jupiter`, `vintage` and `robolectric` are `junit-vintage`, `kotest` is `kotest`.
+
+When the entry sets no `variant` and the module is an Android module, the init script picks it: the first variant, sorted by name, of build type `debug` with unit tests enabled (read from AGP's public `androidComponents.beforeVariants`), such as `fossDebug`, and prints `e2e: variant <name>`. With no such variant MutKt's default `debug` stays.
 
 MutKt sees AGP's classes only when AGP is declared in the same or a parent `plugins { }` scope. Init-script mode puts MutKt in the root's class loader, so it works when the root declares AGP (`alias(libs.plugins.android.application) apply false`, as most Android projects do) or the module is the root. When only the module declares AGP, the run fails with `MutKt cannot load the Android Gradle plugin's classes` and the table says so: switch that entry to patch mode. Make the patch from a clean checkout of the pinned commit (`git diff > tools/e2e/patches/<name>.patch`).
 
