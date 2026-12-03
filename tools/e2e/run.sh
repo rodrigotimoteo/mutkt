@@ -55,10 +55,10 @@ run_repo() {
   local expect=$(dirname "$corpus")/expectations/$name.json
   [[ -f $expect ]] || { echo "FAIL no expectations file $expect"; return; }
   checkout "$dir" "$url" "$commit" >"$log" 2>&1 || { echo "FAIL checkout failed (log: $log)"; return; }
-  # Small machines (the 15 GB test box) lose Gradle daemons to the OOM killer when a project asks for large heaps.
+  # Small machines (the 15 GB test box) lose Gradle daemons to the OOM killer: daemons from earlier repos linger, so each build runs without a daemon.
   local low_mem_args=
   if [[ -r /proc/meminfo ]] && (( $(awk '/MemTotal/ { print int($2 / 1048576) }' /proc/meminfo) < 20 )); then
-    low_mem_args="-Dorg.gradle.jvmargs=-Xmx3g -Dkotlin.daemon.jvm.options=-Xmx1536m --max-workers=2"
+    low_mem_args="-Dorg.gradle.jvmargs=-Xmx3g -Dkotlin.daemon.jvm.options=-Xmx1536m --max-workers=2 --no-daemon -Pkotlin.compiler.execution.strategy=in-process"
   fi
   # A project without a wrapper is built with MutKt's own (8.11+).
   local gw=$dir/gradlew
