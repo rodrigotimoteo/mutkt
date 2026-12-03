@@ -18,6 +18,7 @@ private class Plan(
     val hierarchy: Hierarchy,
     val templates: InlineTemplates,
     val logs: LogOnlyFilter,
+    val skips: SkippedSites,
 )
 
 /**
@@ -28,6 +29,7 @@ private class Plan(
  * Suppression names are validated against the full catalog, not the enabled subset.
  *
  * Sites that only serve logging are dropped (see [LogOnlyFilter]); [logFunctions] adds to the default list of loggers.
+ * [skipped] counts the sites the noise filters and skip rules dropped, by rule.
  *
  * [discover] applies every site eagerly (fail-fast, and it drops mutants that change nothing), so a broken
  * operator fails the run before any test executes. A class whose frames need a type that neither [classpath] nor
@@ -62,7 +64,7 @@ public class AsmMutantGenerator internal constructor(
         targets: List<ClassFile>,
     ): List<Mutant> {
         val hierarchy = hierarchyOf(classes.associate { it.name to it.bytes }, classpath)
-        val templates = InlineTemplates(hierarchy)
+        val templates = InlineTemplates.of(hierarchy, classes)
         val suppressions =
             Suppressions(
                 classes.map { it.bytes },
@@ -70,14 +72,24 @@ public class AsmMutantGenerator internal constructor(
                 Operators.all.map { it.id },
             )
         val logs = LogOnlyFilter(logFunctions)
+        val skips = SkippedSites()
         val planned =
-            targets.sortedBy { it.name }.flatMap { plannedOrSkipped(it, hierarchy, templates, suppressions, logs) }
+            targets.sortedBy { it.name }.flatMap {
+                plannedOrSkipped(
+                    it,
+                    hierarchy,
+                    templates,
+                    suppressions,
+                    logs,
+                    skips,
+                )
+            }
         val byId = planned.associateBy { it.mutant.id }
         require(byId.size == planned.size) {
             "Duplicate mutant ids (duplicate class names or operator ids): " +
                 planned.groupBy { it.mutant.id }.filterValues { it.size > 1 }.keys
         }
-        plan = Plan(byId, hierarchy, templates, logs)
+        plan = Plan(byId, hierarchy, templates, logs, skips)
         return planned.map { it.mutant }
     }
 
@@ -94,7 +106,7 @@ public class AsmMutantGenerator internal constructor(
         )
     }
 
-    override val logOnlySkipped: Int get() = plan?.logs?.skipped ?: 0
+    override val skipped: Map<String, Int> get() = plan?.skips?.byRule().orEmpty()
 
     // A copy kotlinc regenerated for an inline function names the library's file, or none, so it has no place in the
     // project's files; its mutants are attributed by the SMAP and a template has none.
@@ -110,15 +122,17 @@ public class AsmMutantGenerator internal constructor(
 
     // Frames are recomputed for the whole class, so one type missing from the hierarchy (on no classpath given, or
     // a JDK type newer than this JVM) rules out every mutant of it; the rest of the run goes on.
+    @Suppress("LongParameterList")
     private fun plannedOrSkipped(
         target: ClassFile,
         hierarchy: Hierarchy,
         templates: InlineTemplates,
         suppressions: Suppressions,
         logs: LogOnlyFilter,
+        skips: SkippedSites,
     ): List<Planned> =
         try {
-            plannedFor(target.bytes, hierarchy, templates, suppressions, logs)
+            plannedFor(target.bytes, hierarchy, templates, suppressions, logs, skips)
         } catch (e: UnresolvedTypeException) {
             onSkip("Skipped ${target.name}: ${e.message}")
             emptyList()
@@ -126,16 +140,18 @@ public class AsmMutantGenerator internal constructor(
 
     // A mutant whose class equals the plain rewrite of the original changed nothing (equal-bytes operators
     // are dropped); comparing with the raw input would never match because the rewrite recomputes frames.
+    @Suppress("LongParameterList")
     private fun plannedFor(
         bytes: ByteArray,
         hierarchy: Hierarchy,
         templates: InlineTemplates,
         suppressions: Suppressions,
         logs: LogOnlyFilter,
+        skips: SkippedSites,
     ): List<Planned> {
         val unchanged by lazy { HierarchyClassWriter(hierarchy).also { parse(bytes).accept(it) }.toByteArray() }
         return operators.flatMap { op ->
-            discover(bytes, op, suppressions, hierarchy, templates, logs)
+            discover(bytes, op, suppressions, hierarchy, templates, logs, skips)
                 .filterNot { mutate(bytes, op, it, hierarchy, templates, logs).contentEquals(unchanged) }
                 .map { Planned(mutantOf(op, it), op, it, bytes) }
         }

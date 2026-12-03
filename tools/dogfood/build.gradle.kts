@@ -16,15 +16,17 @@ subprojects {
             sourceSets.named("main") { kotlin.setSrcDirs(listOf(module.resolve("src/main/kotlin"))) }
             sourceSets.named("test") {
                 kotlin.setSrcDirs(listOf(module.resolve("src/test/kotlin")))
-                // These read the repository root and its docs, not the code under mutation. AsmCoverageInstrumenterTest
-                // reaches its probe registry through the system class loader, which in a MutKt child holds MutKt, not
-                // the test classpath; so does ProbedShapesTest.
+                // These read the repository root and its docs, not the code under mutation. The others run probed
+                // classes, which fetch their registry through the system class loader: in a MutKt child it holds
+                // MutKt, not the test classpath, so the registry of mutkt-testing is not found (ADR 0014).
                 kotlin.exclude(
                     "**/ArchitectureTest.kt",
                     "**/ParityDocTest.kt",
                     "**/OperatorDocTest.kt",
                     "**/AsmCoverageInstrumenterTest.kt",
                     "**/ProbedShapesTest.kt",
+                    "**/ProbedMergePointsTest.kt",
+                    "**/InlineCoverageTest.kt",
                 )
             }
         }

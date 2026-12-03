@@ -35,14 +35,13 @@ class InlinedBodyFilterTest {
     }
 
     @Test
-    fun `an inlined body is noise but the arguments and the lambda bodies are user code`() {
+    fun `the copy of a project inline function is user code, with the arguments and the lambda bodies`() {
         val noise = InlinedBodyFilter.noiseIn(classes, "SourceKt", "user")
 
-        // a + 1 and f(a) + f(a + 1) of twice, and the comparison of clamp; n + 1, both copies of it + 10 and
-        // the final sum stay.
-        assertEquals(2, noise.count { it == "IADD" })
-        assertEquals(1, noise.count { it == "IF_ICMPLE" })
-        assertEquals(4, discover(file, ToyOperator).count { it.methodName == "user" })
+        // a + 1 and f(a) + f(a + 1) of twice and the comparison of clamp are the project's own code.
+        assertEquals(0, noise.count { it == "IADD" })
+        assertEquals(0, noise.count { it == "IF_ICMPLE" })
+        assertEquals(6, discover(file, ToyOperator).count { it.methodName == "user" })
         assertEquals(
             6,
             parse(file).let { node ->
@@ -61,9 +60,17 @@ class InlinedBodyFilterTest {
     }
 
     @Test
-    fun `an inlined property getter body is noise in the caller only`() {
-        // this + this is the copy; the + 1 of the caller is not.
-        assertEquals(1, InlinedBodyFilter.noiseIn(classes, "SourceKt", "viaGetter").count { it == "IADD" })
+    fun `an inlined property getter of the project is user code`() {
+        assertEquals(0, InlinedBodyFilter.noiseIn(classes, "SourceKt", "viaGetter").count { it == "IADD" })
+        assertEquals(2, discover(file, ToyOperator).count { it.methodName == "viaGetter" })
+    }
+
+    @Test
+    fun `without an SMAP every marked body is noise, the project's too`() {
+        val node = parse(file).also { it.sourceDebug = null }
+
+        // n + 1, both lambda copies of it + 10 and the final sum; twice and clamp are noise.
+        assertEquals(4, discover(node.toBytes(), ToyOperator).count { it.methodName == "user" })
     }
 
     @Test
@@ -86,11 +93,13 @@ class InlinedBodyFilterTest {
             loadAndInvoke(classes + ("SourceKt" to bytes), "SourceKt", "user", 5)
         }
 
-        assertEquals(listOf(0, 1, 2, 3), sites.map { it.ordinal })
+        assertEquals((0..5).toList(), sites.map { it.ordinal })
         assertEquals(38, loadAndInvoke(classes, "SourceKt", "user", 5))
         // n + 1 becomes n - 1: twice(4) = 14 + 15, plus clamp(5).
         assertEquals(34, mutated(0))
+        // a + 1 of the copy of twice: twice(6) = 16 + 15.
+        assertEquals(36, mutated(2))
         // The last site is the sum of twice and clamp, not the copy of twice's sum.
-        assertEquals(28, mutated(3))
+        assertEquals(28, mutated(5))
     }
 }

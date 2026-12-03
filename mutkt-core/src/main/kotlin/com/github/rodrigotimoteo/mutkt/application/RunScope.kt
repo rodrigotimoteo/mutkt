@@ -46,7 +46,7 @@ internal data class Scope(
 internal data class RunExtras(
     val since: String?,
     val notChanged: Int,
-    val logOnly: Int,
+    val skipped: Map<String, Int>,
     val sample: Sample? = null,
 ) {
     @Suppress("LongParameterList")
@@ -58,6 +58,6 @@ internal data class RunExtras(
         bound: TimeoutSetting,
         unmutated: List<UnmutatedClass>,
         budget: TimeBudget? = null,
-    ) = MutationReport(results, omitted, cap, bound, unmutated, logOnly, since, notChanged, sample, budget)
+    ) = MutationReport(results, omitted, cap, bound, unmutated, skipped, since, notChanged, sample, budget)
         .also(writer::write)
 }

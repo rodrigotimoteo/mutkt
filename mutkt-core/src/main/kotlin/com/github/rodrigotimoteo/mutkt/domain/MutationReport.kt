@@ -1,12 +1,16 @@
 package com.github.rodrigotimoteo.mutkt.domain
 
+/** The [MutationReport.skipped] key of the sites that only serve logging. */
+public const val LOG_ONLY_RULE: String = "log-only"
+
 /**
  * All results of a run; [omitted] counts eligible mutants the per-class cap left unevaluated, [deadlineCap] is set
  * when timeoutMs cut the deadline the baseline asked for, [timeout] is the timeoutMs the run used, [unmutated] lists
- * the analysed classes without mutants, by name, that a project file holds, [logOnlySkipped] counts the sites left out
- * because they only serve logging; [notChanged] counts the target classes a change-scoped run left out because their
- * file did not change since the git ref [since]. [sample] is set when sampling dropped mutants, [budget] when the run
- * had a time budget: mutants it left unstarted are in no result and so not in the [score].
+ * the analysed classes without mutants, by name, that a project file holds, [skipped] counts the sites the noise
+ * filters and skip rules left out, by rule name (log-only sites under [LOG_ONLY_RULE]); [notChanged] counts the target
+ * classes a change-scoped run left out because their file did not change since the git ref [since]. [sample] is set
+ * when sampling dropped mutants, [budget] when the run had a time budget: mutants it left unstarted are in no result
+ * and so not in the [score].
  */
 public data class MutationReport(
     val results: List<MutantResult>,
@@ -14,7 +18,7 @@ public data class MutationReport(
     val deadlineCap: DeadlineCap? = null,
     val timeout: TimeoutSetting? = null,
     val unmutated: List<UnmutatedClass> = emptyList(),
-    val logOnlySkipped: Int = 0,
+    val skipped: Map<String, Int> = emptyMap(),
     val since: String? = null,
     val notChanged: Int = 0,
     val sample: Sample? = null,
@@ -26,6 +30,9 @@ public data class MutationReport(
             val detected = results.count { it.status == MutantStatus.KILLED || it.status == MutantStatus.TIMEOUT }
             if (scorable == 0) null else detected.toDouble() / scorable
         }
+
+    /** The sites left out because they only serve logging. */
+    val logOnlySkipped: Int get() = skipped[LOG_ONLY_RULE] ?: 0
 
     /** How many results were taken from the last run's history. */
     val reused: Int = results.count { it.reused }

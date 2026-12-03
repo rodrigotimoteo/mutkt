@@ -26,6 +26,8 @@ import org.objectweb.asm.tree.VarInsnNode
  * on it differently is not matched.
  */
 internal object StringWhenFilter : SiteFilter {
+    override val rule = "when plumbing"
+
     override fun noise(
         className: String,
         method: MethodNode,

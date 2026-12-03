@@ -100,11 +100,13 @@ class StrykerReportWriterTest {
     }
 
     @Test
-    fun `the sites skipped as log-only are counted in the config`() {
-        val json = render(fixtureReport(dir).copy(logOnlySkipped = 7))
+    fun `the sites skipped are counted in the config, log-only under its own key too`() {
+        val json = render(fixtureReport(dir).copy(skipped = mapOf("log-only" to 7, "SAM wrappers" to 3)))
 
         assertEquals(emptyList<String>(), SchemaValidator(schemaText()).validate(json))
-        assertEquals(7, (ObjectMapper().readValue(json, Map::class.java)["config"] as Map<*, *>)["logOnlySkipped"])
+        val config = ObjectMapper().readValue(json, Map::class.java)["config"] as Map<*, *>
+        assertEquals(7, config["logOnlySkipped"])
+        assertEquals(mapOf("log-only" to 7, "SAM wrappers" to 3), config["skipped"])
     }
 
     @Test

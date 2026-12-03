@@ -12,6 +12,8 @@ private const val RESUME_MESSAGE = "call to 'resume' before 'invoke' with corout
  * machine's label matches no suspension point. The user can neither write nor reach it. No debug info needed.
  */
 internal object ResumeMessageFilter : SiteFilter {
+    override val rule = "coroutine plumbing"
+
     override fun noise(
         className: String,
         method: MethodNode,

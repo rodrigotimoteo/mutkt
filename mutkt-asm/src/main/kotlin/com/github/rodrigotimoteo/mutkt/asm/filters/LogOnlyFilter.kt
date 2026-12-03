@@ -25,20 +25,13 @@ import org.objectweb.asm.tree.MethodNode
  *   (`if (x == null) log.warn("...")`): the jump and the block. With `&&` every jump to the end qualifies. Not in a
  *   logging facade method, where the guard is the behaviour (see [LogFacade]).
  *
- * Lambdas compiled to classes (`-Xlambdas=class`) are not seen. [skipped] counts the sites discovery dropped.
+ * Lambdas compiled to classes (`-Xlambdas=class`) are not seen.
  */
 internal class LogOnlyFilter(
     private val functions: LogFunctions,
 ) {
     private val purity = LogPurity(functions)
     private val facade = LogFacade(functions)
-
-    var skipped: Int = 0
-        private set
-
-    fun skip(sites: Int) {
-        skipped += sites
-    }
 
     fun noise(node: ClassNode): Set<AbstractInsnNode> {
         val lambdas = logLambdas(node)

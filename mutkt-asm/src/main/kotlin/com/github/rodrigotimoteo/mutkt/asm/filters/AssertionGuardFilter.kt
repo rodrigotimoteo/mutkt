@@ -22,6 +22,8 @@ private const val ASSERTION_ERROR = "java/lang/AssertionError"
  * runs only when the assertion fails. The asserted condition stays: test JVMs run with assertions on.
  */
 internal object AssertionGuardFilter : SiteFilter {
+    override val rule = "assertion guards"
+
     override fun noise(
         className: String,
         method: MethodNode,

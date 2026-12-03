@@ -38,9 +38,9 @@ class LibraryInlineSitesTest {
     }
 
     @Test
-    fun `copies of the project's own inline function are not sites, nor is the function itself`() {
-        assertEquals(emptyList<Pair<Int?, String>>(), sites(NegateConditionalsOperator, "useOwn"))
-        assertEquals(listOf(7 to "iadd -> isub"), sites(ArithmeticOperator, "useOwn"))
+    fun `a copy of the project's own inline function is a site at the function's line, the function itself is not`() {
+        assertEquals(listOf(6 to "if_icmple -> if_icmpgt"), sites(NegateConditionalsOperator, "useOwn"))
+        assertEquals(listOf(6 to "imul -> idiv", 7 to "iadd -> isub"), sites(ArithmeticOperator, "useOwn"))
         assertEquals(false, discover(file, ArithmeticOperator).any { it.methodName == "own" })
     }
 
