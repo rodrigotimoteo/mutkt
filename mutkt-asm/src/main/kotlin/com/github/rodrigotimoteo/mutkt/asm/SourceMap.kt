@@ -13,6 +13,7 @@ internal data class SourcePosition(
 private class MappedFile(
     val name: String,
     val isProject: Boolean,
+    val isOwn: Boolean,
 )
 
 // JSR-045 line info `in#file,count:out,increment`: input line in + i is output lines out + i * increment up to the
@@ -38,15 +39,24 @@ private val RANGE =
  * The Kotlin stratum of a class's SMAP (JSR-045 `SourceDebugExtension`). kotlinc numbers code it inlines from
  * another file after the class's own lines and maps each range back. A class regenerated for an inline function
  * (`Caller$f$$inlined$map$1`) has the library's `SourceFile`; only lines from the caller's outermost class are
- * project code, anything inlined from elsewhere is a copy. An SMAP line that cannot be read fails, naming the class.
+ * project code, anything inlined from elsewhere is a copy. A file is the project's when its class is the caller's
+ * outermost class or one of the analysed classes ([isProjectClass], an internal name). The body of an inline
+ * function declared in the caller's own file is located at its own line. One declared in another file of the project
+ * is located at the call, in the caller's file and at the call's line (the `KotlinDebug` stratum; none when it
+ * cannot be read), since a report finds a mutant's file from its class's package and the file name alone. An SMAP
+ * line that cannot be read fails, naming the class.
  */
 internal class SourceMap(
     cls: ClassNode,
+    isProjectClass: (String) -> Boolean = { false },
 ) {
     private val sourceFile = cls.sourceFile
-    private val stratum = cls.sourceDebug?.let(::kotlinStratum).orEmpty()
-    private val files = filesOf(stratum.section("*F"), cls)
+    private val stratum = cls.sourceDebug?.let { stratumOf(it, "Kotlin") }.orEmpty()
+    private val files = filesOf(stratum.section("*F"), cls, isProjectClass)
     private val ranges = rangesOf(stratum.section("*L"), cls.name)
+    private val callStratum = cls.sourceDebug?.let { stratumOf(it, "KotlinDebug") }.orEmpty()
+    private val callFiles = filesOf(callStratum.section("*F"), cls, isProjectClass)
+    private val calls = rangesOf(callStratum.section("*L"), cls.name)
 
     // The first file is the class's own; a regenerated class's own file is the library's.
     private val own =
@@ -55,23 +65,42 @@ internal class SourceMap(
         } else {
             files.values
                 .first()
-                .takeIf { it.isProject }
+                .takeIf { it.isOwn }
                 ?.name
+        }
+
+    private fun hit(line: Int?): Pair<LineRange, MappedFile>? =
+        line?.let { n ->
+            ranges.firstNotNullOfOrNull { r ->
+                files[r.file]?.takeIf { r.inputOf(n) != null }?.let {
+                    r to
+                        it
+                }
+            }
         }
 
     /** The project position of output [line]; null when the line was inlined from a library or another class. */
     fun position(line: Int?): SourcePosition? {
-        val hit =
-            line?.let { n ->
-                ranges.firstNotNullOfOrNull { r -> files[r.file]?.let { f -> r.inputOf(n)?.let { f to it } } }
-            }
+        val hit = hit(line)
         return when {
             files.isEmpty() -> SourcePosition(sourceFile, line)
             hit == null -> SourcePosition(own, null)
-            hit.first.isProject -> SourcePosition(hit.first.name, hit.second)
+            hit.second.isOwn -> SourcePosition(hit.second.name, hit.first.inputOf(checkNotNull(line)))
+            hit.second.isProject && own != null -> SourcePosition(own, callOf(checkNotNull(line)))
             else -> null
         }
     }
+
+    // The line of the call that brought output [line] in, when it is in the class's own file.
+    private fun callOf(line: Int): Int? =
+        calls.firstNotNullOfOrNull { r -> r.inputOf(line)?.takeIf { callFiles[r.file]?.isOwn == true } }
+
+    /**
+     * True when output [line] belongs to the body of an inline function of the project copied into this class: a
+     * project file's line past the first range, which kotlinc keeps for the class's own lines.
+     */
+    fun isProjectCopy(line: Int?): Boolean =
+        hit(line)?.let { (range, file) -> file.isProject && range !== ranges.first() } == true
 }
 
 private fun unreadable(
@@ -84,6 +113,7 @@ private fun unreadable(
 private fun filesOf(
     lines: List<String>,
     cls: ClassNode,
+    isProjectClass: (String) -> Boolean,
 ): Map<Int, MappedFile> {
     val outermost = cls.name.substringBefore('$')
     val files = linkedMapOf<Int, MappedFile>()
@@ -94,8 +124,9 @@ private fun filesOf(
         val id = entry.first().toIntOrNull()
         val path = if (withPath) lines.getOrNull(i + 1) else null
         require(id != null && entry.size == 2 && (path != null || !withPath)) { unreadable(cls.name, lines[i]) }
-        val isProject = path?.substringBefore('$')?.equals(outermost) ?: (entry[1] == cls.sourceFile)
-        files[id] = MappedFile(entry[1], isProject)
+        val isOwn = path?.substringBefore('$')?.equals(outermost) ?: (entry[1] == cls.sourceFile)
+        val isProject = isOwn || path?.let { isProjectClass(it) || isProjectClass(it.substringBefore('$')) } == true
+        files[id] = MappedFile(entry[1], isProject, isOwn)
         i += if (withPath) 2 else 1
     }
     return files
@@ -120,10 +151,14 @@ private fun rangesOf(
     }
 }
 
-// The lines between "*S Kotlin" and the next stratum or the end; KotlinDebug (call sites) is not needed.
-private fun kotlinStratum(smap: String): List<String>? {
+// The lines between "*S [name]" and the next stratum or the end: Kotlin maps inlined lines to their source, KotlinDebug
+// maps them to the call that inlined them.
+private fun stratumOf(
+    smap: String,
+    name: String,
+): List<String>? {
     val lines = smap.lines().map(String::trim).filter(String::isNotEmpty)
-    val start = lines.indexOf("*S Kotlin").takeIf { it >= 0 } ?: return null
+    val start = lines.indexOf("*S $name").takeIf { it >= 0 } ?: return null
     return lines.drop(start + 1).takeWhile { it != "*E" && !it.startsWith("*S ") }
 }
 

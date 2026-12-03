@@ -40,11 +40,6 @@ class NestedLibraryInlineSitesTest {
                 val i = l.iterator()
                 return l.find { it.length > n }
             }
-            inline fun <T> List<T>.find(p: (T) -> Boolean): T? {
-                for (e in this) if (p(e)) return e
-                return null
-            }
-            fun userFind(l: List<String>, n: Int) = l.find { it.length > n }
             fun viaLoop(l: List<String>, n: Int): Int {
                 var r = 0
                 for (s in l) {
@@ -55,8 +50,22 @@ class NestedLibraryInlineSitesTest {
             """.trimIndent(),
         ).getValue("SourceKt")
 
-    private fun sites(method: String) =
-        discover(file, NegateConditionalsOperator).filter { it.methodName == method }.map { it.line to it.description }
+    // The project's find shadows the library's in every caller of its file, so it has a file of its own.
+    private val userFile =
+        compileKotlin(
+            """
+            inline fun <T> List<T>.find(p: (T) -> Boolean): T? {
+                for (e in this) if (p(e)) return e
+                return null
+            }
+            fun userFind(l: List<String>, n: Int) = l.find { it.length > n }
+            """.trimIndent(),
+        ).getValue("SourceKt")
+
+    private fun sites(
+        method: String,
+        bytes: ByteArray = file,
+    ) = discover(bytes, NegateConditionalsOperator).filter { it.methodName == method }.map { it.line to it.description }
 
     @Test
     fun `a lambda inside a chain of library inline functions is the only site`() {
@@ -82,7 +91,8 @@ class NestedLibraryInlineSitesTest {
 
     @Test
     fun `a function the project defines under the same name is not matched by name`() {
-        assertEquals(1, sites("userFind").size)
+        // Its own loop header, its test of the lambda's result and the lambda's comparison.
+        assertEquals(3, sites("userFind", userFile).size)
     }
 
     @Test

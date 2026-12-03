@@ -64,7 +64,7 @@ public class AsmMutantGenerator internal constructor(
         targets: List<ClassFile>,
     ): List<Mutant> {
         val hierarchy = hierarchyOf(classes.associate { it.name to it.bytes }, classpath)
-        val templates = InlineTemplates(hierarchy)
+        val templates = InlineTemplates.of(hierarchy, classes)
         val suppressions =
             Suppressions(
                 classes.map { it.bytes },

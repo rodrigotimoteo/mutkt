@@ -26,7 +26,7 @@ internal fun ClassNode.locate(
         checkNotNull(mutableMethods(templates).singleOrNull { it.name == methodName && it.desc == descriptor }) {
             "No mutable method $name.$methodName$descriptor"
         }
-    val sites = sitesOf(op, cls, method, SourceMap(this), logs?.noise(this).orEmpty())
+    val sites = sitesOf(op, cls, method, SourceMap(this, templates::isProjectClass), logs?.noise(this).orEmpty())
     check(ordinal in sites.indices) { "No ordinal $ordinal in $name.$methodName$descriptor (${sites.size} sites)" }
     val site = sites[ordinal]
     return Located(method, listOf(site) + twinSites(op, cls, method, site))

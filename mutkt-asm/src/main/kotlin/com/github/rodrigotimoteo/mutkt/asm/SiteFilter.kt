@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.asm
 
+import com.github.rodrigotimoteo.mutkt.asm.filters.InlinedBodyFilter
 import com.github.rodrigotimoteo.mutkt.domain.LOG_ONLY_RULE
 import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.MethodNode
@@ -33,7 +34,10 @@ internal fun sitesOf(
 ): List<Site> {
     val sites = op.sites(method, cls)
     if (sites.isEmpty()) return sites
-    val noise = SiteFilters.all.map { it.rule to it.noise(cls.internalName, method) }
+    // The inlined-body filter needs the class's SourceMap, so it is not in SiteFilters.all.
+    val noise =
+        SiteFilters.all.map { it.rule to it.noise(cls.internalName, method) } +
+            (InlinedBodyFilter.rule to InlinedBodyFilter.noise(method, sources))
     return sites.filter { site ->
         val insn = site.instruction
         val rule = noise.firstOrNull { insn in it.second }?.first
