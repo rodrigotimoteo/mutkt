@@ -10,7 +10,7 @@ class RunMutationAnalysisLogOnlyTest {
     private fun run(mutants: List<Mutant>) =
         RunMutationAnalysis(
             FakeClassSource(listOf(classFile("a.Foo"))),
-            FakeGenerator(mutants, logOnlySkipped = 5),
+            FakeGenerator(mutants, skipped = mapOf("log-only" to 5, "SAM wrappers" to 3)),
             FakeInstrumenter(),
             FakeExecutor(),
             RecordingWriter(),
@@ -18,8 +18,10 @@ class RunMutationAnalysisLogOnlyTest {
         ).run()
 
     @Test
-    fun `the report carries the sites the generator skipped as log-only, with mutants or without`() {
-        assertEquals(5, run(listOf(mutant())).logOnlySkipped)
+    fun `the report carries the sites the generator skipped, by rule, with mutants or without`() {
+        val skipped = mapOf("log-only" to 5, "SAM wrappers" to 3)
+        assertEquals(skipped, run(listOf(mutant())).skipped)
+        assertEquals(skipped, run(emptyList()).skipped)
         assertEquals(5, run(emptyList()).logOnlySkipped)
     }
 }

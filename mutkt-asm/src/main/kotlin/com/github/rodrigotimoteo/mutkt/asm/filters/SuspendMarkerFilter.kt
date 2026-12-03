@@ -24,6 +24,8 @@ private const val UNIT_CONTINUATION = "Lkotlin/coroutines/Continuation<-Lkotlin/
  * the class signature, which a filter does not see. No debug info needed.
  */
 internal object SuspendMarkerFilter : SiteFilter {
+    override val rule = "coroutine plumbing"
+
     override fun noise(
         className: String,
         method: MethodNode,

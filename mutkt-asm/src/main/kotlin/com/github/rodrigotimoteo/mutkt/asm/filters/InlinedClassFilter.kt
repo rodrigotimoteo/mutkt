@@ -14,6 +14,8 @@ private fun calleeOf(marker: String) = marker.removePrefix(LAMBDA_MARKER).remove
  * declares is part of the copy. Without debug info the lambdas cannot be told from the copy, so nothing is noise.
  */
 internal object InlinedClassFilter : SiteFilter {
+    override val rule = "inlined bodies"
+
     override fun noise(
         className: String,
         method: MethodNode,

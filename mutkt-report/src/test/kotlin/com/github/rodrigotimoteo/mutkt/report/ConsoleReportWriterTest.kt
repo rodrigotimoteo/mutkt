@@ -91,12 +91,28 @@ class ConsoleReportWriterTest {
 
     @Test
     fun `score line counts the sites skipped as log-only`() {
-        val text = render(MutationReport(listOf(result(KILLED)), omitted = 2, logOnlySkipped = 12))
+        val text = render(MutationReport(listOf(result(KILLED)), omitted = 2, skipped = mapOf("log-only" to 12)))
         assertTrue(
             "Score: 100.0% (1 evaluated, 2 omitted by the cap; 12 log-only sites skipped, not scored)\n" in text,
             text,
         )
         assertTrue("log-only" !in render(MutationReport(listOf(result(KILLED)))))
+    }
+
+    @Test
+    fun `a line lists the sites skipped as noise by rule, the largest first, without log-only or zero counts`() {
+        val skipped = mapOf("forwarders" to 4, "SAM wrappers" to 16, "enum members" to 4, "log-only" to 12)
+        val text = render(MutationReport(listOf(result(KILLED)), skipped = skipped))
+
+        assertTrue(
+            "Score: 100.0% (12 log-only sites skipped, not scored)\n" +
+                "Skipped as noise: 16 SAM wrappers, 4 enum members, 4 forwarders\n" in text,
+            text,
+        )
+        assertTrue("Skipped as noise" !in render(MutationReport(listOf(result(KILLED)))))
+        assertTrue(
+            "Skipped as noise" !in render(MutationReport(listOf(result(KILLED)), skipped = mapOf("log-only" to 1))),
+        )
     }
 
     @Test

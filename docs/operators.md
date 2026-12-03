@@ -258,7 +258,7 @@ Filters and skip rules recognise compiler-generated code only; user code is neve
 | `@JvmOverloads` overloads | The overloads that call the `f$default` bridge, also with null checks of non-null parameters; the method with every parameter stays | 0.6.1 |
 | `DefaultImpls` forwarders | The forwarder to `I$DefaultImpls` in a class implementing an interface compiled without `-Xjvm-default`, for compilers that do not mark it as a bridge (kotlinc 2.4 does) | 0.6.1 |
 | Callable references | The class kotlinc writes for `::f`, `x::f`, `::X` and property references (`FunctionReference`, `PropertyReference`, ...), and the `caller$name` forwarder kotlinc 2.4 writes for a reference converted to a Java SAM interface. The referenced member and the lambdas stay, also a lambda with a forwarder's body. The forwarder's locals are only `<this>`, `p0`, `p1`, ..., so a local function that only passes its parameters to a function of its own name (`fun validate(x: X) = v.validate(x)` inside `outer`, compiled to `outer$validate`) stays mutated: its locals carry the user's names | 0.6.1 |
-| SAM wrappers | The static `f$lambda$N` wrapper kotlinc writes for a lambda converted to a Java functional interface with a primitive or `void` method (`Comparator.comparingInt { ... }`); the lambda body stays. The wrapper's locals, when it has any, are `$tmp0` (the function value) and `p0`, `p1`, ..., so a user lambda that captures a function value and only calls it (`IntUnaryOperator { x -> f(x) }`, compiled to `capture$lambda$0(Lkotlin/jvm/functions/Function1;I)I`, locals `$f` and `x`) stays mutated, as does one that takes it as a parameter (`{ f: (Int) -> Int, x: Int -> f(x) }`: kotlinc checks that parameter for null first) | 0.6.1 |
+| SAM wrappers | The static `f$lambda$N` wrapper kotlinc writes for a function value converted to a Java functional interface (`Comparator.comparingInt { ... }`, `Supplier<String>(f)`); the lambda body stays. The wrapper may return a primitive, `void` or an object (`Supplier<String>(f)`, `stream.map(f)`: kotlinc casts the result of `invoke`); it only forwards, and what it does after the call is a cast, unboxing or a pop (not `String.valueOf`, a concatenation or any other call). A Kotlin `fun interface` gets no wrapper: kotlinc writes a `Caller$sam$Iface$0` adapter class, skipped under Compiler plumbing. The wrapper's locals, when it has any, are `$tmp0` (the function value) and `p0`, `p1`, ..., so a user lambda that captures a function value and only calls it (`IntUnaryOperator { x -> f(x) }`, compiled to `capture$lambda$0(Lkotlin/jvm/functions/Function1;I)I`, locals `$f` and `x`) stays mutated, as does one that takes it as a parameter (`{ f: (Int) -> Int, x: Int -> f(x) }`: kotlinc checks that parameter for null first) | 0.6.1 |
 | kotlinx.serialization | The `X$$serializer` class and the `serializer(...)` / `generatedSerializer` accessors of a `@Serializable` class's companion. User-written serializers and members stay | 0.6.1 |
 | kotlin-parcelize | The `X$Creator` class of a `@Parcelize` class and its `writeToParcel` and `describeContents`. Hand-written creators, `Parceler` companions and a `describeContents` you override stay | 0.6.1 |
 | Generated sources | Classes compiled from sources under `build/generated` (KSP, kapt, AGP: Room's `_Impl`, Moshi adapters), through the `<generated>` entry of `excludedClasses` (see [dsl.md](dsl.md)) | 0.6.0 |
@@ -266,6 +266,7 @@ Filters and skip rules recognise compiler-generated code only; user code is neve
 Limits of the rules:
 
 - Without debug info (no local variable table) the forwarder and the wrapper are recognised by shape alone: a local function that only passes its parameters to a function of its own name, and a lambda that captures a function value and only calls it, are skipped; so is a user lambda that only takes a function value as a parameter and calls it when `-Xno-param-assertions` removes its null check. An override that only calls `super.f()` in a `DefaultImpls` class has the forwarder's shape and is skipped.
+- A wrapper that null-checks its parameters (`Function<String, String>(f)`: kotlinc checks the non-null ones) is not recognised and stays mutated.
 - Not covered by the callable-reference rules: a constructor or property reference converted to a Java SAM, and `-Xsam-conversions=class`.
 - The accessor of `@Serializable(with = S::class)` has the body a user would write and stays mutated; a user `serializer()` that builds a `SealedClassSerializer` is skipped.
 - A `final override fun describeContents()` in a `@Parcelize` class is skipped, and without debug info so is a hand-written `$Creator` class.
@@ -273,6 +274,30 @@ Limits of the rules:
 - Data-class, delegation and `@JvmOverloads` rules need line numbers in some method of a Kotlin class (`@kotlin.Metadata`); without debug info nothing is recognised.
 - Java callers and function references of inline functions are not mutation-tested: a `::inlineFn` reference compiles to a class whose `invoke` holds a copy of the body, skipped with the other reference classes.
 - Not rules, because nothing needs one: `$default` bridges, the `$WhenMappings` class, `Intrinsics.areEqual` and `throwUninitializedPropertyAccessException` (`kotlin/jvm/internal/*` calls are no call-operator sites; the null checks around them belong to `null-safety`).
+
+### Skipped-site counts
+
+The summary, the Markdown report and the JSON `config.skipped` count the sites each rule left out, so a change of the score can be traced to the rule behind it: `Skipped as noise: 16 SAM wrappers, 4 forwarders` (only rules with sites, the largest first). A count is per site and per enabled operator: the sites the operators would have found in the skipped method or instruction, past the other filters; a site on two filters is counted under the first. Sites of a method or class suppressed with `@SuppressMutations` are not counted. Log-only sites are in the JSON under `log-only` and on the score line (`12 log-only sites skipped, not scored`), not repeated in the summary line.
+
+| Name | Rules |
+|---|---|
+| `assertion guards` | `AssertionGuardFilter` |
+| `Compose plumbing` | `ComposeFilter` |
+| `coroutine plumbing` | `ContinuationFilter`, `SuspendMarkerFilter`, `ResumeMessageFilter` |
+| `inlined bodies` | `InlinedBodyFilter`, `InlinedClassFilter` |
+| `finally copies` | `InlinedFinallyFilter` |
+| `when plumbing` | `StringWhenFilter`, `WhenMappingsFilter` |
+| `log-only` | `LogOnlyFilter` |
+| `data class members` | Data classes, value classes |
+| `enum members` | Enums |
+| `forwarders` | Delegation, `@JvmStatic`, `@JvmOverloads`, `DefaultImpls` and callable-reference forwarders |
+| `SAM wrappers` | SAM wrappers |
+| `plugin members` | kotlinx.serialization accessors, kotlin-parcelize members |
+| `generated classes` | SAM adapters, callable-reference classes, serializer and `Creator` classes |
+| `inline functions` | User inline functions |
+| `inline templates` | Inline templates |
+
+Not counted: synthetic, bridge, abstract and native methods, constructors and static initializers (compiler plumbing), code compiled from generated sources, and sites on code inlined from outside the project.
 
 ### Log-only code
 

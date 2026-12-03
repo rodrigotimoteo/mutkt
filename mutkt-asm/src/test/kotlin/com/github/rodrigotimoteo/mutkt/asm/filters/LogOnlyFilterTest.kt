@@ -10,6 +10,7 @@ import com.github.rodrigotimoteo.mutkt.asm.operators.ArithmeticOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.NegateConditionalsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.NullReturnsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.VoidMethodCallsOperator
+import com.github.rodrigotimoteo.mutkt.domain.LOG_ONLY_RULE
 import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -246,8 +247,8 @@ class LogOnlyFilterTest {
         val mutants = generator.discover(files, files)
         mutants.forEach { generator.materialize(it) }
 
-        assertTrue(generator.logOnlySkipped > 0)
-        assertEquals(0, AsmMutantGenerator(setOf("arithmetic"), ::error) { null }.logOnlySkipped)
+        assertTrue(generator.skipped.getValue(LOG_ONLY_RULE) > 0)
+        assertEquals(emptyMap<String, Int>(), AsmMutantGenerator(setOf("arithmetic"), ::error) { null }.skipped)
     }
 
     @Test
