@@ -55,7 +55,9 @@ run_repo() {
   local expect=$(dirname "$corpus")/expectations/$name.json
   [[ -f $expect ]] || { echo "FAIL no expectations file $expect"; return; }
   checkout "$dir" "$url" "$commit" >"$log" 2>&1 || { echo "FAIL checkout failed (log: $log)"; return; }
-  [[ -f $dir/gradlew ]] || { echo "FAIL no gradle wrapper"; return; }
+  # A project without a wrapper is built with MutKt's own (8.11+).
+  local gw=$dir/gradlew
+  [[ -f $gw ]] || gw=$root/gradlew
   if [[ $apply == patch ]]; then
     git -C "$dir" apply "$(dirname "$corpus")/$patch" >>"$log" 2>&1 || { echo "FAIL patch $patch does not apply"; return; }
   fi
@@ -71,7 +73,7 @@ run_repo() {
   # Lenient verification: the init script adds MutKt's artifacts, which no repo's verification metadata lists.
   # Run from the repo: some builds read files relative to the working directory (pluto's version.properties).
   local built=true
-  (cd "$dir" && JAVA_HOME=$java_home ./gradlew --no-scan --dependency-verification lenient \
+  (cd "$dir" && JAVA_HOME=$java_home "$gw" --no-scan --dependency-verification lenient \
     --init-script "$e2e/mutkt-e2e.init.gradle" \
     "-Dmutkt.e2e.repo=file://$local_repo" "-Dmutkt.e2e.entry=$cache/logs/$name.entry.json" \
     ${gradle_args[@]+"${gradle_args[@]}"} "$task") >>"$log" 2>&1 || built=false
