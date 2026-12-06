@@ -1,13 +1,15 @@
 package com.github.rodrigotimoteo.mutkt.application
 
 import com.github.rodrigotimoteo.mutkt.domain.DeadlineCap
+import com.github.rodrigotimoteo.mutkt.domain.RunInfo
 import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /**
  * Settings of one analysis run; [timeout] bounds the per-mutant deadline, [since] limits it to changed classes,
- * [sampleRatio] keeps that fraction of the mutants and [timeBudget] stops starting mutants once it is spent.
+ * [sampleRatio] keeps that fraction of the mutants and [timeBudget] stops starting mutants once it is spent. [info]
+ * is what the caller knows about the run (version, commit, engines, variant); the report adds the rest.
  */
 public data class AnalysisConfig(
     val filters: ClassFilters,
@@ -16,6 +18,7 @@ public data class AnalysisConfig(
     val since: ChangeScope? = null,
     val sampleRatio: Double? = null,
     val timeBudget: Duration? = null,
+    val info: RunInfo = RunInfo(),
 ) {
     init {
         require(timeout.limit.isPositive()) { "timeout must be positive: ${timeout.limit}" }

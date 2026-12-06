@@ -16,17 +16,20 @@ class NoCoverageReasonTest {
     @TempDir
     lateinit var dir: Path
 
+    @Suppress("LongParameterList")
     private fun result(
         status: MutantStatus,
         line: Int,
         description: String,
         coveredBy: List<String>?,
         file: String = "Calc",
+        method: String = "max",
+        descriptor: String = "(II)I",
     ): MutantResult {
         val op = OperatorId("negate-conditionals")
-        val id = MutantId(op, "demo.$file", "max", "(II)I", description.hashCode().and(0xff))
+        val id = MutantId(op, "demo.$file", method, descriptor, description.hashCode().and(0xff))
         return MutantResult(
-            Mutant(id, op, "demo.$file", "max", "(II)I", line, description, "$file.kt"),
+            Mutant(id, op, "demo.$file", method, descriptor, line, description, "$file.kt"),
             status,
             coveredBy = coveredBy,
         )
@@ -80,6 +83,64 @@ class NoCoverageReasonTest {
             )
 
         assertEquals("No test ran this code: add a test that calls it", reasons["unreached"])
+    }
+
+    @Test
+    fun `a getter no test called says the getter, not the line, went unrun, even beside a covered mutant`() {
+        val getter = "No test called this property getter (the declaration line ran, the getter did not)"
+        val reasons =
+            reasons(
+                result(MutantStatus.SURVIVED, 7, "reached", listOf("demo.CalcTest")),
+                result(
+                    MutantStatus.NO_COVERAGE,
+                    7,
+                    "property",
+                    emptyList(),
+                    method = "getName",
+                    descriptor = "()Ljava/lang/String;",
+                ),
+                result(MutantStatus.NO_COVERAGE, 7, "flag", emptyList(), method = "isReady", descriptor = "()Z"),
+                result(
+                    MutantStatus.NO_COVERAGE,
+                    7,
+                    "component",
+                    emptyList(),
+                    method = "component2",
+                    descriptor = "()I",
+                ),
+            )
+
+        listOf("property", "flag", "component").forEach { assertEquals(getter, reasons.getValue(it), it) }
+    }
+
+    @Test
+    fun `a method named like a getter on a line no test reached keeps the plain reason`() {
+        val reasons =
+            reasons(
+                result(MutantStatus.NO_COVERAGE, 7, "alone", emptyList(), method = "getName", descriptor = "()I"),
+                result(MutantStatus.NO_COVERAGE, 8, "valid", emptyList(), method = "isValid", descriptor = "()Z"),
+            )
+
+        reasons.values.forEach { assertEquals("No test ran this code: add a test that calls it", it) }
+    }
+
+    @Test
+    fun `a plain method, a setter and a getter-named method with arguments keep the line reasons`() {
+        val reasons =
+            reasons(
+                result(MutantStatus.NO_COVERAGE, 7, "plain", emptyList(), method = "compute", descriptor = "()I"),
+                result(
+                    MutantStatus.NO_COVERAGE,
+                    8,
+                    "lookalike",
+                    emptyList(),
+                    method = "getOrCreate",
+                    descriptor = "(I)I",
+                ),
+                result(MutantStatus.NO_COVERAGE, 9, "word", emptyList(), method = "gettingStarted", descriptor = "()I"),
+            )
+
+        reasons.values.forEach { assertEquals("No test ran this code: add a test that calls it", it) }
     }
 
     @Test
