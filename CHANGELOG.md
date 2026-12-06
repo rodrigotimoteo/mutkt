@@ -20,6 +20,8 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Fixed
 
+- Mutants of code that kotlinc copies from standard library `@InlineOnly` functions into your methods are no longer generated: the length or emptiness test of `isEmpty`, `isNotEmpty`, `isNullOrEmpty`, `isNullOrBlank` (and the blank forms), the failure test of `runCatching { }.getOrNull()`, `getOrElse` and `getOrDefault`, the test that `takeIf`, `takeUnless`, `ifEmpty` and `ifBlank` apply to their lambda, the bounds check of `List.getOrElse` and the range check of `Char(Int)`. Your own conditions around them, the lambdas you pass, and project functions with the same names are still mutated. The `throwOnFailure` call of `Result.getOrThrow` and `Result.constructor-impl` are no longer mutated either. `require` and `check` keep the known gap ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#known-gaps)).
+- The loop filter for `maxOf`, `minOf` and `sumOf` matches those functions and their typed variants (`sumOfInt`, `maxOfDouble`) only, so `maxOfOrNull`, `minOfOrNull` and the `With` forms no longer drop mutants of the code on their line; their own loop tests are mutated.
 - The log-only filter no longer drops the guards of a logging facade method (a void method whose only effects are guarded log calls, `if (level == LogLevel.DEBUG) Log.d(tag, msg)`): there the guard is the behaviour and the facade's own test asserts the suppression. Guards in methods that also do other work are still dropped ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#log-only-code)).
 
 ### Changed

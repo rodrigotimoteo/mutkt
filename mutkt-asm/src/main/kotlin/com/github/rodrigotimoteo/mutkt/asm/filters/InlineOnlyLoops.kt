@@ -9,8 +9,10 @@ import org.objectweb.asm.tree.LocalVariableNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
 
-// Standard library functions that are @InlineOnly, take a lambda and loop over their receiver or a range.
-private val LOOPING_INLINE_ONLY = Regex("find|findLast|repeat|firstNotNullOf(OrNull)?|sumOf.*|(max|min)Of.*")
+// Standard library functions that are @InlineOnly, take a lambda and loop over their receiver or a range. The markers
+// carry the JVM name: sumOfInt, maxOfDouble. The OrNull and With forms (maxOfOrNull, minOfWith) are not on the list.
+private val LOOPING_INLINE_ONLY =
+    Regex("find|findLast|repeat|firstNotNullOf(OrNull)?|sumOf.*|(max|min)Of(Double|Float)?")
 
 /**
  * kotlinc copies an @InlineOnly function body into the caller without its own `$i$f$` marker and drops the
@@ -19,23 +21,12 @@ private val LOOPING_INLINE_ONLY = Regex("find|findLast|repeat|firstNotNullOf(OrN
  * marker of their own, the body is the innermost loop around the lambda (its last copy, for a function that
  * repeats the call before the loop) minus the lambda, plus the `iterator()` call that starts it.
  */
-internal fun inlineOnlyLoopBodies(method: MethodNode): Set<AbstractInsnNode> {
-    val vars = method.localVariables.orEmpty()
-    val marked = vars.filter { it.name.startsWith(FUNCTION_MARKER) }.map { it.name.removePrefix(FUNCTION_MARKER) }
-    return vars
-        .filter { it.name.startsWith(LAMBDA_MARKER) }
+internal fun inlineOnlyLoopBodies(method: MethodNode): Set<AbstractInsnNode> =
+    inlineOnlyLambdas(method)
+        .filter { LOOPING_INLINE_ONLY.matches(lambdaCallee(it)) }
         .groupBy { it.name }
         .values
-        .filter { callee(it.first()).let { name -> LOOPING_INLINE_ONLY.matches(name) && name !in marked } }
         .flatMapTo(HashSet()) { loopBody(method, it) }
-}
-
-// A lambda marker reads `$i$a$-<callee>-<enclosing class>$<function>$<n>`.
-private fun callee(lambda: LocalVariableNode) =
-    lambda.name
-        .removePrefix(LAMBDA_MARKER)
-        .removePrefix("-")
-        .substringBefore('-')
 
 private fun loopBody(
     method: MethodNode,

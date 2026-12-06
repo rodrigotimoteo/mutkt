@@ -51,17 +51,17 @@ class LibraryInlineSitesTest {
         assertEquals(listOf("replace call with default: RangesKt.coerceIn"), calls)
     }
 
-    // Documented limit: kotlinc copies an @InlineOnly body (getOrElse, require, check, let, takeIf) with the
-    // caller's line numbers, no SMAP range and no $i$f$ marker, so its tests cannot be told from the user's.
     @Test
-    fun `inline-only library bodies carry no marker, so their tests stay sites on the caller's line`() {
+    fun `inline-only library bodies carry no marker, so their shape is what drops them`() {
         val markers = parse(file).methods.flatMap { it.localVariables.orEmpty() }.map { it.name }
 
         assertEquals(listOf("\$i\$f\$first"), markers.filter { it.startsWith(FUNCTION_MARKER) && "own" !in it })
-        assertEquals(
-            listOf(1 to "if_icmpgt -> if_icmple", 1 to "if_icmpge -> if_icmplt", 1 to "ifeq -> ifne"),
-            sites(NegateConditionalsOperator, "orElse"),
-        )
+        assertEquals(emptyList<Pair<Int, String>>(), sites(NegateConditionalsOperator, "orElse"))
+    }
+
+    // Known limit: the test with which require re-tests its condition stays next to the condition's own.
+    @Test
+    fun `the re-test of require stays a site on the caller's line`() {
         assertEquals(listOf(2 to "ifle -> ifgt", 2 to "ifne -> ifeq"), sites(NegateConditionalsOperator, "req"))
     }
 }
