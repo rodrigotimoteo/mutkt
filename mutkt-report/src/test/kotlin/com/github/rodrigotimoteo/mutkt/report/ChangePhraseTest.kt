@@ -49,14 +49,16 @@ class ChangePhraseTest {
         delimiter = '|',
         quoteCharacter = '\'',
         textBlock = """
-        if_icmpge -> if_icmpgt | the boundary of the `<` / `>=` test moved: equal values take the other branch
-        ifle -> iflt | the boundary of the `>` / `<=` test moved: equal values take the other branch
+        if_icmpge -> if_icmpgt | the boundary of the `<` / `>=` test moved to `<=` / `>`: equal values take the other branch
+        ifle -> iflt | the boundary of the `>` / `<=` test moved to `>=` / `<`: equal values take the other branch
+        iflt -> ifle | the boundary of the `>=` / `<` test moved to `>` / `<=`: equal values take the other branch
+        if_icmpne -> if_icmplt | the `==` / `!=` test became `>=` / `<`
         if_icmple -> if_icmpgt | the `>` / `<=` test was negated
         if_acmpne -> if_acmpeq | the `===` / `!==` test was negated
         ifeq -> ifne | the condition was inverted
         iflt -> ifge | the `>=` / `<` test was negated
         ifgt -> ifle | the `<=` / `>` test was negated
-        ifgt -> ifge | the boundary of the `<=` / `>` test moved: equal values take the other branch
+        ifgt -> ifge | the boundary of the `<=` / `>` test moved to `<` / `>=`: equal values take the other branch
         ifnonnull -> ifnull | the `== null` / `!= null` test was negated
         iadd -> isub | `+` became `-`
         drem -> dmul | `%` became `*`
