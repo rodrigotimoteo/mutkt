@@ -34,6 +34,8 @@ class MutKtTestKitTest {
         assertTrue("\"version\": \"2.1.0\"" in sarif, sarif)
         val version = System.getProperty("mutkt.pluginVersion")
         assertTrue("\"name\": \"MutKt\",\n" + " ".repeat(10) + "\"version\": \"$version\"" in sarif, sarif)
+        assertTrue("\"mutktVersion\": \"$version\"" in json && "\"engines\": [" in json, json)
+        assertTrue("Run: MutKt $version" in project.report.readText(), "mutkt.txt")
 
         val markdown = project.report.resolveSibling("mutation-report.md").readText()
         assertTrue("## MutKt mutation report" in markdown && "Score: **100.0%**" in markdown, markdown)

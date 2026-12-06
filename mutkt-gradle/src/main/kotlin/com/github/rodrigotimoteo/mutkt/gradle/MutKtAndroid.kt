@@ -68,6 +68,7 @@ private fun Project.registerAndroidMutkt(
             task.compileClasspath.from(variant.compileClasspath)
             task.sourceDirs.from(sources)
             task.buildDirectory.set(layout.buildDirectory)
+            task.variant.set(variant.name)
         }
     // mutkt leaves Test tasks out of the graph; a baseline failure reports whether any was in it.
     gradle.taskGraph.whenReady { graph ->
