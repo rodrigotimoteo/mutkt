@@ -32,9 +32,17 @@ find_jdk() {
 fields=$(json fields "$corpus" ${only:+"$only"})
 mkdir -p "$cache/repos" "$cache/logs"
 
-echo "Publishing MutKt 0.0.0-e2e to $local_repo"
-env -u ORG_GRADLE_PROJECT_signingInMemoryKey "$root/gradlew" -p "$root" -q publishAllPublicationsToCentralRepository \
-  -Pmutkt.version=0.0.0-e2e "-Pmutkt.publishUrl=file://$local_repo"
+version=${MUTKT_E2E_VERSION:-0.0.0-e2e}
+# queue.sh sets it: a Gradle daemon from an earlier build would escape its process-tree kill, and the kill must not take
+# a Kotlin daemon that other builds share.
+daemon_args=${MUTKT_E2E_NO_DAEMON:+--no-daemon -Pkotlin.compiler.execution.strategy=in-process}
+# queue.sh publishes once (only), then runs each repo without publishing (skip).
+if [[ ${MUTKT_E2E_PUBLISH:-} != skip ]]; then
+  echo "Publishing MutKt $version to $local_repo"
+  env -u ORG_GRADLE_PROJECT_signingInMemoryKey "$root/gradlew" -p "$root" -q $daemon_args publishAllPublicationsToCentralRepository \
+    "-Pmutkt.version=$version" "-Pmutkt.publishUrl=file://$local_repo"
+fi
+[[ ${MUTKT_E2E_PUBLISH:-} != only ]] || exit 0
 
 # Checks out the pinned commit into a clean tree, keeping build outputs so reruns stay incremental.
 checkout() {
@@ -77,11 +85,22 @@ run_repo() {
   # --no-scan is the only switch that beats a build's own publishing.onlyIf { true }: Develocity ORs every onlyIf.
   # Lenient verification: the init script adds MutKt's artifacts, which no repo's verification metadata lists.
   # Run from the repo: some builds read files relative to the working directory (pluto's version.properties).
+  build() {
+    (cd "$dir" && JAVA_HOME=$java_home "$gw" $daemon_args $low_mem_args --no-scan --dependency-verification lenient \
+      --init-script "$e2e/mutkt-e2e.init.gradle" \
+      "-Dmutkt.e2e.repo=file://$local_repo" "-Dmutkt.e2e.version=$version" "-Dmutkt.e2e.entry=$cache/logs/$name.entry.json" \
+      "-Dmutkt.e2e.samplePercent=${MUTKT_E2E_SAMPLE_PERCENT:-}" "-Dmutkt.e2e.timeBudgetMinutes=${MUTKT_E2E_TIME_BUDGET_MINUTES:-}" \
+      "$@" ${gradle_args[@]+"${gradle_args[@]}"} "$task") >>"$log" 2>&1
+  }
   local built=true
-  (cd "$dir" && JAVA_HOME=$java_home "$gw" $low_mem_args --no-scan --dependency-verification lenient \
-    --init-script "$e2e/mutkt-e2e.init.gradle" \
-    "-Dmutkt.e2e.repo=file://$local_repo" "-Dmutkt.e2e.entry=$cache/logs/$name.entry.json" \
-    ${gradle_args[@]+"${gradle_args[@]}"} "$task") >>"$log" 2>&1 || built=false
+  if ! build; then
+    # See the init script: such a build takes MutKt from its pluginManagement repositories alone.
+    if grep -q "you cannot add repositories to 'buildscript.repositories'" "$log"; then
+      build -Dmutkt.e2e.pluginRepositoriesOnly=true || built=false
+    else
+      built=false
+    fi
+  fi
   # Scans carry the user name, host name and paths: one that got out anyway must not go unnoticed.
   if grep -Eq 'Publishing build scan|gradle\.com/s/' "$log"; then
     echo "FAIL build scan published: delete it at the URL in the log (log: $log)"

@@ -29,14 +29,26 @@ gradlePlugin {
     }
 }
 
-// The SARIF report names the plugin version, read from this manifest at run time.
-tasks.jar {
-    manifest {
-        attributes("Implementation-Version" to project.version)
-    }
+// The reports name the plugin version and the commit it was built from, read from this resource at run time. Without a
+// git checkout the commit is empty and reports carry the version only. A new commit rewrites the resource and so the
+// jar, whatever changed in it: the commit is the input.
+val gitCommit =
+    providers
+        .exec {
+            commandLine("git", "rev-parse", "--short=12", "HEAD")
+            workingDir = rootProject.projectDir
+            isIgnoreExitValue = true
+        }.standardOutput.asText
+        .map(String::trim)
+
+tasks.processResources {
+    val version = project.version.toString()
+    inputs.property("version", version)
+    inputs.property("gitCommit", gitCommit)
+    filesMatching("**/mutkt-build.properties") { expand("version" to version, "commit" to gitCommit.get()) }
 }
 
-// TestKit loads the plugin from its jar, as a build that applies it does, so the manifest version resolves.
+// TestKit loads the plugin from its jar, as a build that applies it does, so the build resource resolves.
 tasks.pluginUnderTestMetadata {
     pluginClasspath.setFrom(tasks.jar, configurations.runtimeClasspath)
 }

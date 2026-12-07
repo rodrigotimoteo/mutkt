@@ -95,7 +95,7 @@
             }
           },
           "status": "Survived",
-          "statusReason": "The `>` / `<=` test was negated; demo.MaxTest and demo.CalcTest still passed. Hint: no test checks what happens on both sides of the condition.",
+          "statusReason": "The `>` / `<=` test was negated; no test in demo.MaxTest and demo.CalcTest failed. Hint: no test checks what happens on both sides of the condition.",
           "coveredBy": [
             "demo.MaxTest",
             "demo.CalcTest"
@@ -134,7 +134,7 @@
             }
           },
           "status": "Survived",
-          "statusReason": "Line past the end of the source; every test class that ran still passed. Hint: no test asserts on the computed value."
+          "statusReason": "Line past the end of the source; no test that ran failed. Hint: no test asserts on the computed value."
         }
       ]
     },
@@ -157,7 +157,7 @@
             }
           },
           "status": "Survived",
-          "statusReason": "No debug info; every test class that ran still passed. Hint: no test asserts on the computed value."
+          "statusReason": "No debug info; no test that ran failed. Hint: no test asserts on the computed value."
         }
       ]
     },

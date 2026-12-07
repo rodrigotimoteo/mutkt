@@ -89,11 +89,9 @@ class ParcelizeSkipRulesTest {
         val user =
             listOf(
                 "Point.twice()I",
-                "Point.getX()I",
                 "Line.describeContents()I",
                 "Offset\$Companion.write(LOffset;${PARCEL}I)V",
                 "Offset\$Companion.create($PARCEL)LOffset;",
-                "Legacy.getV()I",
             )
 
         assertEquals(user, user.filter { it in mutable })

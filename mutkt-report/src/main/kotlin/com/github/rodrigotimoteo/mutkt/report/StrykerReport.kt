@@ -48,10 +48,7 @@ private fun config(report: MutationReport): Map<String, Any> =
         val byStatus = report.results.groupingBy { it.status }.eachCount()
         COUNTED.forEach { (key, status) -> put(key, byStatus[status] ?: 0) }
         if (report.omitted > 0) put("omittedByCap", report.omitted)
-        report.sample?.let {
-            put("sampleRatio", it.ratio)
-            put("sampledOut", it.leftOut)
-        }
+        putAll(runConfig(report))
         report.budget?.let {
             put("timeBudgetMs", it.limit.inWholeMilliseconds)
             if (it.notEvaluated > 0) put("notEvaluated", it.notEvaluated)

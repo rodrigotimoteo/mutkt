@@ -5,11 +5,17 @@
 import groovy.json.JsonSlurper
 
 def repo = System.getProperty('mutkt.e2e.repo')
+def version = System.getProperty('mutkt.e2e.version')
+if (!version) throw new GradleException('mutkt.e2e.version is not set: run tools/e2e/run.sh')
 def entry = new JsonSlurper().parse(new File(System.getProperty('mutkt.e2e.entry')))
 def pluginId = 'io.github.rodrigotimoteo.mutkt'
+// The queue's defaults for entries that set no limit of their own (tools/e2e/queue.sh).
+def defaultSamplePercent = System.getProperty('mutkt.e2e.samplePercent')
+def defaultTimeBudget = System.getProperty('mutkt.e2e.timeBudgetMinutes')
 def engineIds = [jupiter: 'junit-jupiter', vintage: 'junit-vintage', robolectric: 'junit-vintage', kotest: 'kotest']
 
-// Patch mode resolves MutKt through the plugins DSL, so the settings need the local repository too.
+// Patch mode resolves MutKt through the plugins DSL, so the settings need the local repository too. The patch pins
+// a placeholder version; eachPlugin replaces it with this run's version.
 beforeSettings { settings ->
     if (settings.gradle.parent != null) return
     def repositories = settings.pluginManagement.repositories
@@ -17,6 +23,9 @@ beforeSettings { settings ->
     repositories.gradlePluginPortal()
     repositories.google()
     repositories.mavenCentral()
+    settings.pluginManagement.resolutionStrategy.eachPlugin { details ->
+        if (details.requested.id.id == pluginId) details.useVersion(version)
+    }
     // mutkt-annotations and the other MutKt artifacts come from the local repository, for every project type.
     settings.dependencyResolutionManagement.repositories.maven {
         url = repo
@@ -38,10 +47,14 @@ gradle.afterProject { project ->
 if (entry.apply == 'init-script') {
     rootProject { root ->
         if (gradle.parent != null) return
-        root.buildscript.repositories.maven { url = repo }
-        root.buildscript.repositories.google()
-        root.buildscript.repositories.mavenCentral()
-        root.buildscript.dependencies.add('classpath', 'io.github.rodrigotimoteo:mutkt-gradle:0.0.0-e2e')
+        // With exclusive content in pluginManagement, Gradle copies its repositories (the ones added above included)
+        // to every buildscript and rejects any other; run.sh retries such a build with this set.
+        if (!Boolean.getBoolean('mutkt.e2e.pluginRepositoriesOnly')) {
+            root.buildscript.repositories.maven { url = repo }
+            root.buildscript.repositories.google()
+            root.buildscript.repositories.mavenCentral()
+        }
+        root.buildscript.dependencies.add('classpath', "io.github.rodrigotimoteo:mutkt-gradle:${version}")
     }
 }
 
@@ -62,7 +75,10 @@ def configure = { mutkt, project ->
     if (settings.targetClasses) mutkt.targetClasses.set(settings.targetClasses)
     if (settings.threads != null) mutkt.threads.set(settings.threads as Integer)
     if (settings.timeoutMs != null) mutkt.timeoutMs.set(settings.timeoutMs as Long)
-    if (settings.samplePercent != null) mutkt.samplePercent.set(settings.samplePercent as Integer)
+    def samplePercent = settings.samplePercent ?: defaultSamplePercent
+    if (samplePercent) mutkt.samplePercent.set(samplePercent as Integer)
+    def timeBudget = settings.timeBudgetMinutes ?: defaultTimeBudget
+    if (timeBudget) mutkt.timeBudgetMinutes.set(timeBudget as Integer)
     if (settings.operators) mutkt.operators.set(settings.operators as Set)
     if (entry.variant) mutkt.variant.set(entry.variant)
     else mutkt.variant.set(project.provider { pickVariant(project) })
@@ -83,9 +99,9 @@ gradle.beforeProject { project ->
         }
     }
     if (entry.apply != 'init-script') return
-    // After the module's own JVM or Android plugin. Applied by id: reading the root's buildscript from the module
-    // breaks isolated projects.
-    ['java', 'com.android.application', 'com.android.library'].each { id ->
+    // After the module's own JVM, Multiplatform or Android plugin. Applied by id: reading the root's buildscript from
+    // the module breaks isolated projects.
+    ['java', 'org.jetbrains.kotlin.multiplatform', 'com.android.application', 'com.android.library'].each { id ->
         project.pluginManager.withPlugin(id) {
             if (project.pluginManager.hasPlugin(pluginId)) return
             project.pluginManager.apply(pluginId)

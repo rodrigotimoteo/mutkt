@@ -21,7 +21,7 @@ private val SOURCE =
 
     fun util(): String = "u"
 
-    data class Point(val x: Int, val label: String)
+    data class Point(val x: Int, val label: String) { val shown: String get() = label + "!" }
 
     class Late { lateinit var title: String }
 
@@ -52,8 +52,8 @@ class KotlinNullabilityShapesTest {
     }
 
     @Test
-    fun `generated data class members get no mutant, the property getter gets ""`() {
-        assertEquals(listOf("empty-returns Point.getLabel areturn -> \"\""), mutants("Point"))
+    fun `generated data class members and field getters get no mutant, a computed getter gets ""`() {
+        assertEquals(listOf("empty-returns Point.getShown areturn -> \"\""), mutants("Point"))
     }
 
     @Test

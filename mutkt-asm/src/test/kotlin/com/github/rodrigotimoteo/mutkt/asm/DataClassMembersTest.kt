@@ -43,18 +43,18 @@ class DataClassMembersTest {
     private fun sitesIn(className: String) = sitesIn(classes.getValue(className))
 
     @Test
-    fun `generated data class members have no sites`() {
-        assertEquals(setOf("getA", "getB"), sitesIn("Gen"))
+    fun `generated data class members and the accessors of its properties have no sites`() {
+        assertEquals(emptySet<String>(), sitesIn("Gen"))
     }
 
     @Test
     fun `a member the user overrides in a data class keeps its sites`() {
-        assertEquals(setOf("getA", "toString"), sitesIn("Own"))
+        assertEquals(setOf("toString"), sitesIn("Own"))
     }
 
     @Test
     fun `the same members declared in a regular class keep their sites`() {
-        assertEquals(setOf("equals", "hashCode", "toString", "component1", "copy", "getA"), sitesIn("Plain"))
+        assertEquals(setOf("equals", "hashCode", "toString", "component1", "copy"), sitesIn("Plain"))
     }
 
     @Test
@@ -91,7 +91,7 @@ class DataClassMembersTest {
         val sites = sitesIn("Meters")
 
         assertEquals(emptySet<String>(), sites intersect valueClassGenerated)
-        assertEquals(true, "getV" in sites)
+        assertEquals(emptySet<String>(), sites)
     }
 
     // The primary constructor-impl only returns its argument; the secondary one holds the user's expression.
@@ -121,7 +121,7 @@ class DataClassMembersTest {
     // A value class in the signature mangles a name to "<name>-<hash>" (component2-..., copy-..., getSize-...).
     @Test
     fun `mangled data class members have no sites`() {
-        assertEquals(setOf("getName", "getSize"), sitesIn("Tagged").map { it.substringBefore('-') }.toSet())
+        assertEquals(emptySet<String>(), sitesIn("Tagged"))
     }
 
     // The generated members are recognised by their missing line numbers, which every method lacks here.
