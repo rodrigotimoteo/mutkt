@@ -49,7 +49,8 @@ internal data class Staged(
 )
 
 // Several class directories (Kotlin and Java output) and, on Android, jars become one, because the fork reads a
-// single root per side. A class in two roots would silently replace the other one, so that fails the run.
+// single root per side. A class in two roots with different bytes would silently replace the other one, so that fails
+// the run; a byte-identical copy (an instrumented output beside the compiled one) is the same class.
 internal fun stage(
     entries: Set<File>,
     into: File,
@@ -58,7 +59,10 @@ internal fun stage(
     val origins = mutableMapOf<String, File>()
     roots.forEach { root ->
         classPaths(root).forEach { path ->
-            origins.put(path, root)?.let { throw GradleException("Class $path is in both $it and $root") }
+            val first = origins.putIfAbsent(path, root)
+            if (first != null && !classBytes(first, path).contentEquals(classBytes(root, path))) {
+                throw GradleException("Class $path is in both $first and $root")
+            }
         }
     }
     into.deleteRecursively()
@@ -69,6 +73,18 @@ internal fun stage(
         origins.entries.associate { (path, root) -> path.removeSuffix(".class").replace('/', '.') to root.toPath() },
     )
 }
+
+private fun classBytes(
+    root: File,
+    path: String,
+): ByteArray =
+    if (root.isDirectory) {
+        File(root, path).readBytes()
+    } else {
+        ZipFile(root).use {
+            it.getInputStream(it.getEntry(path)).readBytes()
+        }
+    }
 
 private fun unpack(
     jar: File,

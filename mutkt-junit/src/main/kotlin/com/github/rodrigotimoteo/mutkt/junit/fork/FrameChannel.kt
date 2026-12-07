@@ -48,7 +48,7 @@ internal class FrameChannel(
     /** The child's arguments that name this socket: host, then port. */
     val address: List<String> = listOf(server.inetAddress.hostAddress, server.localPort.toString())
 
-    /** True once a result asked not to reuse the child: its memory is past the limits. */
+    /** True once a result asked not to reuse the child (its memory is past the limits) or it reported OutOfMemory. */
     @Volatile var retiring: Boolean = false
         private set
 
@@ -79,7 +79,8 @@ internal class FrameChannel(
                 val input = accept()
                 while (true) {
                     val reply = readReply(input) ?: break
-                    if (reply is ForkReply.Result && reply.retire) retiring = true
+                    // A child that ran out of memory exits after its frame.
+                    if (reply is ForkReply.OutOfMemory || (reply is ForkReply.Result && reply.retire)) retiring = true
                     events.put(Event.Reply(reply))
                 }
                 Event.Closed(null)
