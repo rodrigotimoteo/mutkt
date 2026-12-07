@@ -21,6 +21,12 @@ internal const val CALC_MUTANT = "class Calc { fun add(a: Int, b: Int) = a - b }
 // A test class that fails on this host, as a screenshot test outside its container does.
 internal const val SCREENSHOT_TEST = "class ScreenshotTest { @Test fun renders() { fail<Unit>(\"host only\") } }"
 
+// Jupiter cannot instantiate an abstract display name generator, so discovering CalcTest fails.
+internal const val BROKEN_DISCOVERY_TEST =
+    "abstract class Broken(x: Int) : org.junit.jupiter.api.DisplayNameGenerator\n" +
+        "@DisplayNameGeneration(Broken::class) class CalcTest " +
+        "{ @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } }"
+
 private val operator = OperatorId("math")
 
 internal fun mutantOf(className: String = "Calc") =

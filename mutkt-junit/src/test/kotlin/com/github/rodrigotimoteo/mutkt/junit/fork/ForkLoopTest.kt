@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.junit.fork
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
+import com.github.rodrigotimoteo.mutkt.junit.BROKEN_DISCOVERY_TEST
 import com.github.rodrigotimoteo.mutkt.junit.CALC
 import com.github.rodrigotimoteo.mutkt.junit.CALC_MUTANT
 import com.github.rodrigotimoteo.mutkt.junit.IMPORTS
@@ -119,14 +120,9 @@ class ForkLoopTest {
         }
     }
 
-    private val brokenDiscovery =
-        "abstract class Broken(x: Int) : org.junit.jupiter.api.DisplayNameGenerator\n" +
-            "@DisplayNameGeneration(Broken::class) class CalcTest " +
-            "{ @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } }"
-
     @Test
     fun `a test class that fails discovery is answered as a load error, and the child keeps serving`() {
-        val broken = executorFor("$IMPORTS$CALC\n$brokenDiscovery").also { executors += it }
+        val broken = executorFor("$IMPORTS$CALC\n$BROKEN_DISCOVERY_TEST").also { executors += it }
         val buffer = ByteArrayOutputStream()
         val requests = input(run(mutantBytes(CALC)), run(mutantBytes(CALC)), ForkRequest.Shutdown)
         runForkLoop(requests, DataOutputStream(buffer), broken, exposeMutant = {}) { false }

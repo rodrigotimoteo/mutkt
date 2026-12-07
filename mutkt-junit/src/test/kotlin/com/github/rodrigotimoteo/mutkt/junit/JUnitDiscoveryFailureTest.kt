@@ -5,16 +5,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class JUnitDiscoveryFailureTest {
-    private val source =
-        IMPORTS + CALC + "\n" +
-            "abstract class Broken(x: Int) : org.junit.jupiter.api.DisplayNameGenerator\n" +
-            "@DisplayNameGeneration(Broken::class) class CalcTest {\n" +
-            "    @Test fun adds() { assertEquals(5, Calc().add(2, 3)) }\n" +
-            "}"
-
     @Test
     fun `a test class that fails discovery raises TestDiscoveryFailed naming the class`() {
-        val (project, classes) = splitClasses(source)
+        val (project, classes) = splitClasses("$IMPORTS$CALC\n$BROKEN_DISCOVERY_TEST")
         val failure =
             assertThrows<TestDiscoveryFailed> {
                 JUnitTestExecutor(project, classes, runtimeJars()).use { it.baseline(deadline) }

@@ -5,7 +5,6 @@ import org.junit.platform.launcher.Launcher
 import org.junit.platform.launcher.LauncherDiscoveryRequest
 import org.junit.platform.launcher.TestPlan
 
-// Discovery runs project code (display name generators, orderers): its JUnitException is this class's ERROR.
 internal fun discover(
     launcher: Launcher,
     discovery: LauncherDiscoveryRequest,
