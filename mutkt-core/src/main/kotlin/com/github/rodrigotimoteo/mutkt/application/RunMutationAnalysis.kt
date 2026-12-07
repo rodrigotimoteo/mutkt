@@ -206,9 +206,10 @@ public class RunMutationAnalysis(
 }
 
 private const val SHUTDOWN_WAIT_SECONDS = 5L
-
 private const val MAX_CAUSE = 200
 
+// A discovery failure's chain arrives as one LoadError line; it needs more room than a single cause.
+private const val MAX_LOAD_ERROR = 1000
 private const val UNTRUSTED_KILL =
     " killed the mutant but also fails on the original classes when run alone, so the kill is not trusted"
 
@@ -232,14 +233,17 @@ internal fun <T> Future<T>.getOrRethrowCause(): T =
     }
 
 // Stack traces stay out of the report: the first line names the cause.
-private fun cause(text: String): String? =
+private fun cause(
+    text: String,
+    limit: Int = MAX_CAUSE,
+): String? =
     text
         .lineSequence()
         .firstOrNull { it.isNotBlank() }
         // The output tail of a crashed child is long and may hold paths; the exit state before it is the cause.
         ?.substringBefore(OUTPUT_MARKER)
         ?.trim()
-        ?.take(MAX_CAUSE)
+        ?.take(limit)
 
 // Tests of the suite reached a mutant only left-out classes reach, so it is not uncovered, just untested in this run.
 private fun untested(
@@ -288,6 +292,7 @@ private fun Outcome.toResult(
         Outcome.Survived -> MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = covering)
         Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, timeoutReason, coveredBy = covering)
         Outcome.NoTests -> MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList())
-        is Outcome.LoadError -> MutantResult(mutant, MutantStatus.ERROR, cause(message), coveredBy = covering)
+        is Outcome.LoadError ->
+            MutantResult(mutant, MutantStatus.ERROR, cause(message, MAX_LOAD_ERROR), coveredBy = covering)
     }
 }

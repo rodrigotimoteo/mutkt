@@ -6,7 +6,9 @@ import com.github.rodrigotimoteo.mutkt.application.ClassFilters
 import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.Instrumented
+import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.junit.JUnitTestExecutor
+import com.github.rodrigotimoteo.mutkt.junit.TestDiscoveryFailed
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
@@ -146,18 +148,11 @@ internal fun runForkLoop(
     while (true) {
         when (val request = readRequest(input)) {
             is ForkRequest.Run -> {
-                val deadline = request.timeoutMillis.milliseconds
                 val started = { writeReply(output, ForkReply.Started) }
                 val skipped = CopyOnWriteArrayList<String>()
                 exposeMutant(ClassFile(request.mutant.className, request.bytes))
-                val result =
-                    try {
-                        executor.run(request.mutant, request.bytes, deadline, request.tests, skipped::add, started)
-                    } finally {
-                        exposeMutant(null)
-                    }
-                val elapsed = result.elapsed.inWholeMilliseconds
-                writeReply(output, ForkReply.Result(result.outcome, elapsed, retire(), skipped = skipped))
+                val (outcome, elapsed) = runMutant(executor, request, skipped, started, exposeMutant)
+                writeReply(output, ForkReply.Result(outcome, elapsed, retire(), skipped = skipped))
             }
             is ForkRequest.Baseline -> {
                 val started = { writeReply(output, ForkReply.Started) }
@@ -177,3 +172,27 @@ internal fun runForkLoop(
         }
     }
 }
+
+// A discovery failure is this mutant's ERROR; the child keeps serving the next request.
+private fun runMutant(
+    executor: JUnitTestExecutor,
+    request: ForkRequest.Run,
+    skipped: CopyOnWriteArrayList<String>,
+    started: () -> Unit,
+    exposeMutant: (ClassFile?) -> Unit,
+): Pair<Outcome, Long> =
+    try {
+        executor
+            .run(
+                request.mutant,
+                request.bytes,
+                request.timeoutMillis.milliseconds,
+                request.tests,
+                skipped::add,
+                started,
+            ).let { it.outcome to it.elapsed.inWholeMilliseconds }
+    } catch (e: TestDiscoveryFailed) {
+        Outcome.LoadError(e.message.orEmpty().take(MAX_SUMMARY)) to 0L
+    } finally {
+        exposeMutant(null)
+    }

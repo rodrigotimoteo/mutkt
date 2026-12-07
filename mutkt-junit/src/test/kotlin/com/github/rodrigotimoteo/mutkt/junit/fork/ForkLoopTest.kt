@@ -13,6 +13,7 @@ import com.github.rodrigotimoteo.mutkt.junit.mutantOf
 import com.github.rodrigotimoteo.mutkt.junit.withoutCause
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.assertThrows
@@ -115,6 +116,31 @@ class ForkLoopTest {
         val truncated = DataInputStream(ByteArrayInputStream(byteArrayOf(0, 0, 0, 9, 1)))
         assertThrows<ForkProtocolException> {
             runForkLoop(truncated, DataOutputStream(ByteArrayOutputStream()), executor(), exposeMutant = {})
+        }
+    }
+
+    private val brokenDiscovery =
+        "abstract class Broken(x: Int) : org.junit.jupiter.api.DisplayNameGenerator\n" +
+            "@DisplayNameGeneration(Broken::class) class CalcTest " +
+            "{ @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } }"
+
+    @Test
+    fun `a test class that fails discovery is answered as a load error, and the child keeps serving`() {
+        val broken = executorFor("$IMPORTS$CALC\n$brokenDiscovery").also { executors += it }
+        val buffer = ByteArrayOutputStream()
+        val requests = input(run(mutantBytes(CALC)), run(mutantBytes(CALC)), ForkRequest.Shutdown)
+        runForkLoop(requests, DataOutputStream(buffer), broken, exposeMutant = {}) { false }
+        val stream = DataInputStream(ByteArrayInputStream(buffer.toByteArray()))
+        val loads =
+            generateSequence { readReply(stream) }
+                .filterIsInstance<ForkReply.Result>()
+                .map { it.outcome }
+                .toList()
+        assertEquals(2, loads.size)
+        loads.forEach { load ->
+            val message = (load as Outcome.LoadError).message
+            assertTrue(message.contains("CalcTest"), message)
+            assertTrue(message.split("caused by").size > 2, message)
         }
     }
 }

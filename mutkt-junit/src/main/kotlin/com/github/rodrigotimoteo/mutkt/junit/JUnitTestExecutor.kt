@@ -222,7 +222,7 @@ public class JUnitTestExecutor(
         // A new launcher per run: nothing is cached between runs, and engines must be found via this loader.
         val launcher = withContextLoader(loader) { LauncherFactory.create(launcherConfigOrDefault(request.onSkipped)) }
         // Discovery runs project code (display name generators, orderers): a stall there is not a detection.
-        val plans = types.map { withContextLoader(loader) { launcher.discover(request(it)) } }
+        val plans = types.map { discover(launcher, request(it), it.type, loader) }
         executing()
         var testsStarted = 0
         val failures = request.failures
