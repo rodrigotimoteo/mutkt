@@ -178,9 +178,11 @@ private fun MutKtTask.classExcludes(source: ClassSource): List<Glob> {
     val entries = excludedClasses.get()
     val globs = entries.filter { it != GENERATED_SOURCES }.map(::Glob)
     if (GENERATED_SOURCES !in entries) return globs
-    val root = generatedSourcesDir.get().asFile.toPath()
-    val main = sourceDirs.files.map(File::toPath).filterNot { it.startsWith(root) }
-    val generated = generatedClasses(source.classes(), root, main)
+    val build = generatedSourcesDir.get().asFile.toPath()
+    // The antlr and jooq plugins write to build/generated-src, next to build/generated.
+    val roots = listOf(build, build.resolveSibling("generated-src"))
+    val main = sourceDirs.files.map(File::toPath).filterNot { dir -> roots.any(dir::startsWith) }
+    val generated = generatedClasses(source.classes(), roots, main)
     if (generated.isNotEmpty()) logger.info("MutKt skips ${generated.size} classes compiled from generated sources")
     return globs + generated.sorted().map(::Glob)
 }

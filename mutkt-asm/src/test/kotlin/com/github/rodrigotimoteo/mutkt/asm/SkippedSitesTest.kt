@@ -44,6 +44,7 @@ class SkippedSitesTest {
                 "SAM wrappers" to 2,
                 "assertion guards" to 1,
                 "forwarders" to 1,
+                "property accessors" to 1,
             ),
             skipped,
         )

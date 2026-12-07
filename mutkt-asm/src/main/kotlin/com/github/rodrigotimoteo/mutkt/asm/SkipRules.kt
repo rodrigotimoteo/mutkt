@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.asm
 
 import com.github.rodrigotimoteo.mutkt.asm.filters.isInlineFunctionOriginal
+import com.github.rodrigotimoteo.mutkt.asm.filters.isSuspendLambdaPlumbing
 import org.objectweb.asm.Opcodes.ACC_ABSTRACT
 import org.objectweb.asm.Opcodes.ACC_BRIDGE
 import org.objectweb.asm.Opcodes.ACC_NATIVE
@@ -71,9 +72,11 @@ internal fun ClassNode.triage(templates: InlineTemplates): MethodTriage {
     )
 }
 
+private const val ACCESSORS = "property accessors"
 private const val DATA_MEMBERS = "data class members"
 private const val ENUM_MEMBERS = "enum members"
 private const val FORWARDERS = "forwarders"
+private const val COROUTINE_PLUMBING = "coroutine plumbing"
 private const val INLINE_FUNCTIONS = "inline functions"
 private const val PLUGIN_MEMBERS = "plugin members"
 private const val SAM_WRAPPERS = "SAM wrappers"
@@ -93,14 +96,17 @@ private fun ClassNode.rule(
     (if (recognises) generatedMemberRule(method) else null) ?: when {
         isGeneratedEnumMember(method) -> ENUM_MEMBERS
         !kotlin -> null
-        isGeneratedSerializerAccessor(method) || isParcelizeMember(method) -> PLUGIN_MEMBERS
+        isPropertyAccessor(method) -> ACCESSORS
+        isPluginMember(method) -> PLUGIN_MEMBERS
         isSamWrapper(method) -> SAM_WRAPPERS
-        isCompanionForwarder(name, method) || isReferenceForwarder(method) -> FORWARDERS
+        isCompanionForwarder(name, method) || isReferenceForwarder(method) || isDefaultImplsBridge(name, method) ->
+            FORWARDERS
+        isSuspendLambdaPlumbing(method) -> COROUTINE_PLUMBING
         else -> null
     }
 
 private fun ClassNode.isGeneratedClass() =
-    isSamAdapter() || isCallableReference() || isGeneratedSerializer() || isParcelizeCreator()
+    isSamAdapter() || isCallableReference() || isGeneratedSerializer() || isParcelizeCreator() || isAnnotationImpl()
 
 private fun ClassNode.generatedMemberRule(method: MethodNode): String? =
     when {

@@ -71,8 +71,10 @@ The check runs per module and only warns, so a convention plugin can set the sam
 
 `excludedClasses` starts with `<generated>`, which matches no class name. It skips each class that meets both conditions:
 
-- its compiled `SourceFile`, read under its package directory, is a file under the module's `build/generated` (where KSP, kapt, Java annotation processors and AGP write, so Room's `_Impl` classes and Moshi's `JsonAdapter`s);
+- its compiled `SourceFile`, read under its package directory, is a file under the module's `build/generated` (where KSP, kapt, Java annotation processors, AGP and the protobuf plugin write, so Room's `_Impl` classes and Moshi's `JsonAdapter`s) or `build/generated-src` (the antlr and jooq plugins, so an ANTLR parser and lexer);
 - no file of that name exists anywhere in the main source directories (when in doubt, the class is mutated).
+
+It also skips a class whose `SourceFile` names no file of the main or generated sources at all, such as the classes the Koin compiler plugin generates under the name of the class (`comExampleDiNetworkModuleModule.kt`): they have no source to show, and a report would list a file that does not exist. This needs at least one source file in the main directories.
 
 Nested and anonymous classes go with their file. A class compiled without the attribute is never skipped this way. With `--info` the task logs how many classes it skipped.
 

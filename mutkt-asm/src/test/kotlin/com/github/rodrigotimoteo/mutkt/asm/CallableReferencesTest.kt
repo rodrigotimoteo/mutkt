@@ -94,7 +94,7 @@ class CallableReferencesTest {
     @Test
     fun `referenced members, the methods creating references and lambdas keep their sites`() {
         assertEquals(
-            setOf("top", "withDefault", "vararged", "susp", "getTopVal", "getTopVar", "setTopVar"),
+            setOf("top", "withDefault", "vararged", "susp"),
             sitesIn(classes.getValue("SourceKt")),
         )
         assertTrue(sitesIn(classes.getValue("Foo")).containsAll(listOf("bar", "unit", "getQ")))

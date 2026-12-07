@@ -62,6 +62,9 @@ Every documented difference, from `mutkt-asm/src/test/kotlin/com/github/rodrigot
 | D18a | empty-returns | legacy only | Empties the return of the `values()` kotlinc generates for the enums `Color` and `Dir` | Generated, so the rebuild skips `values`, `valueOf` and `getEntries` of a Kotlin enum (see Noise filters in `docs/operators.md`) |
 | D18b | non-void-method-calls | legacy only | Mutates the `clone` and `Enum.valueOf` calls of the generated `values()` and `valueOf` | As D18a |
 | D18c | null-returns | legacy only | Nulls the returns of the generated `valueOf` and `getEntries` | As D18a |
+| D20a | return-vals | legacy only | Mutates the getter kotlinc writes for a property (`Point.getX`, `Box.getValue`) | The rebuild skips an accessor whose whole body reads or writes its own field (see Noise filters in `docs/operators.md`) |
+| D20b | null-returns | legacy only | Nulls the return of such a getter (`getContext` of an object expression's `override val context`) | As D20a |
+| D21 | constructor-calls | legacy only | Mutates the continuation `new` of a suspend function's prologue and of a suspend lambda's `create` (rows without a line) | Generated plumbing: sites before the first line number and the lineless `create`/`invoke` of a suspend lambda are skipped |
 | D19 | null-safety | legacy only | Removes the `Intrinsics.checkNotNullParameter` calls kotlinc inserts for non-null parameters (legacy rows without a line) | Kotlin callers cannot pass null, so the rebuild skips them as equivalent |
 
 The legacy COROUTINE row has no line, so it pairs with one of the two suspend calls of `chain` (same site, any line) and D11 explains the other: the marker row itself is not matched by a rebuild site.

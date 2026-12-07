@@ -29,3 +29,23 @@ internal fun isDefaultImplsForwarder(method: MethodNode): Boolean {
         code.last().opcode in IRETURN..RETURN &&
         code.dropLast(2).map(::loadOf) == listOf(ALOAD to 0) + parameterLoads(method.desc, firstSlot = 1)
 }
+
+// A static DefaultImpls method that only calls I.access$name$jd: kotlinc's copy of a default method. Its body is in the
+// interface, where it is mutated. An inherited forwarder has no line, so a report could only point at line 1; one the
+// interface declares keeps its line.
+internal fun isDefaultImplsBridge(
+    owner: String,
+    method: MethodNode,
+): Boolean {
+    val code = method.instructions.filter { it.opcode >= 0 }
+    val call = code.getOrNull(code.size - 2) as? MethodInsnNode
+    return owner.endsWith(DEFAULT_IMPLS) &&
+        method.access and ACC_STATIC != 0 &&
+        !method.hasLines() &&
+        call != null &&
+        call.opcode == INVOKESTATIC &&
+        call.name == "access\$${method.name}\$jd" &&
+        call.desc == method.desc &&
+        code.last().opcode in IRETURN..RETURN &&
+        code.dropLast(2).map(::loadOf) == parameterLoads(method.desc, firstSlot = 0)
+}

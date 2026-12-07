@@ -148,11 +148,11 @@ class BooleanReturnsOperatorTest {
     }
 
     @Test
-    fun `instance methods and property getters are sites`() {
+    fun `instance methods and computed property getters are sites, a field getter is not`() {
         val flags = classes.getValue("Flags")
         val found = discover(flags, TrueReturnsOperator).map { it.methodName }.toSet()
 
-        assertEquals(setOf("isOn", "getHasOn", "getOn"), found)
+        assertEquals(setOf("isOn", "getHasOn"), found)
         discover(flags, FalseReturnsOperator).forEach {
             assertEquals("", verify(mutate(flags, FalseReturnsOperator, it, noLookup)))
         }

@@ -95,9 +95,9 @@ The annotation is `com.github.rodrigotimoteo.mutkt.annotations.SuppressMutations
 
 **Logging branches.** A branch whose only effect is logging (Timber, `android.util.Log`, SLF4J) is mutated like any other code: MutKt has no filter for it. Annotate the function with `@SuppressMutations`, or test the log call.
 
-## Why do getters of constructor defaults survive?
+## Why is there no mutant for the getter of my property?
 
-A property initialised from a constructor default (`val excludes: List<String> = listOf()`) has a getter and a default value that are real code, and MutKt does not filter them. Their mutants survive when no test builds the object with a non-default value. Set a non-default value in a test and assert it, or suppress the class with `@SuppressMutations`.
+kotlinc writes the getter and setter of a property that is only a field (`val label: String`, `var open = false`, a constructor property, a data class's) and the accessors of a delegated one (`by lazy`, `by mutableStateOf`), and MutKt skips them like any generated member: a mutant of `return field` says nothing about your code. The default value itself is in the constructor, which MutKt never mutates. A getter you write with a body (`get() = n + 1`, `get() = _items`) is code of yours and keeps its mutants; the skipped accessors are counted as `property accessors` in the summary.
 
 ## Where are the mutants of my `inline` functions?
 
