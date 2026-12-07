@@ -27,7 +27,7 @@ if (entry.apply == 'init-script') {
         root.buildscript.repositories.maven { url = repo }
         root.buildscript.repositories.google()
         root.buildscript.repositories.mavenCentral()
-        root.buildscript.dependencies.add('classpath', 'io.github.rodrigotimoteo:mutkt-gradle:0.0.0-e2e')
+        root.buildscript.dependencies.add('classpath', "io.github.rodrigotimoteo:mutkt-gradle:${System.getProperty('mutkt.e2e.version') ?: '0.0.0-e2e'}")
     }
 }
 
