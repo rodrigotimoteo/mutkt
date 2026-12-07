@@ -60,8 +60,9 @@ public abstract class MutKtTask : DefaultTask() {
     public abstract val sourceDirs: ConfigurableFileCollection
 
     /**
-     * `build/generated`, searched for the sources of classes to skip (see [MutKtExtension.excludedClasses]). Not an
-     * input: the classes compiled from it are, and declaring it would claim other tasks' outputs without a dependency.
+     * `build/generated` (and `build/generated-src` beside it), searched for the sources of classes to skip (see
+     * [MutKtExtension.excludedClasses]). Not an input: the classes compiled from it are, and declaring it would claim
+     * other tasks' outputs without a dependency.
      */
     @get:Internal
     public abstract val generatedSourcesDir: DirectoryProperty

@@ -17,9 +17,9 @@ private val Row.isSuspend get() =
     method.contains("Lkotlin/coroutines/Continuation;)") ||
         method.startsWith("invokeSuspend(")
 
-private fun Row.inClass(vararg names: String) = className in names
+internal fun Row.inClass(vararg names: String) = className in names
 
-private fun Row.inMethod(vararg names: String) = names.any { method.startsWith("$it(") }
+internal fun Row.inMethod(vararg names: String) = names.any { method.startsWith("$it(") }
 
 // ParityClasses.lambdas: user code is on lines 56 to 59, the inlined stdlib bodies get lines of their own
 // after it; the boxing of the lambda result on line 58 is part of the inlined map body.
@@ -54,11 +54,6 @@ private val Row.inStateMachine get() =
 private const val STATE_MACHINE_REASON =
     "legacy mutates the coroutine state machine kotlinc generates; the rebuild filters it"
 
-private val Row.inGeneratedEnumMember get() = inClass("Color", "Dir") && inMethod("values", "valueOf", "getEntries")
-
-private const val ENUM_MEMBER_REASON =
-    "legacy mutates the members kotlinc generates for an enum; the rebuild skips them"
-
 // kotlinc's @NotNull on the method, read from the compiled parity fixture.
 private val Row.returnsNonNull get() =
     parityClasses.values.firstNotNullOfOrNull { it[className] }?.let(::parse)?.methods.orEmpty().any {
@@ -67,7 +62,7 @@ private val Row.returnsNonNull get() =
 
 private val COLLECTIONS = setOf("Ljava/util/List;", "Ljava/util/Set;", "Ljava/util/Map;", "Ljava/util/Collection;")
 
-private fun legacyOnly(
+internal fun legacyOnly(
     id: String,
     operator: String,
     reason: String,
@@ -381,9 +376,6 @@ internal object Deviations {
             },
             legacyOnly("D17a", "arithmetic", STATE_MACHINE_REASON) { it.inStateMachine },
             legacyOnly("D17b", "negate-conditionals", STATE_MACHINE_REASON) { it.inStateMachine },
-            legacyOnly("D18a", "empty-returns", ENUM_MEMBER_REASON) { it.inGeneratedEnumMember },
-            legacyOnly("D18b", "non-void-method-calls", ENUM_MEMBER_REASON) { it.inGeneratedEnumMember },
-            legacyOnly("D18c", "null-returns", ENUM_MEMBER_REASON) { it.inGeneratedEnumMember },
             legacyOnly(
                 "D19",
                 "null-safety",
@@ -393,5 +385,5 @@ internal object Deviations {
                 // Parameter checks run before the first line number.
                 it.opcode == "INVOKESTATIC" && it.line == -1
             },
-        )
+        ) + PLUMBING_DEVIATIONS
 }

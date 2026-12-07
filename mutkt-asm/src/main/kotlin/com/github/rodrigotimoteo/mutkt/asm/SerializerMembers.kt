@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.asm
 
+import org.objectweb.asm.Opcodes.ACC_SYNTHETIC
 import org.objectweb.asm.Opcodes.NEW
 import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.ClassNode
@@ -33,3 +34,15 @@ private fun AbstractInsnNode.readsPluginSerializer(own: String) =
         is MethodInsnNode -> name == "get\$cachedSerializer"
         else -> false
     }
+
+// The plugin copies a default value's lambda into write$Self (`write_Self$lambda$0`, as the JVM sees it); the user's
+// own is the one in the constructor.
+private fun isSerializationLambdaCopy(method: MethodNode) =
+    method.name.startsWith("write_Self\$") && "\$lambda\$" in method.name
+
+// An implementation of an annotation the plugin (`X$$serializer$annotationImpl$Tag$0`) or kotlinc instantiates;
+// a user class never has this synthetic name.
+internal fun ClassNode.isAnnotationImpl() = access and ACC_SYNTHETIC != 0 && "\$annotationImpl\$" in name
+
+internal fun ClassNode.isPluginMember(method: MethodNode) =
+    isGeneratedSerializerAccessor(method) || isSerializationLambdaCopy(method) || isParcelizeMember(method)

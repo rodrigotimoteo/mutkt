@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.asm.operators
 import com.github.rodrigotimoteo.mutkt.asm.ClassInfo
 import com.github.rodrigotimoteo.mutkt.asm.Operator
 import com.github.rodrigotimoteo.mutkt.asm.Site
+import com.github.rodrigotimoteo.mutkt.asm.filters.INVOKE_SUSPEND
 import com.github.rodrigotimoteo.mutkt.domain.OperatorId
 import org.objectweb.asm.Opcodes.ACONST_NULL
 import org.objectweb.asm.Opcodes.ARETURN
@@ -13,6 +14,8 @@ import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.FieldInsnNode
 import org.objectweb.asm.tree.InsnList
 import org.objectweb.asm.tree.InsnNode
+import org.objectweb.asm.tree.LdcInsnNode
+import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
 
 // Array and collection returns belong to the empty-returns operator (an empty value instead of null), so the
@@ -37,11 +40,13 @@ internal object NullReturnsOperator : Operator {
         // A non-null Kotlin return cannot be null: the caller's first use fails with an NPE, a trivial kill.
         if (!isCandidate(method.desc) || cls.declaresNonNull(method)) return emptyList()
         val values = ReturnedValues(method)
+        val erased = method.name + method.desc == INVOKE_SUSPEND
         return method.instructions
             .filter { it.opcode == ARETURN }
             // An already null value gives an equivalent mutant. A lambda or suspend block typed Object returns
-            // Unit.INSTANCE; callers never read a Unit result.
-            .filterNot { values.pusher(it).let { pusher -> pusher?.opcode == ACONST_NULL || isUnitInstance(pusher) } }
+            // Unit.INSTANCE; callers never read a Unit result. The block's own type is erased, so only a value
+            // that cannot be null (a constant, a boxed or new object, a non-null Kotlin callee) rules it out.
+            .filterNot { isEquivalent(values.pusher(it), erased, cls) }
             .map { Site(it, "areturn -> null") }
     }
 
@@ -60,10 +65,29 @@ internal object NullReturnsOperator : Operator {
     private fun isUnitInstance(insn: AbstractInsnNode?) =
         insn is FieldInsnNode && insn.opcode == GETSTATIC && insn.owner == "kotlin/Unit" && insn.name == "INSTANCE"
 
-    private fun isCandidate(methodDesc: String): Boolean {
-        val returnType = Type.getReturnType(methodDesc).descriptor
+    private fun isEquivalent(
+        value: AbstractInsnNode?,
+        erased: Boolean,
+        cls: ClassInfo,
+    ) = value?.opcode == ACONST_NULL || isUnitInstance(value) || erased && isNonNull(value, cls)
+
+    private fun isNonNull(
+        insn: AbstractInsnNode?,
+        cls: ClassInfo,
+    ) = when (insn) {
+        is LdcInsnNode -> true
+        is MethodInsnNode ->
+            insn.name == "<init>" ||
+                (insn.name == "valueOf" && insn.owner.startsWith("java/lang/")) ||
+                insn.owner == "kotlin/coroutines/jvm/internal/Boxing" ||
+                cls.returnsNonNull(insn.owner, insn.name, insn.desc)
+        else -> false
+    }
+
+    private fun isCandidate(desc: String): Boolean {
+        val returnType = Type.getReturnType(desc).descriptor
         // A suspend function returns Object (the ARETURN may carry COROUTINE_SUSPENDED) and takes a Continuation last.
-        val suspends = Type.getArgumentTypes(methodDesc).lastOrNull()?.descriptor == CONTINUATION
+        val suspends = Type.getArgumentTypes(desc).lastOrNull()?.descriptor == CONTINUATION
         return !suspends && !returnType.startsWith("[") && returnType !in SKIPPED_RETURN_TYPES
     }
 }
