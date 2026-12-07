@@ -24,6 +24,9 @@ private val JUMP_TESTS =
         "ifnonnull" to "!= null",
     )
 
+// The comparison one step along the same axis: the boundary moves, equal values change sides.
+private val BOUNDARY = mapOf("<" to "<=", "<=" to "<", ">" to ">=", ">=" to ">")
+
 private val NEGATIONS =
     listOf("<" to ">=", ">" to "<=", "==" to "!=", "===" to "!==", "== null" to "!= null")
         .flatMap { (a, b) -> listOf(a to b, b to a) }
@@ -89,10 +92,11 @@ private fun condition(
         test != null && replaced != null -> {
             // The negated form first: it is the one an `if` or `while` in the source shows.
             val forms = "`${NEGATIONS.getValue(test)}` / `$test`"
-            if (replaced == NEGATIONS[test]) {
-                "the $forms test was negated"
-            } else {
-                "the boundary of the $forms test moved: equal values take the other branch"
+            val now = "`${NEGATIONS.getValue(replaced)}` / `$replaced`"
+            when (replaced) {
+                NEGATIONS[test] -> "the $forms test was negated"
+                BOUNDARY[test] -> "the boundary of the $forms test moved to $now: equal values take the other branch"
+                else -> "the $forms test became $now"
             }
         }
         from in ZERO_TESTS && to in ZERO_TESTS -> "the condition was inverted"

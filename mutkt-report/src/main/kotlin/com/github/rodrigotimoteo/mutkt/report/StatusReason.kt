@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.report
 
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
+import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 
@@ -9,6 +10,12 @@ private const val MAX_NAMED_TESTS = 3
 // Coverage is per instruction, so an untaken branch, a lazy default or a catch block can sit on a line that ran.
 private const val PARTLY_REACHED =
     "No test ran the branch or call this mutant changes; other code on this line did run"
+
+// A property's declaration line (a constructor parameter, an initializer) runs without its getter being called.
+private const val GETTER_NOT_CALLED =
+    "No test called this property getter (the declaration line ran, the getter did not)"
+
+private val ACCESSOR = Regex("(get|is)[A-Z].*|component\\d+")
 
 private const val NOT_REACHED = "No test ran this code: add a test that calls it"
 
@@ -27,23 +34,38 @@ internal fun statusReason(
         ?: result.killedBy?.let { "Killed by $it${kind(result.killKind)}${alsoCovered(result, it)}" }
         ?: when (result.status) {
             MutantStatus.SURVIVED -> survived(result, change)
-            MutantStatus.NO_COVERAGE -> if (lineReached) PARTLY_REACHED else NOT_REACHED
+            MutantStatus.NO_COVERAGE -> noCoverage(result.mutant, lineReached)
             else -> null
         }
 
-// The change and the tests that passed come first, so the operator's hint reads as a guess, not as a fact about them.
+private fun noCoverage(
+    mutant: Mutant,
+    lineReached: Boolean,
+): String =
+    when {
+        // The claim needs a line that ran; a name alone does not tell a getter from a method named like one.
+        lineReached && mutant.isGetter() -> GETTER_NOT_CALLED
+        lineReached -> PARTLY_REACHED
+        else -> NOT_REACHED
+    }
+
+private fun Mutant.isGetter() =
+    methodDescriptor.startsWith("()") && !methodDescriptor.endsWith(")V") && ACCESSOR.matches(methodName)
+
+// The change and the tests that ran come first, so the operator's hint reads as a guess, not as a fact about them.
 private fun survived(
     result: MutantResult,
     change: String,
 ): String {
     val hint = operatorHint(result.mutant.operator)?.let { " Hint: $it." }.orEmpty()
     val phrase = change.replaceFirstChar(Char::uppercaseChar)
-    return "$phrase; ${passed(result.coveredBy)} still passed.$hint"
+    // Tests skipped by an assumption or @Disabled are no kill and are not told apart from the ones that ran.
+    val ran = result.coveredBy?.takeIf { it.isNotEmpty() }?.let { "no test in ${passed(it)} failed" }
+    return "$phrase; ${ran ?: "no test that ran failed"}.$hint"
 }
 
-private fun passed(coveredBy: List<String>?): String =
+private fun passed(coveredBy: List<String>): String =
     when {
-        coveredBy.isNullOrEmpty() -> "every test class that ran"
         coveredBy.size == 1 -> coveredBy.single()
         coveredBy.size > MAX_NAMED_TESTS ->
             coveredBy.take(MAX_NAMED_TESTS).joinToString(", ") + " and ${coveredBy.size - MAX_NAMED_TESTS} more"

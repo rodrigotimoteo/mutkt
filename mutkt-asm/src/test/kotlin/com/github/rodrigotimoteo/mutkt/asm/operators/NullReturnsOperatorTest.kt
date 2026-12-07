@@ -81,8 +81,10 @@ private val SOURCE =
     fun anyOrUnit(a: Boolean): Any? = if (a) "x" else Unit
     val unitBlock: suspend () -> Unit = { println("s") }
     val textBlock: suspend () -> String = { "s" }
-    class Person(val name: String?)
-    class Named(val name: String)
+    val unknownBlock: suspend () -> Any? = { System.getenv("X") }
+    fun nullableBlock(c: Boolean): suspend () -> String? = { if (c) "a" else null }
+    class Person(val raw: String?) { val name: String? get() = raw }
+    class Named(val raw: String) { val name: String get() = raw }
     """.trimIndent()
 
 class NullReturnsOperatorTest {
@@ -260,9 +262,28 @@ class NullReturnsOperatorTest {
     }
 
     @Test
-    fun `a suspend lambda returning a value is still a site`() {
-        val block = classes.getValue("SourceKt\$textBlock\$1")
-        val found = discover(block, NullReturnsOperator).single { it.methodName == "invokeSuspend" }
+    fun `a suspend lambda returning a constant is not a site`() {
+        val found = discover(classes.getValue("SourceKt\$textBlock\$1"), NullReturnsOperator, hierarchy = classpath)
+
+        assertEquals(emptyList<Any>(), found.filter { it.methodName == "invokeSuspend" })
+    }
+
+    @Test
+    fun `a suspend lambda that returns a constant or null on its branches is still a site`() {
+        val block = classes.getValue("SourceKt\$nullableBlock\$1")
+        val found = discover(block, NullReturnsOperator, hierarchy = classpath)
+
+        assertEquals(true, found.any { it.methodName == "invokeSuspend" })
+    }
+
+    @Test
+    fun `a suspend lambda returning a value of unknown nullability is still a site`() {
+        val block = classes.getValue("SourceKt\$unknownBlock\$1")
+        val found =
+            discover(block, NullReturnsOperator, hierarchy = classpath).single {
+                it.methodName ==
+                    "invokeSuspend"
+            }
 
         assertEquals("", verify(mutate(block, NullReturnsOperator, found, classpath)))
     }

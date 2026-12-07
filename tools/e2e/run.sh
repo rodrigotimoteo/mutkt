@@ -21,9 +21,10 @@ json() { python3 -I "$e2e/e2e.py" "$@"; }
 fields=$(json fields "$corpus" ${only:+"$only"})
 mkdir -p "$cache/repos" "$cache/logs"
 
-echo "Publishing MutKt 0.0.0-e2e to $local_repo"
+version=${MUTKT_E2E_VERSION:-0.0.0-e2e}
+echo "Publishing MutKt $version to $local_repo"
 env -u ORG_GRADLE_PROJECT_signingInMemoryKey "$root/gradlew" -p "$root" -q publishAllPublicationsToCentralRepository \
-  -Pmutkt.version=0.0.0-e2e "-Pmutkt.publishUrl=file://$local_repo"
+  "-Pmutkt.version=$version" "-Pmutkt.publishUrl=file://$local_repo"
 
 # Checks out the pinned commit into a clean tree, keeping build outputs so reruns stay incremental.
 checkout() {
@@ -58,7 +59,7 @@ run_repo() {
   local built=true
   (cd "$dir" && JAVA_HOME=$java_home ./gradlew --no-scan --dependency-verification lenient \
     --init-script "$e2e/mutkt-e2e.init.gradle" \
-    "-Dmutkt.e2e.repo=file://$local_repo" "-Dmutkt.e2e.entry=$cache/logs/$name.entry.json" \
+    "-Dmutkt.e2e.repo=file://$local_repo" "-Dmutkt.e2e.version=$version" "-Dmutkt.e2e.entry=$cache/logs/$name.entry.json" \
     ${gradle_args[@]+"${gradle_args[@]}"} "$task") >>"$log" 2>&1 || built=false
   # Scans carry the user name, host name and paths: one that got out anyway must not go unnoticed.
   if grep -Eq 'Publishing build scan|gradle\.com/s/' "$log"; then

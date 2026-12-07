@@ -71,8 +71,16 @@ public class RunMutationAnalysis(
         val timeout = config.timeout
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
         val bound = timeout.ceiling()
-        val unmutated = unmutated(targets, mutants)
-        val extra = RunExtras(config.since?.ref, scope.notChanged, generator.skipped, scope.sample)
+        val unmutated = unmutated(targets, scope.classesWithSites())
+        val extra =
+            RunExtras(
+                config.since?.ref,
+                scope.notChanged,
+                generator.skipped,
+                scope.sample,
+                scope.sampledOut,
+                config.describe(classes),
+            )
         if (mutants.isEmpty()) {
             if (targets.isNotEmpty()) {
                 onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
@@ -95,17 +103,15 @@ public class RunMutationAnalysis(
     }
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
-    // run never analysed.
+    // run never analysed. A class whose sites were all sampled out has sites, so it is not listed.
     private fun unmutated(
         targets: List<ClassFile>,
-        mutants: List<Mutant>,
-    ): List<UnmutatedClass> {
-        val mutated = mutants.mapTo(HashSet()) { it.className }
-        return targets
+        mutated: Set<String>,
+    ): List<UnmutatedClass> =
+        targets
             .filter { it.name !in mutated }
             .sortedBy { it.name }
             .mapNotNull { target -> generator.sourceFile(target)?.let { UnmutatedClass(target.name, it) } }
-    }
 
     // Results are keyed by discovery index so completion order never leaks into the report. With a time budget the
     // mutants start class by class in turn, and a mutant not started when the budget is spent is left out.

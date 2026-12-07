@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.asm.filters
 
 import org.objectweb.asm.tree.AbstractInsnNode
+import org.objectweb.asm.tree.LocalVariableNode
 import org.objectweb.asm.tree.MethodNode
 
 internal fun realBefore(insn: AbstractInsnNode): AbstractInsnNode? =
@@ -11,6 +12,30 @@ internal fun realAfter(insn: AbstractInsnNode): AbstractInsnNode? =
 
 internal const val FUNCTION_MARKER = "\$i\$f\$"
 internal const val LAMBDA_MARKER = "\$i\$a\$"
+
+// A lambda marker reads `$i$a$-<callee>-<enclosing class>$<function>$<n>`.
+internal fun lambdaCallee(lambda: LocalVariableNode) =
+    lambda.name
+        .removePrefix(LAMBDA_MARKER)
+        .removePrefix("-")
+        .substringBefore('-')
+
+/**
+ * The lambda markers of calls to a function without a `$i$f$` marker of its own in the method: kotlinc leaves
+ * none for an @InlineOnly function of the standard library, and always one for any other inline function.
+ */
+internal fun inlineOnlyLambdas(method: MethodNode): List<LocalVariableNode> {
+    val vars = method.localVariables.orEmpty()
+    val marked =
+        vars
+            .filter {
+                it.name.startsWith(
+                    FUNCTION_MARKER,
+                )
+            }.map { it.name.removePrefix(FUNCTION_MARKER) }
+            .toSet()
+    return vars.filter { it.name.startsWith(LAMBDA_MARKER) && lambdaCallee(it) !in marked }
+}
 
 /**
  * True for the method of a user-defined inline function itself. Its own marker `$i$f$<name>` runs to the end of

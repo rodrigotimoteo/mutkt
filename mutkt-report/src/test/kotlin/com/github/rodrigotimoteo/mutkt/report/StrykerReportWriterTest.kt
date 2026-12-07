@@ -150,16 +150,16 @@ class StrykerReportWriterTest {
     }
 
     @Test
-    fun `a survivor's status reason names the change and the tests that passed, then its operator's hint`() {
+    fun `a survivor's status reason names the change and the tests that ran, then its operator's hint`() {
         val reasons = byDescription(render(fixtureReport(dir)), "statusReason")
 
         assertEquals(
-            "The `>` / `<=` test was negated; demo.MaxTest and demo.CalcTest still passed. " +
+            "The `>` / `<=` test was negated; no test in demo.MaxTest and demo.CalcTest failed. " +
                 "Hint: no test checks what happens on both sides of the condition.",
             reasons["if_icmple -> if_icmpgt"],
         )
         assertEquals(
-            "No debug info; every test class that ran still passed. Hint: no test asserts on the computed value.",
+            "No debug info; no test that ran failed. Hint: no test asserts on the computed value.",
             reasons["No debug info"],
         )
         assertEquals(
@@ -175,7 +175,7 @@ class StrykerReportWriterTest {
         val report = fixture.copy(results = fixture.results.map { it.copy(coveredBy = tests) })
 
         assertEquals(
-            "The `>` / `<=` test was negated; a.ATest, a.BTest, a.CTest and 2 more still passed. " +
+            "The `>` / `<=` test was negated; no test in a.ATest, a.BTest, a.CTest and 2 more failed. " +
                 "Hint: no test checks what happens on both sides of the condition.",
             byDescription(render(report), "statusReason")["if_icmple -> if_icmpgt"],
         )

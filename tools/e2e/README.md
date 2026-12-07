@@ -13,13 +13,15 @@ Needs macOS (`/usr/libexec/java_home` picks each repo's `jdk`), git, `python3`, 
 
 ## What a run does
 
-1. Publishes the plugin and its modules at version `0.0.0-e2e` to `build/e2e-repo` with the repository's own wrapper, unsigned.
+1. Publishes the plugin and its modules at version `$MUTKT_E2E_VERSION` (default `0.0.0-e2e`) to `build/e2e-repo` with the repository's own wrapper, unsigned. A fix worktree sets its own version so its publish does not replace the artifact a frozen corpus run resolves.
 2. For each repo: fetches its pinned `commit` into `~/.cache/mutkt-e2e/repos/<name>` (`MUTKT_E2E_CACHE` moves the cache), checks it out over any local changes and removes untracked files; ignored files such as `build/` stay, so reruns are incremental.
 3. Runs `<module>:mutkt` from the repo's directory with its own `gradlew`, `JAVA_HOME` set from `jdk`, `--dependency-verification lenient` (MutKt's artifacts are in no repo's verification metadata), the init script `mutkt-e2e.init.gradle` and the entry's optional `gradleArgs`. Gradle's output goes to `~/.cache/mutkt-e2e/logs/<name>.log`.
 
 `gradleArgs` is an array of extra Gradle arguments for every Gradle call on that repo, such as `["-PossrhToken=unused"]` for a build script that reads a publishing property at configuration time. Values are placeholders, never credentials; each must be a non-empty single-line string.
 4. Checks `<module dir>/build/reports/mutkt/mutation-report.json`: the entry's `moduleDir`, or the module path with `:` read as `/` with `e2e.py check`.
 5. Prints a table with one PASS or FAIL line per repo and the broken expectations under it, and exits 1 when any repo fails. A repo that fails (checkout, patch, build or check) does not stop the run.
+
+The version isolates only the published artifact. Checkouts and logs under `MUTKT_E2E_CACHE` are shared too: a run resets each cached checkout to its pinned commit and rewrites its log. A worktree that runs the corpus next to a frozen run needs its own `MUTKT_E2E_CACHE`.
 
 ## Build scans
 
@@ -30,7 +32,7 @@ The runner never publishes a build scan: scans carry the user name, host name an
 The init script changes only the main build, never an included build (whose exclusive repository content would reject an added buildscript repository). It adds `build/e2e-repo`, the Plugin Portal, Google and Maven Central to `pluginManagement`. Then, by the entry's `apply`:
 
 - `init-script`: adds `mutkt-gradle` to the root project's buildscript classpath and applies MutKt by id to `module` once its Java or Android plugin is applied. It never reads another project's model, so it works under isolated projects.
-- `patch`: applies `patch` (a path relative to the corpus file) with `git apply`; the patch adds `id("io.github.rodrigotimoteo.mutkt") version "0.0.0-e2e"` to the module's `plugins { }` block.
+- `patch`: applies `patch` (a path relative to the corpus file) with `git apply`; the patch adds `id("io.github.rodrigotimoteo.mutkt") version "0.0.0-e2e"` to the module's `plugins { }` block. The init script pins that version to `$MUTKT_E2E_VERSION` with `eachPlugin`, so the patch needs no edit per version.
 
 Both modes then set the entry's `mutkt` values (`targetClasses`, `threads`, `timeoutMs`, `operators`), `variant`, and `engines` from `tests`: `jupiter` is `junit-jupiter`, `vintage` and `robolectric` are `junit-vintage`, `kotest` is `kotest`.
 

@@ -30,6 +30,7 @@ public class ConsoleReportWriter(
 ) : ReportWriter {
     override fun write(report: MutationReport) {
         out.appendLine("Mutation report")
+        runLine(report)?.let { out.appendLine(it) }
         out.appendLine("Mutants: ${report.results.size}${if (report.reused == 0) "" else " (${report.reused} reused)"}")
         MutantStatus.entries.forEach { status ->
             val count = report.results.count { it.status == status }
@@ -42,6 +43,8 @@ public class ConsoleReportWriter(
         noise(report)?.let { out.appendLine(it) }
         report.deadlineCap?.let { out.appendLine(deadlineWarning(it)) }
         report.sample?.let { out.appendLine(sampleLine(report, it)) }
+        sampledOutLine(report)?.let { out.appendLine(it) }
+        unmatchedLine(report)?.let { out.appendLine(it) }
         report.budget?.takeIf { it.notEvaluated > 0 }?.let { out.appendLine(budgetLine(report, it)) }
         report.since?.let { out.appendLine("Classes not changed since $it: ${report.notChanged}") }
         if (excludedTestClasses > 0) {

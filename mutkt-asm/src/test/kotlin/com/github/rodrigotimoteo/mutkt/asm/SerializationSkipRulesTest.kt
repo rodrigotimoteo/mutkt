@@ -98,7 +98,7 @@ class SerializationSkipRulesTest {
         assertTrue(user.any { it.startsWith("write\$Self") })
         assertTrue(user.any { it.startsWith("<init>") && "SerializationConstructorMarker" in it })
         val userMutable = mutable.filter { it.startsWith("User.") }.sorted()
-        assertEquals(listOf("User.adult()Z", "User.getAge()I", "User.getName()Ljava/lang/String;"), userMutable)
+        assertEquals(listOf("User.adult()Z"), userMutable)
     }
 
     @Test
