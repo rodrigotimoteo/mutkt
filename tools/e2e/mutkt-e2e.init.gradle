@@ -5,11 +5,14 @@
 import groovy.json.JsonSlurper
 
 def repo = System.getProperty('mutkt.e2e.repo')
+def version = System.getProperty('mutkt.e2e.version')
+if (!version) throw new GradleException('mutkt.e2e.version is not set: run tools/e2e/run.sh')
 def entry = new JsonSlurper().parse(new File(System.getProperty('mutkt.e2e.entry')))
 def pluginId = 'io.github.rodrigotimoteo.mutkt'
 def engineIds = [jupiter: 'junit-jupiter', vintage: 'junit-vintage', robolectric: 'junit-vintage', kotest: 'kotest']
 
-// Patch mode resolves MutKt through the plugins DSL, so the settings need the local repository too.
+// Patch mode resolves MutKt through the plugins DSL, so the settings need the local repository too. The patch pins
+// a placeholder version; eachPlugin replaces it with this run's version.
 beforeSettings { settings ->
     if (settings.gradle.parent != null) return
     def repositories = settings.pluginManagement.repositories
@@ -17,6 +20,9 @@ beforeSettings { settings ->
     repositories.gradlePluginPortal()
     repositories.google()
     repositories.mavenCentral()
+    settings.pluginManagement.resolutionStrategy.eachPlugin { details ->
+        if (details.requested.id.id == pluginId) details.useVersion(version)
+    }
 }
 
 // Every project's plugin scope inherits the root buildscript classpath, so the module can apply MutKt by id. AGP
@@ -27,7 +33,7 @@ if (entry.apply == 'init-script') {
         root.buildscript.repositories.maven { url = repo }
         root.buildscript.repositories.google()
         root.buildscript.repositories.mavenCentral()
-        root.buildscript.dependencies.add('classpath', 'io.github.rodrigotimoteo:mutkt-gradle:0.0.0-e2e')
+        root.buildscript.dependencies.add('classpath', "io.github.rodrigotimoteo:mutkt-gradle:${version}")
     }
 }
 
