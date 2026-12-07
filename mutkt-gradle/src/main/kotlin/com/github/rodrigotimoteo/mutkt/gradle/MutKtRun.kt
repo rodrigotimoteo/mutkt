@@ -41,7 +41,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
     val dependencies = testRuntimeClasspath.files.filterNot { it in classDirs }.map(File::toPath)
     val testShapes = testClassShapes(DirectoryClassSource(tests.dir).classes())
     val leftOut = testClassesLeftOut(tests.dir)
-    checkTestFilterMatches(testShapes, leftOut)
+    checkTestSelection(testShapes, leftOut)
     val config = analysisConfig(DirectoryClassSource(production.dir))
     val history = historyReuse(production, projectClasses, testShapes, dependencies, config)
     val texts = ReportTexts()
@@ -205,7 +205,7 @@ internal fun MutKtTask.forkSettings(
     classpath = classpath,
     parallelism = parallelism,
     engineClasspath = engineClasspath(File(temporaryDir, "platform")),
-    engines = engines.get().toList(),
+    engines = selectedEngines(),
     includeTags = includeTags.get().toList(),
     excludeTags = excludeTags.get().toList(),
     includeTests = includeTests.get(),

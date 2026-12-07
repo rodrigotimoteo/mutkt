@@ -4,7 +4,7 @@
 
 - JDK 17 or 21, Gradle 8.11 or later, including 9.x. The `test` task must run on Java 17 or newer too: a JDK 8 or 11 test toolchain fails `mutkt` with a message naming its version.
 - The `java`, `kotlin("jvm")` or an Android plugin (AGP 8.4 to 9.x, see [Android](#android)); MutKt fails the build without one.
-- Tests on the JUnit Platform. Jupiter runs by default; JUnit 4 tests need `engines = setOf("junit-vintage")` ([faq](faq.md#junit-4-cannot-create-launcher-without-at-least-one-testengine)).
+- Tests on the JUnit Platform. Unset `engines` runs every engine on the test runtime classpath; a JVM build with JUnit 4 and no engine needs `engines = setOf("junit-vintage")` ([faq](faq.md#junit-4-cannot-create-launcher-without-at-least-one-testengine)).
 - The configuration cache and isolated projects are supported ([faq](faq.md#does-mutkt-work-with-isolated-projects)).
 - A green test suite: MutKt runs it once on the original classes first and stops if anything fails ([faq](faq.md#what-about-flaky-tests)). A module without test classes logs `No test classes, nothing to analyse` and writes no report, so the plugin can be applied to every subproject.
 

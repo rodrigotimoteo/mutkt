@@ -3,6 +3,9 @@ package com.github.rodrigotimoteo.mutkt.gradle
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.ModuleVersionIdentifier
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
 import java.io.File
@@ -19,18 +22,22 @@ private const val PLATFORM = "org.junit.platform"
 internal fun Project.missingPlatformLauncher(
     configuration: Provider<Configuration>,
     engines: Provider<Set<String>>,
+    android: Boolean = false,
 ): FileCollection {
     // Once per build: without the configuration cache Gradle queries the collection several times.
     val launcher =
         lazy {
             // The dependency graph, not the jars: probing files at configuration time would tie the configuration
             // cache to build outputs on the classpath.
-            val modules =
+            val components =
                 configuration
                     .get()
                     .incoming.resolutionResult.allComponents
-                    .mapNotNull { it.moduleVersion }
-            launcherVersion(modules, engines.get())?.let(::resolveLauncher).orEmpty()
+            val selected =
+                engines.get().ifEmpty {
+                    if (android && selectsVintageUnasked(components)) setOf(VINTAGE_ENGINE) else emptySet()
+                }
+            launcherVersion(components.mapNotNull { it.moduleVersion }, selected)?.let(::resolveLauncher).orEmpty()
         }
     return files(providers.provider { launcher.value })
 }
@@ -44,10 +51,27 @@ private fun launcherVersion(
         name: String,
     ) = modules.firstOrNull { it.group == group && it.name == name }
     // MutKt supplies a missing vintage engine of its own version, which runs only on the bundled Platform.
-    val suppliedVintage = "junit-vintage" in engines && has("org.junit.vintage", "junit-vintage-engine") == null
+    val suppliedVintage = VINTAGE_ENGINE in engines && has("org.junit.vintage", "junit-vintage-engine") == null
     if (suppliedVintage || has(PLATFORM, "junit-platform-launcher") != null) return null
     return has(PLATFORM, "junit-platform-engine")?.version
 }
+
+// selectedEngines() on Android, told from the graph: JUnit 4, no Jupiter API and no engine. An engine is a module that
+// depends on the engine API and is not the Platform's own (the launcher depends on it too); a BOM only constrains it.
+private fun selectsVintageUnasked(components: Set<ResolvedComponentResult>): Boolean {
+    val modules = components.mapNotNull { it.moduleVersion }.map { "${it.group}:${it.name}" }
+    return "junit:junit" in modules &&
+        "org.junit.jupiter:junit-jupiter-api" !in modules &&
+        components.none { it.isEngine() }
+}
+
+private fun ResolvedComponentResult.isEngine() =
+    id is ModuleComponentIdentifier &&
+        moduleVersion?.group != PLATFORM &&
+        dependencies.filterIsInstance<ResolvedDependencyResult>().any {
+            val target = it.selected.moduleVersion
+            !it.isConstraint && target?.group == PLATFORM && target.name == "junit-platform-engine"
+        }
 
 private fun Project.resolveLauncher(version: String): Set<File> {
     val notation = "$PLATFORM:junit-platform-launcher:$version"

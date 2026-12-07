@@ -38,7 +38,7 @@ internal fun MutKtTask.historyReuse(
         RunFingerprint(
             pluginVersion = pluginCode(digests),
             operators = operators.get(),
-            engines = engines.get(),
+            engines = selectedEngines().toSet(),
             includeTags = includeTags.get(),
             excludeTags = excludeTags.get(),
             timeout = config.timeout.limit,

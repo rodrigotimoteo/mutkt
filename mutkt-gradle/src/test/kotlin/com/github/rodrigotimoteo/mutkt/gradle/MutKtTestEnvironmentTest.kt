@@ -20,6 +20,7 @@ class MutKtTestEnvironmentTest {
 
     private fun forkEnvironment(): Map<String, String> {
         val staged = Staged(Path.of("main"), emptyMap())
+        task.engines.set(setOf("junit-jupiter"))
         return task.forkSettings(staged, staged, emptyList(), 1, emptySet()).environment
     }
 

@@ -1,7 +1,5 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
-import com.github.rodrigotimoteo.mutkt.application.ClassFilters
-import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.NoTestsRanException
 import com.github.rodrigotimoteo.mutkt.junit.platformEngines
 import org.gradle.api.GradleException
@@ -14,7 +12,7 @@ internal fun MutKtTask.noTestsFailure(
     shapes: TestClassShapes,
     leftOut: Set<String>,
 ): GradleException {
-    val globs = ClassFilters(includeTests.get().map(::Glob), excludeTests.get().map(::Glob))
+    val globs = testClassGlobs()
     val classes = shapes.runnable
     // Each setting narrows what the previous ones left; the one that leaves nothing is the cause.
     val byGlobs = classes.filter(globs::acceptsClass)
@@ -58,7 +56,7 @@ private fun MutKtTask.enginesCause(): String {
         }
     val tags = setting("includeTags", includeTags.get()) + setting("excludeTags", excludeTags.get())
     val tagNote = if (tags.isEmpty()) "" else "; ${tags.joinToString(" and ")} can also leave out every test"
-    return "the engines setting runs ${engines.get().sorted().joinToString()}, which found no test; the test " +
+    return "the engines setting runs ${selectedEngines().sorted().joinToString()}, which found no test; the test " +
         "runtime classpath $registered: set engines to the ids of the engines your tests use$tagNote"
 }
 
