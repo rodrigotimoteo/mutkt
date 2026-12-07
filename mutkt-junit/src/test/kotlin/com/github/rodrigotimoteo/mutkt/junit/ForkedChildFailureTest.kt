@@ -63,6 +63,15 @@ class ForkedChildFailureTest {
         assertKilledBy("JVM exit 3", pool(PLAIN_CALC_TEST).run(mutantOf(), exit, 60.seconds))
     }
 
+    // A child too short of memory to send its OutOfMemory frame ends with this code alone.
+    @Test
+    fun `a child that exits with the out of memory status is an error, not a kill`() {
+        val body = "Runtime.getRuntime().halt(117); return 0"
+        val halt = mutantBytes("class Calc { fun add(a: Int, b: Int): Int { $body } }")
+        val outcome = pool(PLAIN_CALC_TEST).run(mutantOf(), halt, 60.seconds)
+        assertEquals(Outcome.LoadError("the test JVM ran out of memory"), outcome)
+    }
+
     // The first line, before the output tail, is what an ERROR's statusReason shows.
     private fun assertFirstLineNames(
         error: IllegalStateException,
