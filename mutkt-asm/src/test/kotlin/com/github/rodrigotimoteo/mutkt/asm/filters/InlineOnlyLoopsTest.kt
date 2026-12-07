@@ -25,6 +25,11 @@ class InlineOnlyLoopsTest {
             fun viaMaxOfComparable(l: List<String>, n: Int) = l.maxOf { if (it.length > n) "a" else "b" }
             fun viaSumOf(l: List<String>, n: Int) = l.sumOf { if (it.length > n) 1 else 0 }
             fun viaRepeat(n: Int) = repeat(n) { if (it > 2) println(it) }
+            fun beside(l: List<Int>, ys: List<Int>): Int {
+                var s = 0
+                for (y in ys) { if (y > 1) s += y }
+                return s + (l.minOfOrNull { it * 2 } ?: 0)
+            }
             """.trimIndent(),
         ).getValue("SourceKt")
 
@@ -102,6 +107,21 @@ class InlineOnlyLoopsTest {
 
         assertEquals(before, stays("viaMaxOf"))
         assertEquals(before, stays("viaMinOf"))
+    }
+
+    // minOfOrNull and maxOfOrNull are not in the list: a loop of the project beside one is not touched.
+    @Test
+    fun `a loop of the project beside minOfOrNull keeps its sites`() {
+        val kept = stays("beside")
+
+        assertEquals(
+            listOf("NegateConditionals if_icmple -> if_icmpgt"),
+            kept.filter { it.startsWith("NegateConditionals if_icmp") },
+        )
+        assertEquals(
+            listOf("NegateConditionals ifeq -> ifne", "NegateConditionals ifeq -> ifne"),
+            kept.filter { it.startsWith("NegateConditionals ifeq") },
+        )
     }
 
     @Test
