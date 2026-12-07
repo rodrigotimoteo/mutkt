@@ -23,5 +23,5 @@ internal data class BuildInfo(
 /** What the report says about the run of this task: the build and the settings that shape the results. */
 internal fun MutKtTask.runInfo(): RunInfo =
     BuildInfo.read().let { build ->
-        RunInfo(build.version, build.commit, engines.get().sorted(), (this as? MutKtAndroidTask)?.variant?.orNull)
+        RunInfo(build.version, build.commit, selectedEngines().sorted(), (this as? MutKtAndroidTask)?.variant?.orNull)
     }

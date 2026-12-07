@@ -6,6 +6,10 @@ import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.writeBytes
 
 class TestClassShapesTest {
     private val shapes =
@@ -35,11 +39,66 @@ class TestClassShapesTest {
     }
 
     @Test
+    fun `maps JUnit 4 tests and spec library classes to the engine that discovers them, abstract ones excluded`(
+        @TempDir library: Path,
+    ) {
+        val stub = compileKotlin("package io.kotest.core.spec.style\nabstract class BehaviorSpec")
+        stub.forEach { (name, bytes) ->
+            library.resolve(name.replace('.', '/') + ".class").also { it.parent.createDirectories() }.writeBytes(bytes)
+        }
+        val specs = compileKotlin(SPECS, inheritClassPath = true, classpath = listOf(library))
+
+        val engines = testClassShapes(specs.map { (name, bytes) -> ClassFile(name, bytes) }).specEngines
+
+        assertEquals(
+            mapOf(
+                "demo.CartSpec" to "kotest",
+                "demo.BaseSpec" to "kotest",
+                "demo.PricingSpec" to "kotest",
+                "demo.LegacyTest" to "junit-vintage",
+            ),
+            engines,
+        )
+    }
+
+    @Test
+    fun `names the classes that declare or inherit a Jupiter test, abstract ones excluded`() =
+        assertEquals(
+            setOf("demo.CalcTest", "demo.OtherTest", "demo.OuterTest", "demo.OuterTest\$Inner"),
+            shapes.jupiter,
+        )
+
+    @Test
     fun `inner classes are nested, static nested classes are not`() {
         assertEquals(setOf("demo.OuterTest\$Inner"), shapes.nested)
     }
 
     private companion object {
+        val SPECS =
+            """
+            package demo
+
+            class CartSpec : io.kotest.core.spec.style.BehaviorSpec()
+
+            open class BaseSpec : io.kotest.core.spec.style.BehaviorSpec()
+
+            class PricingSpec : BaseSpec()
+
+            class LegacyTest {
+                @org.junit.Test
+                fun legacy() = Unit
+            }
+
+            abstract class AbstractSpec : io.kotest.core.spec.style.BehaviorSpec()
+
+            abstract class AbstractLegacyTest {
+                @org.junit.Test
+                fun legacy() = Unit
+            }
+
+            class Helper
+            """.trimIndent()
+
         val SOURCE =
             """
             package demo

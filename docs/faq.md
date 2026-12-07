@@ -164,7 +164,7 @@ Yes, including inline mocking. Measured on JDK 17 and 21 with MockK 1.14 mocking
 
 ## Does Kotest work?
 
-Yes. Every run gets a fresh class loader, so Kotest would scan the whole classpath for its project config and `@AutoScan` extensions in every run, which on a large classpath takes longer than the preparation limit. When Kotest is on the test runtime classpath, MutKt turns those scans off in its child JVMs (`kotest.framework.classpath.scanning.config.disable`, `kotest.framework.classpath.scanning.autoscan.disable`) and names the project config it finds among the test classes and the class directories of the test runtime classpath in `kotest.framework.config.fqn`.
+Yes, with the Kotest engine on the test runtime classpath: `engines`, unset, selects it next to Jupiter, and a run warns when Kotest specs are in the test classes but `engines` leaves Kotest out. Every run gets a fresh class loader, so Kotest would scan the whole classpath for its project config and `@AutoScan` extensions in every run, which on a large classpath takes longer than the preparation limit. When Kotest is on the test runtime classpath, MutKt turns those scans off in its child JVMs (`kotest.framework.classpath.scanning.config.disable`, `kotest.framework.classpath.scanning.autoscan.disable`) and names the project config it finds among the test classes and the class directories of the test runtime classpath in `kotest.framework.config.fqn`.
 
 - The config scan stays on when there are several project configs or a dependency jar has a class that refers to `AbstractProjectConfig` (a project config held by a dependency cannot be named).
 - The `@AutoScan` scan stays on when a test class, class directory or dependency jar has an `@AutoScan` class.
@@ -172,7 +172,7 @@ Yes. Every run gets a fresh class loader, so Kotest would scan the whole classpa
 
 ## JUnit 4: "Cannot create Launcher without at least one TestEngine"
 
-MutKt runs the tests through the JUnit Platform, and a JUnit 4 build (`useJUnit()`, AGP's default) has no Platform engine. Select the vintage engine:
+MutKt runs the tests through the JUnit Platform, and a JUnit 4 build (`useJUnit()`, AGP's default) has no Platform engine. On Android, unset `engines` then selects the vintage engine; elsewhere the task fails with `has JUnit 4: set engines = setOf("junit-vintage")`. Select the vintage engine:
 
 ```kotlin
 mutkt { engines = setOf("junit-vintage") }

@@ -9,7 +9,7 @@ P5 adds Android unit-test support (ROD-125, ROD-126..129). The owner fixed the s
 ## Decision
 
 - **Activation.** `io.github.rodrigotimoteo.mutkt` reacts to `com.android.application` and `com.android.library` through `pluginManager.withPlugin`. The task stays `mutkt`; the JVM wiring is unchanged.
-- **One variant.** DSL `mutkt { variant = "debug" }` (convention `debug`). The `onVariants` callback records each variant; the name check runs in an `afterEvaluate`, after the build script ran. If no variant has that name, or it has no unit-test component (`(variant as? HasUnitTest)?.unitTest == null`), the build fails with one message that lists the variant names.
+- **One variant.** DSL `mutkt { variant = "debug" }` (convention `debug`, superseded: see "Amended 2026-12-07"). The `onVariants` callback records each variant; the name check runs in an `afterEvaluate`, after the build script ran. If no variant has that name, or it has no unit-test component (`(variant as? HasUnitTest)?.unitTest == null`), the build fails with one message that lists the variant names.
 - **Supported range: AGP 8.4.0 through the latest 9.x**, on Gradle 8.x and 9.x and JDK 17+. AGP 8.4 needs Gradle 8.6+.
 - **Gradle 9 first.** AGP 9 needs Gradle 9.1+. Gradle 9 support for the JVM plugin is a separate 0.5.0 task, done before the Android work, and that task amends [0005](0005-support-matrix.md).
 - **Dependency.** `compileOnly` `com.android.tools.build:gradle-api:8.4.2` (the minimum, catalog entry `agp-api`) in `mutkt-gradle` only; the build adds the `google()` repository. We never compile against a newer AGP than the floor.
@@ -103,3 +103,7 @@ A dedicated CI job (`android`) runs `agpTest` on these cells with the runner's A
 - One `compileOnly` dependency and the `google()` repository in `mutkt-gradle`; no new published module, no runtime dependency on AGP.
 - Android runs use the same task, worker and reports as JVM runs; only the inputs differ.
 - Raising the AGP floor or adding instrumented tests needs a new ADR.
+
+## Amended 2026-12-07
+
+`variant` has no `debug` convention any more. Unset, it is the only enabled variant of the `debug` build type (`debug` without flavors, `fossDebug` with one flavor `foss`), because a flavored build has no variant named `debug` and failed until configured. Several debug variants fail the build with the line to set.
