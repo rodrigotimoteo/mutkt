@@ -22,6 +22,10 @@ internal abstract class MutKtAndroidTask : MutKtTask() {
     @get:Internal
     abstract val buildDirectory: DirectoryProperty
 
+    // Named in the report only; a different variant has different classes, which are inputs.
+    @get:Internal
+    abstract val variant: Property<String>
+
     // Set when the task graph is ready; unset when the build did not run the graph callback.
     @get:Internal
     abstract val testTaskInGraph: Property<Boolean>

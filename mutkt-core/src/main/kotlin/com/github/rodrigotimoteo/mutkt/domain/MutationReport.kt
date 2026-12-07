@@ -10,7 +10,8 @@ public const val LOG_ONLY_RULE: String = "log-only"
  * filters and skip rules left out, by rule name (log-only sites under [LOG_ONLY_RULE]); [notChanged] counts the target
  * classes a change-scoped run left out because their file did not change since the git ref [since]. [sample] is set
  * when sampling dropped mutants, [budget] when the run had a time budget: mutants it left unstarted are in no result
- * and so not in the [score].
+ * and so not in the [score]. [sampledOut] lists the classes sampling left mutants out of, so a class whose sites were
+ * all sampled out reads apart from one without sites ([unmutated]); [info] describes the run.
  */
 public data class MutationReport(
     val results: List<MutantResult>,
@@ -23,6 +24,8 @@ public data class MutationReport(
     val notChanged: Int = 0,
     val sample: Sample? = null,
     val budget: TimeBudget? = null,
+    val sampledOut: List<SampledOutClass> = emptyList(),
+    val info: RunInfo = RunInfo(),
 ) {
     /** (KILLED + TIMEOUT) / (total - ERROR) as a fraction; null when nothing is scorable (empty or only ERROR). */
     val score: Double? =

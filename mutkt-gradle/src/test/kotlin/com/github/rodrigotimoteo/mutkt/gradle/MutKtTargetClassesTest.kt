@@ -42,6 +42,12 @@ class MutKtTargetClassesTest {
         assertEquals(TaskOutcome.SUCCESS, result.task(":mutkt")?.outcome, result.output)
         assertTrue("com.exmaple.* matched 0 classes" in result.output, result.output)
         assertTrue("Mutants: 0" !in project.report.readText(), project.report.readText())
+        assertTrue(
+            "targetClasses matched no class: com.exmaple.*" in project.report.readText(),
+            project.report.readText(),
+        )
+        val json = project.report.resolveSibling("mutation-report.json").readText()
+        assertTrue("\"unmatchedTargetClasses\": [\n      \"com.exmaple.*\"\n    ]" in json, json)
     }
 
     private companion object {

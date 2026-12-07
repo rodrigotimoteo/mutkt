@@ -134,13 +134,11 @@ private fun MutKtTask.reportWriter(
 ): ReportWriter {
     val lookup = FileSourceLookup(sourceDirs.files.map(File::toPath))
     val paths = repositoryPaths(lookup, Path.of(repositoryRoot.get()))
-    // Read from the plugin jar's manifest; classes run from a directory (the plugin's own tests) have no version.
-    val version = MutKtTask::class.java.`package`?.implementationVersion
     val writers =
         listOf(
             ConsoleReportWriter(texts.summary, lookup, excludedTestClasses(tests)),
             StrykerReportWriter(texts.json, texts.html, lookup),
-            SarifReportWriter(texts.sarif, version, paths),
+            SarifReportWriter(texts.sarif, BuildInfo.read().version, paths),
             MarkdownReportWriter(texts.markdown),
             GithubAnnotationWriter(texts.annotations, paths),
         )
@@ -172,6 +170,7 @@ private fun MutKtTask.analysisConfig(source: ClassSource) =
         sinceScope(),
         sampleRatio(),
         timeBudgetMinutes.orNull?.minutes,
+        runInfo(),
     )
 
 // Each generated class is excluded by its exact name, which escapes '$' like any other literal.

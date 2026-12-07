@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.asm
 import com.github.rodrigotimoteo.mutkt.asm.filters.AssertionGuardFilter
 import com.github.rodrigotimoteo.mutkt.asm.filters.ComposeFilter
 import com.github.rodrigotimoteo.mutkt.asm.filters.ContinuationFilter
+import com.github.rodrigotimoteo.mutkt.asm.filters.InlineOnlyIdioms
 import com.github.rodrigotimoteo.mutkt.asm.filters.InlinedClassFilter
 import com.github.rodrigotimoteo.mutkt.asm.filters.InlinedFinallyFilter
 import com.github.rodrigotimoteo.mutkt.asm.filters.ResumeMessageFilter
@@ -18,6 +19,7 @@ internal object SiteFilters {
             AssertionGuardFilter,
             ComposeFilter,
             ContinuationFilter,
+            InlineOnlyIdioms,
             InlinedClassFilter,
             InlinedFinallyFilter,
             ResumeMessageFilter,
