@@ -7,7 +7,9 @@ import org.gradle.api.Project
 /** The `timeoutMs` a build that does not set it gets: a floor that grows with the tests, see the DSL docs. */
 internal const val DEFAULT_TIMEOUT_MS = 60_000L
 
-/** Registers the `mutkt` extension and task: for the java plugin, one Android variant or one KMP JVM target. */
+internal const val MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
+
+/** Registers the `mutkt` extension and task: for one KMP JVM target, else one Android variant or the java plugin. */
 public class MutKtPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val mutkt = project.extensions.create("mutkt", MutKtExtension::class.java)
@@ -70,6 +72,5 @@ public class MutKtPlugin : Plugin<Project> {
 
     private companion object {
         val ANDROID_PLUGINS = listOf("com.android.application", "com.android.library")
-        const val MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
     }
 }

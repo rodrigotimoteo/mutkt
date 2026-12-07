@@ -11,18 +11,25 @@ import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
 
 /**
- * Registers the MutKt tasks for the variant the `variant` DSL names, reading the classes from AGP and the tests from
+ * Does nothing in a Kotlin Multiplatform module, whose JVM target gets the tasks (see [wireMultiplatform]). Otherwise
+ * registers the MutKt tasks for the variant the `variant` DSL names, reading the classes from AGP and the tests from
  * `testTask`, by default the variant's unit-test task; fails the build, once AGP created its variants, unless that
  * variant has unit tests.
  */
 internal fun Project.wireAndroid(extension: MutKtExtension) {
+    // Kotlin Multiplatform may be applied after AGP, so it is looked up again once the script has been evaluated.
+    val multiplatform = { pluginManager.hasPlugin(MULTIPLATFORM_PLUGIN) }
     // A value rather than a convention, so add() extends the defaults and set() replaces them.
-    extension.excludedClasses.addAll(ANDROID_GENERATED_CLASSES)
-    extension.testTask.convention(extension.variant.map(::unitTestTaskName))
+    extension.excludedClasses.addAll(
+        providers.provider { if (multiplatform()) emptyList() else ANDROID_GENERATED_CLASSES },
+    )
+    // Applied after AGP, Kotlin Multiplatform replaces this convention with its own.
+    if (!multiplatform()) extension.testTask.convention(extension.variant.map(::unitTestTaskName))
     val components = extensions.getByType(AndroidComponentsExtension::class.java)
     // Variant name to whether it has a unit-test component.
     val variants = mutableMapOf<String, Boolean>()
     components.onVariants(components.selector().all()) { variant: Variant ->
+        if (multiplatform()) return@onVariants
         val unitTest = (variant as? HasUnitTest)?.unitTest
         variants[variant.name] = unitTest != null
         if (unitTest != null && variant.name == extension.variant.get()) {
@@ -31,6 +38,7 @@ internal fun Project.wireAndroid(extension: MutKtExtension) {
     }
     // Registered after AGP's own afterEvaluate, which runs the onVariants callbacks.
     afterEvaluate {
+        if (multiplatform()) return@afterEvaluate
         val wanted = extension.variant.get()
         val problem =
             when (variants[wanted]) {

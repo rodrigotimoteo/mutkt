@@ -53,7 +53,7 @@ A build with several JVM targets and no `target` fails with `MutKt found several
 
 - The `main` compilation of the target: its own source set (`jvmMain`) and the common source sets it depends on (`commonMain`). Survivors in common code show their source.
 - Native, JS and wasm targets are not mutated. A project that has none but those fails with `MutKt needs a JVM target in the Kotlin Multiplatform plugin` and the names of its targets.
-- The Android target of a multiplatform library (`androidTarget()`) is not supported yet: MutKt skips it, so it needs a JVM target too.
+- The Android target of a multiplatform module (`androidTarget()`) is not supported yet. The rule for a module with both: `mutkt` and `mutktUpdateBaseline` belong to the JVM target, and the Android side (`com.android.library` or `com.android.application`) is left out, whatever the plugin order. `variant` is ignored, `testTask` defaults to `<target>Test` and the Android generated-class exclusions are not added. Code only the Android target compiles (`androidMain`) is not mutated, and a module without a JVM target fails with `MutKt needs a JVM target in the Kotlin Multiplatform plugin`.
 
 ## Plugin visibility
 
