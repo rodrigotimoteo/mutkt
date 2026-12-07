@@ -24,7 +24,7 @@ mkdir -p "$cache/repos" "$cache/logs"
 version=${MUTKT_E2E_VERSION:-0.0.0-e2e}
 echo "Publishing MutKt $version to $local_repo"
 env -u ORG_GRADLE_PROJECT_signingInMemoryKey "$root/gradlew" -p "$root" -q publishAllPublicationsToCentralRepository \
-  -Pmutkt.version=$version "-Pmutkt.publishUrl=file://$local_repo"
+  "-Pmutkt.version=$version" "-Pmutkt.publishUrl=file://$local_repo"
 
 # Checks out the pinned commit into a clean tree, keeping build outputs so reruns stay incremental.
 checkout() {
