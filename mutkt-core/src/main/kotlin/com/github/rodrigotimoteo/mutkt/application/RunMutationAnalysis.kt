@@ -181,11 +181,11 @@ public class RunMutationAnalysis(
                 Thread.currentThread().interrupt()
                 throw e
             } catch (e: Exception) {
-                val detail = cause(e.message?.takeIf(String::isNotBlank) ?: e.toString())
+                val detail = causeText(e.message?.takeIf(String::isNotBlank) ?: e.toString())
                 MutantResult(mutant, MutantStatus.ERROR, detail, coveredBy = covering)
             } catch (e: LinkageError) {
                 // The message of a LinkageError is often just a class name.
-                MutantResult(mutant, MutantStatus.ERROR, cause(e.toString()), coveredBy = covering)
+                MutantResult(mutant, MutantStatus.ERROR, causeText(e.toString()), coveredBy = covering)
             }
         return Keyed(result, key)
     }
@@ -212,14 +212,8 @@ public class RunMutationAnalysis(
 }
 
 private const val SHUTDOWN_WAIT_SECONDS = 5L
-private const val MAX_CAUSE = 200
-
-// A discovery failure's chain arrives as one LoadError line; it needs more room than a single cause.
-private const val MAX_LOAD_ERROR = 1000
 private const val UNTRUSTED_KILL =
     " killed the mutant but also fails on the original classes when run alone, so the kill is not trusted"
-
-private const val OUTPUT_MARKER = ". Last output:"
 
 // Workers must not outlive run(); the interrupt flag is restored so the caller still sees it.
 private fun ExecutorService.stopAndAwait() {
@@ -237,19 +231,6 @@ internal fun <T> Future<T>.getOrRethrowCause(): T =
     } catch (e: ExecutionException) {
         throw e.cause ?: e
     }
-
-// Stack traces stay out of the report: the first line names the cause.
-private fun cause(
-    text: String,
-    limit: Int = MAX_CAUSE,
-): String? =
-    text
-        .lineSequence()
-        .firstOrNull { it.isNotBlank() }
-        // The output tail of a crashed child is long and may hold paths; the exit state before it is the cause.
-        ?.substringBefore(OUTPUT_MARKER)
-        ?.trim()
-        ?.take(limit)
 
 // Tests of the suite reached a mutant only left-out classes reach, so it is not uncovered, just untested in this run.
 private fun untested(
@@ -299,6 +280,6 @@ private fun Outcome.toResult(
         Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, timeoutReason, coveredBy = covering)
         Outcome.NoTests -> MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList())
         is Outcome.LoadError ->
-            MutantResult(mutant, MutantStatus.ERROR, cause(message, MAX_LOAD_ERROR), coveredBy = covering)
+            MutantResult(mutant, MutantStatus.ERROR, loadErrorText(message), coveredBy = covering)
     }
 }
