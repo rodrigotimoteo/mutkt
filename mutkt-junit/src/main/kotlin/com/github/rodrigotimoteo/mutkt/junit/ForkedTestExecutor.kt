@@ -41,7 +41,7 @@ private const val TMPDIR = "java.io.tmpdir"
  * at a time and is reused. A child that times out is killed and replaced, which is what stops an endless loop.
  * A child that dies once the tests started is a kill by the mutant and is replaced (ADR 0002); one that dies
  * before, or cannot start, makes [run] throw with its exit code and last output lines.
- * [runIsolated] runs on a new child, which then takes an idle one's place in the pool.
+ * [baseline] and [runIsolated] run on a new child, which then takes an idle one's place in the pool.
  * A child whose memory is past its limits after a run (a run's class loader stays reachable while a library thread or
  * static holds it) is replaced too. With Robolectric on the classpath no child is reused (see [hasRobolectric]).
  * A reused child that runs out of memory, cannot find a class (a leak, a stale loader), fails discovery or fails on
@@ -122,7 +122,8 @@ public class ForkedTestExecutor(
                 }
             }
         try {
-            val result = onChild(deadline, "running the baseline") { ForkRequest.Baseline(it, probed) }
+            // Fresh: after a red probed baseline, a test that passes once per JVM would fail again in the same one.
+            val result = onChild(deadline, "running the baseline", fresh = true) { ForkRequest.Baseline(it, probed) }
             val elapsed = result.elapsedMillis.milliseconds
             result.skipped.forEach { log?.invoke(it) }
             return Baseline(result.outcome, elapsed, result.coverage, result.failures, result.traces, result.aborted)
