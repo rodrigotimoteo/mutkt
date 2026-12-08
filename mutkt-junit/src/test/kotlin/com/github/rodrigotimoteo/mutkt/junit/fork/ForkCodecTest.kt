@@ -256,7 +256,9 @@ class ForkCodecTest {
     }
 
     @Test
-    fun `a result that retires its child round-trips`() {
+    fun `a result that retires its child or reports it dirty round-trips`() {
+        val dirty = ForkReply.Result(Outcome.Survived, 7L, dirty = true)
+        assertEquals(dirty, roundTrip(dirty))
         val reply = ForkReply.Result(Outcome.Survived, 7L, retire = true)
         assertEquals(reply, roundTrip(reply))
     }

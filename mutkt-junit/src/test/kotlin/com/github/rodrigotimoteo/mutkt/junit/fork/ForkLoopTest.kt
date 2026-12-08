@@ -52,10 +52,13 @@ class ForkLoopTest {
         val buffer = ByteArrayOutputStream()
         runForkLoop(input(*requests), DataOutputStream(buffer), executor(), exposeMutant = {}) { retire }
         val stream = DataInputStream(ByteArrayInputStream(buffer.toByteArray()))
-        // Elapsed times vary; the baseline's own is checked through the executor.
+        // Elapsed times vary; the baseline's own is checked through the executor. Whether earlier runs' loaders are
+        // held depends on this JVM (a coverage agent keeps them), so ForkedDirtyChildTest checks that in a real child.
         return generateSequence { readReply(stream) }
-            .map { if (it is ForkReply.Result) it.copy(outcome = it.outcome.withoutCause(), elapsedMillis = 0) else it }
-            .toList()
+            .map {
+                if (it !is ForkReply.Result) return@map it
+                it.copy(outcome = it.outcome.withoutCause(), elapsedMillis = 0, dirty = false)
+            }.toList()
     }
 
     @Test
