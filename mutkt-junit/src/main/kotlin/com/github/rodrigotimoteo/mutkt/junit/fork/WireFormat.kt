@@ -14,6 +14,7 @@ private const val OUTCOME_SURVIVED: Int = 2
 private const val OUTCOME_NO_TESTS: Int = 3
 private const val OUTCOME_LOAD_ERROR: Int = 4
 private const val OUTCOME_TIMEOUT: Int = 5
+private const val OUTCOME_ABORTED: Int = 6
 
 internal fun DataOutputStream.writeByteArray(bytes: ByteArray) {
     writeInt(bytes.size)
@@ -79,6 +80,11 @@ internal fun DataOutputStream.writeOutcome(outcome: Outcome) {
         }
         Outcome.Survived -> writeByte(OUTCOME_SURVIVED)
         Outcome.NoTests -> writeByte(OUTCOME_NO_TESTS)
+        is Outcome.Aborted -> {
+            writeByte(OUTCOME_ABORTED)
+            writeCounts(outcome.tests)
+            writeBoolean(outcome.ran)
+        }
         is Outcome.LoadError -> {
             writeByte(OUTCOME_LOAD_ERROR)
             writeString(outcome.message)
@@ -94,6 +100,7 @@ internal fun DataInputStream.readOutcome(): Outcome =
         OUTCOME_NO_TESTS -> Outcome.NoTests
         OUTCOME_LOAD_ERROR -> Outcome.LoadError(readString())
         OUTCOME_TIMEOUT -> Outcome.Timeout
+        OUTCOME_ABORTED -> Outcome.Aborted(readCounts(), readBoolean())
         else -> throw ForkProtocolException("Unknown outcome tag $tag")
     }
 

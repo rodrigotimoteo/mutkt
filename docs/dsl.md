@@ -296,8 +296,8 @@ The task writes all five (none for a module without test classes) and the direct
 
 | Status | `statusReason` |
 |---|---|
-| SURVIVED | What the mutant changed, in source terms where the bytecode allows, the covering test classes that ran with no failure (`no test in demo.RangeTest failed`, at most three named, or `no test that ran failed` when the whole suite ran), then its operator's hint. A test skipped by an assumption (`assumeTrue`) or `@Disabled` is no kill and is not told apart from the tests that ran, so a class whose tests were mostly skipped reads like one that ran |
-| NO_COVERAGE | `No test called this property getter (the declaration line ran, the getter did not)` for a mutant in a `get*`, `is*` or `componentN` method without arguments on a line where a test reached another mutant; otherwise `No test ran this code: add a test that calls it`, or `No test ran the branch or call this mutant changes; other code on this line did run` when a test reached another mutant on its line |
+| SURVIVED | What the mutant changed, in source terms where the bytecode allows, the covering test classes that ran with no failure (`no test in demo.RangeTest failed`, at most three named, or `no test that ran failed` when the whole suite ran), then its operator's hint. A test skipped by a failed assumption (`assumeTrue`) is no kill; when a covering class had such tests, in the baseline or against this mutant, the reason adds `2 tests skipped (assumption failed)`. `@Disabled` tests are not counted |
+| NO_COVERAGE | `No test called this property getter (the declaration line ran, the getter did not)` for a mutant in a `get*`, `is*` or `componentN` method without arguments on a line where a test reached another mutant; otherwise `No test ran this code: add a test that calls it`, or `No test ran the branch or call this mutant changes; other code on this line did run` when a test reached another mutant on its line. When coverage is unknown (the baseline on probed classes failed, or its coverage could not be read) and tests were skipped by a failed assumption, adds `; 2 tests skipped (assumption failed) might have reached it` |
 | KILLED | `Killed by <test> (assertion failed)` or `(threw an exception)`: whether that test failed with an `AssertionError` or any other throwable; the first failing test is also `killedBy`. A kill by a test class that failed discovery reads `Discovering <test class> failed: ...` instead, up to 4096 characters (`Reused: discovering ...` when reused from the history; see the [FAQ](faq.md)) |
 | TIMEOUT | Both deadlines and where the first came from (see [TIMEOUT confirmation](#timeout-confirmation)) |
 | ERROR | The cause |
@@ -406,6 +406,8 @@ Quote the argument: an id holds characters a shell reads (`#`, `(`, `;`, `$`). I
 ### Result history
 
 Each run stores its KILLED, SURVIVED and TIMEOUT results in `historyFile`, and the next run reuses a mutant's result instead of running it when nothing it depends on changed: its mutated bytes, the test classes that reached it in the baseline (with their nested and enclosing classes and their supertypes in the test sources) and every main class those test classes reached.
+
+A SURVIVED result with [tests skipped by a failed assumption](faq.md) is not stored, so the mutant runs again: the property, environment variable or file that gates them is not part of the history.
 
 **Drops the whole history:** anything else that can change a result:
 

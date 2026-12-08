@@ -24,6 +24,15 @@ public sealed interface Outcome {
 
     public data object Survived : Outcome
 
+    /**
+     * No test failed, but a failed assumption cut some short, counted by test class in [tests]; [ran] is false when no
+     * test started.
+     */
+    public data class Aborted(
+        val tests: Map<String, Int>,
+        val ran: Boolean = true,
+    ) : Outcome
+
     /** No test exercised the mutant. */
     public data object NoTests : Outcome
 

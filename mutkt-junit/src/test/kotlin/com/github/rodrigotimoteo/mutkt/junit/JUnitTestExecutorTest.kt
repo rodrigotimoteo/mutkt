@@ -90,7 +90,7 @@ class JUnitTestExecutorTest {
     fun `aborted assumptions are not kills`() {
         val tests =
             "class CalcTest { @Test fun adds() { Assumptions.assumeTrue(false); fail<Unit>() } }"
-        assertEquals(Outcome.Survived, executor(tests).runMutant())
+        assertEquals(Outcome.Aborted(mapOf("CalcTest" to 1)), executor(tests).runMutant())
     }
 
     @Test

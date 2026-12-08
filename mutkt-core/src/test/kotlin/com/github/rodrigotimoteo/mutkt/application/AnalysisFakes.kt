@@ -103,6 +103,7 @@ internal class FakeExecutor(
     private val original: (List<TestId>?) -> Outcome = { Outcome.Survived },
     private val probedFailures: List<Outcome.Killed> = emptyList(),
     private val probedTraces: Map<String, String> = emptyMap(),
+    private val baselineAborted: Map<String, Int> = emptyMap(),
     private val behavior: (Mutant) -> Outcome = { Outcome.Survived },
 ) : TestExecutor {
     val baselines = ConcurrentLinkedQueue<Duration>()
@@ -143,7 +144,7 @@ internal class FakeExecutor(
         if (instrumented == null) return Baseline(baseline(), baselineElapsed)
         val outcome = instrumentedBaseline()
         val failures = probedFailures.ifEmpty { listOfNotNull(outcome as? Outcome.Killed) }
-        return Baseline(outcome, baselineElapsed, coverage, failures, probedTraces)
+        return Baseline(outcome, baselineElapsed, coverage, failures, probedTraces, baselineAborted)
     }
 }
 

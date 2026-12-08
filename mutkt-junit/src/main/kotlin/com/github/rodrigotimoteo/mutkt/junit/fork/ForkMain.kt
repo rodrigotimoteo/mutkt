@@ -179,7 +179,9 @@ internal fun runForkLoop(
                 val result = executor.baseline(request.timeoutMillis.milliseconds, probed, skipped::add, started)
                 val elapsed = result.elapsed.inWholeMilliseconds
                 val reply =
-                    ForkReply.Result(result.outcome, elapsed, retire(), null, result.failures, result.traces, skipped)
+                    ForkReply
+                        .Result(result.outcome, elapsed, retire(), null, result.failures, result.traces, skipped)
+                        .copy(aborted = result.aborted)
                 // A red probed baseline's coverage still serves the test classes that passed; the failures and their
                 // traces take their room in the frame first.
                 val coverage = result.coverage?.fitting(MAX_FRAME_BYTES - encodedSize(reply))

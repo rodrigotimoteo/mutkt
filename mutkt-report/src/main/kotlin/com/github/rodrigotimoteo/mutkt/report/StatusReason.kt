@@ -34,7 +34,9 @@ internal fun statusReason(
         ?: result.killedBy?.let { "Killed by $it${kind(result.killKind)}${alsoCovered(result, it)}" }
         ?: when (result.status) {
             MutantStatus.SURVIVED -> survived(result, change)
-            MutantStatus.NO_COVERAGE -> noCoverage(result.mutant, lineReached)
+            MutantStatus.NO_COVERAGE ->
+                noCoverage(result.mutant, lineReached) +
+                    skippedTests(result)?.let { "; $it might have reached it" }.orEmpty()
             else -> null
         }
 
@@ -49,6 +51,13 @@ private fun noCoverage(
         else -> NOT_REACHED
     }
 
+/** How many tests that could have changed [result] a failed assumption cut short; null when none. */
+internal fun skippedTests(result: MutantResult): String? =
+    result.aborted.values
+        .sum()
+        .takeIf { it > 0 }
+        ?.let { "${count(it, "test")} skipped (assumption failed)" }
+
 private fun Mutant.isGetter() =
     methodDescriptor.startsWith("()") && !methodDescriptor.endsWith(")V") && ACCESSOR.matches(methodName)
 
@@ -59,9 +68,10 @@ private fun survived(
 ): String {
     val hint = operatorHint(result.mutant.operator)?.let { " Hint: $it." }.orEmpty()
     val phrase = change.replaceFirstChar(Char::uppercaseChar)
-    // Tests skipped by an assumption or @Disabled are no kill and are not told apart from the ones that ran.
+    // @Disabled tests are no kill either and are not told apart from the ones that ran.
     val ran = result.coveredBy?.takeIf { it.isNotEmpty() }?.let { "no test in ${passed(it)} failed" }
-    return "$phrase; ${ran ?: "no test that ran failed"}.$hint"
+    val skipped = skippedTests(result)?.let { "; $it" }.orEmpty()
+    return "$phrase; ${ran ?: "no test that ran failed"}$skipped.$hint"
 }
 
 private fun passed(coveredBy: List<String>): String =

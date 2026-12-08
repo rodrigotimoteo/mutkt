@@ -3,7 +3,6 @@ package com.github.rodrigotimoteo.mutkt.application
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.ClassSource
 import com.github.rodrigotimoteo.mutkt.application.port.CoverageInstrumenter
-import com.github.rodrigotimoteo.mutkt.application.port.HistoryEntry
 import com.github.rodrigotimoteo.mutkt.application.port.MutantGenerator
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
@@ -96,10 +95,10 @@ public class RunMutationAnalysis(
         val originals = classes.associate { it.name to it.bytes }
         val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline)
         onMutants(mutants)
-        val evaluated = analyse(mutants, map, reuse, confirmation, progress)
+        val evaluated = analyse(mutants, map, reuse, confirmation, progress).withBaselineAborts(baseline)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
         val budget = config.timeBudget?.let { TimeBudget(it, mutants.size - evaluated.size) }
-        return extra.report(writer, evaluated.map { it.result }, omitted, cap, bound, unmutated, budget)
+        return extra.after(baseline).report(writer, evaluated.map { it.result }, omitted, cap, bound, unmutated, budget)
     }
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
@@ -213,12 +212,8 @@ public class RunMutationAnalysis(
 
 private const val SHUTDOWN_WAIT_SECONDS = 5L
 
-private const val MAX_CAUSE = 200
-
 private const val UNTRUSTED_KILL =
     " killed the mutant but also fails on the original classes when run alone, so the kill is not trusted"
-
-private const val OUTPUT_MARKER = ". Last output:"
 
 // Workers must not outlive run(); the interrupt flag is restored so the caller still sees it.
 private fun ExecutorService.stopAndAwait() {
@@ -236,64 +231,3 @@ internal fun <T> Future<T>.getOrRethrowCause(): T =
     } catch (e: ExecutionException) {
         throw e.cause ?: e
     }
-
-// Stack traces stay out of the report: the first line names the cause.
-private fun cause(text: String): String? =
-    text
-        .lineSequence()
-        .firstOrNull { it.isNotBlank() }
-        // The output tail of a crashed child is long and may hold paths; the exit state before it is the cause.
-        ?.substringBefore(OUTPUT_MARKER)
-        ?.trim()
-        ?.take(MAX_CAUSE)
-
-// Tests of the suite reached a mutant only left-out classes reach, so it is not uncovered, just untested in this run.
-private fun untested(
-    mutant: Mutant,
-    selection: Selection,
-): MutantResult =
-    if (selection.leftOut.isEmpty()) {
-        MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList())
-    } else {
-        val reason = "$LEFT_OUT_ONLY: ${selection.leftOut.joinToString()}"
-        MutantResult(mutant, MutantStatus.ERROR, reason, coveredBy = emptyList())
-    }
-
-private const val LEFT_OUT_ONLY = "reached only by test classes left out after failing in the baseline"
-
-private fun Selection.covering(): List<String>? = if (whole) null else tests?.map { it.className }?.distinct()
-
-// The history keeps no deadline, so a reused TIMEOUT names the ones its tests get in this run.
-private fun HistoryEntry.toResult(
-    mutant: Mutant,
-    selection: Selection,
-    timeoutReason: String,
-): MutantResult =
-    MutantResult(
-        mutant,
-        status,
-        // Prefixed so the reason does not claim a run that did not happen.
-        (timeoutReason.takeIf { status == MutantStatus.TIMEOUT } ?: reason)?.let {
-            REUSED + it.replaceFirstChar(Char::lowercaseChar)
-        },
-        killedBy,
-        selection.covering(),
-        killKind,
-        reused = true,
-    )
-
-private fun Outcome.toResult(
-    mutant: Mutant,
-    selection: Selection,
-    timeoutReason: String,
-): MutantResult {
-    val covering = selection.covering()
-    return when (this) {
-        is Outcome.Killed ->
-            MutantResult(mutant, MutantStatus.KILLED, discoveryFailure, by, covering, kind)
-        Outcome.Survived -> MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = covering)
-        Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, timeoutReason, coveredBy = covering)
-        Outcome.NoTests -> MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList())
-        is Outcome.LoadError -> MutantResult(mutant, MutantStatus.ERROR, cause(message), coveredBy = covering)
-    }
-}

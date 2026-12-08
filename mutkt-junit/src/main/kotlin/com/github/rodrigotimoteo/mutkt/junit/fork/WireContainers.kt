@@ -28,3 +28,11 @@ internal fun <T> DataInputStream.readList(readElement: DataInputStream.() -> T):
     if (count < 0 || count > available()) throw ForkProtocolException("Invalid count $count inside frame")
     return List(count) { readElement() }
 }
+
+internal fun DataOutputStream.writeCounts(counts: Map<String, Int>) =
+    writeList(counts.entries) {
+        writeString(it.key)
+        writeInt(it.value)
+    }
+
+internal fun DataInputStream.readCounts(): Map<String, Int> = readList { readString() to readInt() }.toMap()

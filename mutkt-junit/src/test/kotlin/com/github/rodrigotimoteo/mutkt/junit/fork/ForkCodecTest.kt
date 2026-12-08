@@ -211,6 +211,8 @@ class ForkCodecTest {
             Outcome.Killed("a.CalcTest", KillKind.EXCEPTION, discoveryFailure = "x".repeat(100_000)),
             Outcome.Killed("a.CalcTest.adds", KillKind.EXCEPTION, "java.lang.ClassNotFoundException: a.B", null, true),
             Outcome.Survived,
+            Outcome.Aborted(mapOf("a.CalcTest" to 2, "a.BTest" to 1)),
+            Outcome.Aborted(mapOf("a.CalcTest" to 1), ran = false),
             Outcome.NoTests,
             Outcome.LoadError("bad é class"),
             Outcome.Timeout,
@@ -238,6 +240,12 @@ class ForkCodecTest {
     @Test
     fun `a baseline result with skipped launcher extensions round-trips`() {
         val reply = ForkReply.Result(Outcome.Survived, 5L, skipped = listOf("Provider a.Listener not found"))
+        assertEquals(reply, roundTrip(reply))
+    }
+
+    @Test
+    fun `a baseline result with the tests cut short by assumptions round-trips`() {
+        val reply = ForkReply.Result(Outcome.Survived, 5L, aborted = mapOf("a.ATest" to 3))
         assertEquals(reply, roundTrip(reply))
     }
 
