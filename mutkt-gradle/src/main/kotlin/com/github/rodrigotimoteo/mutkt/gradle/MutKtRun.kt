@@ -157,8 +157,10 @@ private fun MutKtTask.generator(loader: ClassLoader) =
 private fun ClassLoader.classBytes(name: String): ByteArray? =
     getResourceAsStream("$name.class")?.use { it.readBytes() }
 
-private fun MutKtTask.analysisConfig(source: ClassSource) =
-    AnalysisConfig(
+private fun MutKtTask.analysisConfig(source: ClassSource): AnalysisConfig {
+    // A replay names its mutants, so nothing else narrows the run (and git is not needed).
+    val replay = mutantIds(onlyMutants.orNull)
+    return AnalysisConfig(
         ClassFilters(
             includes = targetClasses.get().map(::Glob),
             excludes = classExcludes(source),
@@ -167,11 +169,13 @@ private fun MutKtTask.analysisConfig(source: ClassSource) =
         ),
         timeoutSetting(),
         threads.orNull ?: Runtime.getRuntime().availableProcessors(),
-        sinceScope(),
-        sampleRatio(),
+        if (replay.isEmpty()) sinceScope() else null,
+        sampleRatio().takeIf { replay.isEmpty() },
         timeBudgetMinutes.orNull?.minutes,
         runInfo(),
+        replay,
     )
+}
 
 // Each generated class is excluded by its exact name, which escapes '$' like any other literal.
 private fun MutKtTask.classExcludes(source: ClassSource): List<Glob> {

@@ -12,7 +12,7 @@ mutkt { targetClasses.add 'com.example.**' }
 
 Requires the Java, Kotlin JVM or Android plugin. A test fails when the table below drifts from the extension.
 
-On this page: [Settings](#settings), [Class selection](#class-globs), [Test selection](#engines), [Timeouts](#timeouts), [Running](#running), [Changed classes only](#changed-classes-only), [Result history](#result-history), [Survivor baseline](#survivor-baseline), [SARIF](#sarif-and-github-annotations), [Markdown](#markdown-for-pull-request-comments).
+On this page: [Settings](#settings), [Class selection](#class-globs), [Test selection](#engines), [Timeouts](#timeouts), [Running](#running), [Changed classes only](#changed-classes-only), [Replaying mutants](#replaying-mutants), [Result history](#result-history), [Survivor baseline](#survivor-baseline), [SARIF](#sarif-and-github-annotations), [Markdown](#markdown-for-pull-request-comments).
 
 ## Settings
 
@@ -386,6 +386,23 @@ The DSL value wins over the property when both are set.
 
 For CI, see [getting-started.md](getting-started.md#mutate-only-what-a-pull-request-changes).
 
+### Replaying mutants
+
+After strengthening a test, run only the mutant that survived instead of all of them. Copy its `id` from `build/reports/mutkt/mutation-report.json` (the survivor baseline and the summary's error list name mutants the same way) and pass it as the `mutkt.mutants` property, several separated by commas:
+
+```bash
+./gradlew mutkt '-Pmutkt.mutants=conditionals-boundary:com.example.Range#inside(I)Z:1'
+```
+
+Quote the argument: an id holds characters a shell reads (`#`, `(`, `;`, `$`). It is a property only, there is no DSL setting.
+
+- **Which mutants.** The ids are matched exactly: the operator, the class, the method with its descriptor (so overloads differ) and the ordinal of the site in the method (so two sites on one line differ). `targetClasses`, `excludedClasses`, `excludedMethods` and `operators` still apply; `since`, `samplePercent` and `maxMutantsPerClass` do not.
+- **Gates.** `failBelowScore` and `failOnNewSurvivors` are not applied, so a mutant that still survives does not fail the build; the task warns of this on every replay, and logs no [GitHub annotations](#sarif-and-github-annotations). `mutktUpdateBaseline` fails with the property set, since it would replace the baseline with these mutants' survivors.
+- **Reports.** They replace the last run's and hold the replayed mutants only, so copy the ids you want first. The baseline still runs the whole test suite once.
+- **History.** A replayed mutant is reused or stored by the usual [history](#result-history) key, so one whose tests did not change keeps its result without running; the other stored results stay.
+- **Unknown ids.** The task fails before any test runs with `No such mutant: <ids>.` An id names a position, not a piece of code: after the method changes, the same id can name another site, and a renamed method or class, or a changed signature, leaves no match.
+- **Multi-project builds.** The property reaches every project, and a project without the mutant fails, so name the task of one project: `./gradlew :lib:mutkt '-Pmutkt.mutants=...'`.
+
 ### Result history
 
 Each run stores its KILLED, SURVIVED and TIMEOUT results in `historyFile`, and the next run reuses a mutant's result instead of running it when nothing it depends on changed: its mutated bytes, the test classes that reached it in the baseline (with their nested and enclosing classes and their supertypes in the test sources) and every main class those test classes reached.
@@ -434,7 +451,7 @@ Design in [ADR 0013](adr/0013-survivor-baseline.md).
 
 - A file's path is relative to `GITHUB_WORKSPACE` when that variable is set, else to the project directory.
 - A mutant whose source file is not found under that directory (the same lookup as the survivor snippets) gets its package path instead (`demo/Calc.kt`), and one without line numbers has no region.
-- When `GITHUB_ACTIONS=true`, the task also logs `::warning file=<path>,line=<n>,title=Survived mutant::<operator>: <description>` for each of the first 50 survivors (no `file` when the source is not found), then one `::notice` that counts the rest, so they show on the pull request diff. An up-to-date run logs none.
+- When `GITHUB_ACTIONS=true`, the task also logs `::warning file=<path>,line=<n>,title=Survived mutant::<operator>: <description>` for each of the first 50 survivors (no `file` when the source is not found), then one `::notice` that counts the rest, so they show on the pull request diff. An up-to-date run and a [replay](#replaying-mutants) log none.
 
 See [getting-started.md](getting-started.md#github-actions) for a workflow.
 

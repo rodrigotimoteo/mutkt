@@ -1,6 +1,5 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
-import com.github.rodrigotimoteo.mutkt.report.cappedFailure
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
@@ -137,6 +136,11 @@ public abstract class MutKtTask : DefaultTask() {
     @get:Optional
     public abstract val since: Property<String>
 
+    /** The `mutkt.mutants` Gradle property: the comma-separated ids of the only mutants to run. */
+    @get:Input
+    @get:Optional
+    public abstract val onlyMutants: Property<String>
+
     /** The project directory, where git runs for [since]. */
     @get:Internal
     public abstract val projectDirectory: DirectoryProperty
@@ -238,8 +242,9 @@ public abstract class MutKtTask : DefaultTask() {
      */
     @TaskAction
     public fun analyse() {
+        val replay = replayedMutants().isNotEmpty()
         // Read first so a corrupt baseline fails before the run.
-        val baselineFile = survivorBaseline.orNull?.asFile?.takeIf { failOnNewSurvivors.get() }
+        val baselineFile = survivorBaseline.orNull?.asFile?.takeIf { failOnNewSurvivors.get() && !replay }
         val accepted = baselineFile?.let { it.path to readSurvivorBaseline(it) }
         val dir = reportsDir.get().asFile.also(File::mkdirs)
         val names =
@@ -263,7 +268,7 @@ public abstract class MutKtTask : DefaultTask() {
         val texts = listOf(result.summary, result.json, result.html, result.sarif, result.markdown)
         reports.zip(texts).forEach { (file, text) -> file.writeText(text) }
         if (consoleReport.get()) logger.lifecycle(result.summary.trimEnd())
-        if (githubAnnotations.get()) result.annotations.lines().forEach { if (it.isNotEmpty()) logger.warn(it) }
+        if (githubAnnotations.get() && !replay) warnLines(result.annotations)
         val update = updatedSurvivorBaseline.orNull?.asFile
         val survivors = if (update != null || accepted != null) result.survivors() else emptyList()
         update?.let { file ->
@@ -271,26 +276,10 @@ public abstract class MutKtTask : DefaultTask() {
             logger.lifecycle("Accepted ${survivors.size} survivors in ${file.path}")
         }
         val newSurvivors = accepted?.let { (path, baseline) -> newSurvivorsFailure(baseline, survivors, path) }
-        failure(result, reports.first().path, newSurvivors)?.let { throw GradleException(it) }
-    }
-
-    // Why the build fails, null when it passes; [newSurvivors] is the survivor baseline's failure, when it fails.
-    private fun failure(
-        result: AnalysisResult,
-        reportPath: String,
-        newSurvivors: String?,
-    ): String? {
-        // Every mutant that ran ended in ERROR, so the tests never ran against one: not a clean build.
-        if (result.ran > 0 && result.errors == result.ran) {
-            return result.cappedBelowTests?.let(::cappedFailure)
-                ?: "All ${result.ran} mutants ended in ERROR: none loaded or ran, see the report"
-        }
-        if (result.score == null) {
-            val note = if (failBelowScore.isPresent) "; failBelowScore is not applied" else ""
-            logger.warn("No mutants were generated or scored, so there is no mutation score$note")
-        }
-        // Both gates are named when both fail, so one fix does not reveal the other.
-        val gates = listOfNotNull(thresholdFailure(result.score, failBelowScore.orNull, reportPath), newSurvivors)
-        return gates.joinToString("\n").ifEmpty { null }
+        val threshold = failBelowScore.orNull.takeUnless { replay }
+        failure(result, reports.first().path, threshold, newSurvivors)?.let { throw GradleException(it) }
     }
 }
+
+// One log call per line: GitHub reads a workflow command only at the start of a line.
+private fun MutKtTask.warnLines(text: String) = text.lines().forEach { if (it.isNotEmpty()) logger.warn(it) }
