@@ -127,6 +127,13 @@ class ForkedTestExecutorTest {
     }
 
     @Test
+    fun `a mutant that exits with the code of an out of memory child is killed, not an error`() {
+        val pool = executor()
+        val exit4 = mutantBytes("class Calc { fun add(a: Int, b: Int): Int { System.exit(4); return 0 } }")
+        assertKilledBy("JVM exit 4", pool.run(exit4))
+    }
+
+    @Test
     fun `a JVM killed by a signal while the tests run is an error, not a kill`() {
         val pool = executor()
         val error = assertThrows<IllegalStateException> { pool.run(SIGKILL) }
@@ -167,10 +174,10 @@ class ForkedTestExecutorTest {
     }
 
     @Test
-    fun `an OutOfMemoryError escaping JUnit kills the mutant, a StackOverflowError is a test failure`() {
+    fun `an OutOfMemoryError escaping JUnit is an error and a StackOverflowError a test failure`() {
         val pool = executor()
         val huge = mutantBytes("class Calc { fun add(a: Int, b: Int): Int = LongArray(Int.MAX_VALUE - 8).size }")
-        assertKilledBy("OutOfMemoryError", pool.run(huge))
+        assertEquals(Outcome.LoadError("the test JVM ran out of memory"), pool.run(huge))
         assertTrue(pool.liveProcesses.isEmpty())
 
         val deep = mutantBytes("class Calc { fun add(a: Int, b: Int): Int = add(a, b) }")

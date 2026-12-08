@@ -199,9 +199,9 @@ class MutKtTaskRunTest {
     }
 
     @Test
-    fun `a class in both a jar and a directory fails the run with both sources`() {
+    fun `a class that differs between a jar and a directory fails the run with both sources`() {
         val task = fixtureTask()
-        task.classesDirs.setFrom(mainJar(), dir.resolve("main"))
+        task.classesDirs.setFrom(mainJar(mapOf("demo/Calc.class" to byteArrayOf(0))), dir.resolve("main"))
 
         val failure = assertThrows<GradleException> { task.runAnalysis() }
 

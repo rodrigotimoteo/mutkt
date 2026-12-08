@@ -7,8 +7,6 @@ import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Nested
 
-internal val DEFAULT_ENGINES: Set<String> = setOf("junit-jupiter")
-
 /** The `mutkt { }` DSL. Defaults are documented in docs/dsl.md. */
 public abstract class MutKtExtension {
     /** Class globs to mutate; empty means all. */
@@ -57,7 +55,11 @@ public abstract class MutKtExtension {
     /** Minimum mutation score in percent (0..100); the build fails below it. Unset means no gate. */
     public abstract val failBelowScore: Property<Int>
 
-    /** JUnit engine ids to run (`junit-jupiter`, `junit-vintage`); MutKt supplies the vintage engine when missing. */
+    /**
+     * JUnit Platform engine ids to run (`junit-jupiter`, `junit-vintage`, `kotest`...); unset means every engine the
+     * test runtime classpath registers except `junit-platform-suite` (`junit-vintage` on Android with JUnit 4 and no
+     * engine). MutKt supplies a selected vintage engine when the classpath has none.
+     */
     public abstract val engines: SetProperty<String>
 
     /** Only run tests matching one of these JUnit tag expressions; empty means all. */
@@ -87,7 +89,7 @@ public abstract class MutKtExtension {
     /** The Test task of this project whose JVM settings, classpath and test classes the mutants' test runs use. */
     public abstract val testTask: Property<String>
 
-    /** Android only: the variant whose unit tests run against the mutants. */
+    /** Android only: the variant whose unit tests run against the mutants; unset means the only debug variant. */
     public abstract val variant: Property<String>
 
     /** Kotlin Multiplatform only: the JVM target whose classes are mutated; unset means the only JVM target. */

@@ -67,15 +67,18 @@ public class ForkedTestExecutor(
     private val stopped = AtomicReference<String>()
     private val tmpDirs = AtomicInteger()
     private val token = newToken()
-    private val startup = lazy { writeStartupFile(settings, projectClasspath, token) }
+    private val forkDir = lazy { createForkDir() }
+    private val startup = lazy { writeStartupFile(forkDir.value, settings, projectClasspath, token) }
     private val launchLogged = AtomicBoolean()
 
     // A daemon that exits mid-run (a cancelled build) closes no executor. Each child's watchdog ends that child, but
-    // not the processes its tests forked; this kills the whole trees.
+    // not the processes its tests forked; this kills the whole trees, then deletes the staging directory.
     private val shutdownHook =
         lazy {
-            thread(start = false, name = "mutkt-fork-shutdown") { children.forEach(ChildProcess::kill) }
-                .also(Runtime.getRuntime()::addShutdownHook)
+            thread(start = false, name = "mutkt-fork-shutdown") {
+                children.forEach(ChildProcess::kill)
+                forkDir.deleteIfCreated()
+            }.also(Runtime.getRuntime()::addShutdownHook)
         }
 
     // Checked here so a missing engine fails before any child JVM starts.
@@ -210,11 +213,7 @@ public class ForkedTestExecutor(
         } finally {
             synchronized(lock) {
                 if (shutdownHook.isInitialized()) removeShutdownHook(shutdownHook.value)
-                if (startup.isInitialized()) {
-                    startup.value.parent
-                        .toFile()
-                        .deleteRecursively()
-                }
+                forkDir.deleteIfCreated()
             }
         }
     }

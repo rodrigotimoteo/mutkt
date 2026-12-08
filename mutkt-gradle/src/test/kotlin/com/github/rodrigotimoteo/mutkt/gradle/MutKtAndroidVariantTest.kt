@@ -106,11 +106,11 @@ class MutKtAndroidVariantTest {
     }
 
     @Test
-    fun `JUnit 4 unit tests run on the vintage engine MutKt supplies`() {
+    fun `JUnit 4 unit tests run with unset engines on the vintage engine MutKt supplies`() {
         val junit4 = TestKitProject(File(".")).jars(JUNIT4_JARS)
         val dsl =
             "$REPOSITORIES\ndependencies { testImplementation files($junit4) }\n" +
-                "mutkt { engines = ['junit-vintage']; operators = ['conditionals-boundary', 'negate-conditionals'] }"
+                "mutkt { operators = ['conditionals-boundary', 'negate-conditionals'] }"
         android.setUp(dsl)
         android.write("src/main/java/demo/Gate.java", GATE)
         android.write("src/test/java/demo/GateTest.java", JUNIT4_GATE_TEST)

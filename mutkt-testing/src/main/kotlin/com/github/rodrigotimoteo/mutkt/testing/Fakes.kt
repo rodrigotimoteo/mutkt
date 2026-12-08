@@ -116,6 +116,11 @@ class FakeSourceLookup(
             .filter { it.first == className }
             .maxOfOrNull { it.second }
             ?.let { last -> (1..last).joinToString("\n") { lines[className to it].orEmpty() } }
+
+    override fun relativePath(
+        className: String,
+        sourceFile: String?,
+    ): String? = null
 }
 
 /** Reads [stored] until a history is written, then the last one written; records every write in [written]. */

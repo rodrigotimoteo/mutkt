@@ -40,6 +40,36 @@ class FileSourceLookupTest {
     }
 
     @Test
+    fun `the relative path is the one under the root that holds the file`() {
+        val first = Files.createDirectory(dir.resolve("a"))
+        val second = Files.createDirectory(dir.resolve("b"))
+        source(second, "com/acme/wifi-aware/Mesh.kt", "x")
+        val lookup = FileSourceLookup(listOf(first, second))
+
+        assertEquals("com/acme/wifi-aware/Mesh.kt", lookup.relativePath("com.acme.wifiaware.Mesh", "Mesh.kt"))
+        assertNull(lookup.relativePath("com.acme.wifiaware.Mesh", "Other.kt"))
+        assertNull(lookup.relativePath("com.acme.wifiaware.Mesh", null))
+    }
+
+    @Test
+    fun `the relative path is taken from the deepest root holding the file`() {
+        source(dir, "kotlin/com/acme/Foo.kt", "x")
+        val lookup = FileSourceLookup(listOf(dir, dir.resolve("kotlin")))
+
+        assertEquals("com/acme/Foo.kt", lookup.relativePath("com.acme.Foo", "Foo.kt"))
+    }
+
+    @Test
+    fun `a relative path two roots hold different files at is not given`() {
+        val first = Files.createDirectory(dir.resolve("a"))
+        val second = Files.createDirectory(dir.resolve("b"))
+        source(first, "com/acme/Foo.kt", "first")
+        source(second, "com/acme/Foo.kt", "second")
+
+        assertNull(FileSourceLookup(listOf(first, second)).relativePath("com.acme.Foo", "Foo.kt"))
+    }
+
+    @Test
     fun `finds a line in a java file`() {
         source(dir, "com/acme/Foo.java", "class Foo {}\n")
         assertEquals("class Foo {}", FileSourceLookup(listOf(dir)).lineText("com.acme.Foo", "Foo.java", 1))

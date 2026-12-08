@@ -196,6 +196,11 @@ class ForkCodecTest {
     }
 
     @Test
+    fun `out of memory round-trips`() {
+        assertEquals(ForkReply.OutOfMemory, roundTrip(ForkReply.OutOfMemory))
+    }
+
+    @Test
     fun `every outcome round-trips`() {
         listOf(
             Outcome.Killed("a.CalcTest.adds", KillKind.EXCEPTION),

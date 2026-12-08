@@ -61,7 +61,7 @@ mutkt {
 }
 ```
 
-`com.android.application` works the same way. `variant` defaults to `debug`; a flavored build names the full variant, such as `freeDebug`. A variant that does not exist or has no unit tests fails the build with the names of the variants that have them. On AGP 9 only the tested build type (`debug`) has unit tests: to use `variant = "release"`, set `android.onlyEnableUnitTestForTheTestedBuildType=false` in `gradle.properties`.
+`com.android.application` works the same way. `variant` defaults to the only variant of the `debug` build type, which is `debug` in a build without flavors and, say, `fossDebug` with one flavor; a build with several debug variants (`fossDebug`, `playDebug`) must name one, such as `variant = "fossDebug"`. A variant picked by default is named in the console. A variant that does not exist or has no unit tests fails the build with the variants that have unit tests and the line to set. On AGP 9 only the tested build type (`debug`) has unit tests: to use `variant = "release"`, set `android.onlyEnableUnitTestForTheTestedBuildType=false` in `gradle.properties`.
 
 MutKt must see AGP's classes: declare the Android plugin in the same `plugins { }` block as MutKt, as above, or in a parent project's. In a multi-module build, declare both in the root with `apply false` and apply them in the modules:
 
@@ -77,7 +77,7 @@ Each module that applies MutKt gets its own `mutkt` task, which mutates only tha
 
 Classes the Android build generates (R, BuildConfig, Hilt and Dagger, view and data binding, Compose singletons) are excluded by default; [dsl.md](dsl.md#android-generated-classes) lists the globs and how to extend or replace them.
 
-**JUnit 4 and Robolectric.** JUnit 4 tests, Robolectric's included, run on the vintage engine, so they need `engines`. MutKt adds the vintage engine to its test JVMs when the project has none, so the unit-test task can stay on JUnit 4:
+**JUnit 4 and Robolectric.** JUnit 4 tests, Robolectric's included, run on the vintage engine. With `engines` unset and a unit-test classpath that has JUnit 4, no JUnit Platform engine and no `junit-jupiter-api`, MutKt selects `junit-vintage` and adds it to its test JVMs, so the unit-test task can stay on JUnit 4 and `mutkt { }` needs no `engines`:
 
 ```kotlin
 android {
@@ -90,11 +90,9 @@ dependencies {
     testImplementation("junit:junit:<junit 4 version>")
     testImplementation("org.robolectric:robolectric:<robolectric version>")
 }
-
-mutkt {
-    engines = setOf("junit-vintage")
-}
 ```
+
+A build that also registers another engine (Jupiter, say) but no vintage engine names both: `engines = setOf("junit-jupiter", "junit-vintage")`.
 
 The mutants then run with the unit-test task's classpath, which holds Robolectric's resource config when `isIncludeAndroidResources` is on. The [Android sample](https://github.com/rodrigotimoteo/mutkt/tree/master/samples/android) is a working build with Robolectric tests on AGP 8 and 9.
 
@@ -114,4 +112,4 @@ The mutants then run with the unit-test task's classpath, which holds Robolectri
 
 ## Not supported
 
-Instrumented tests (`src/androidTest`, `connectedAndroidTest`, devices and emulators), more than one variant per run, test fixtures, screenshot tests, and `com.android.dynamic-feature`, `com.android.test` and Kotlin Multiplatform Android modules.
+Instrumented tests (`src/androidTest`, `connectedAndroidTest`, devices and emulators), more than one variant per run, test fixtures, screenshot tests, and `com.android.dynamic-feature`, `com.android.test` and the Android target of Kotlin Multiplatform modules, where MutKt tests the JVM target instead ([Kotlin Multiplatform](kmp.md#what-is-mutated)).
