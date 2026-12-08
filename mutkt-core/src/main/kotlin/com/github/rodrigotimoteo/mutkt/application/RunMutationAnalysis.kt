@@ -273,8 +273,8 @@ private fun HistoryEntry.toResult(
         mutant,
         status,
         // Prefixed so the reason does not claim a run that did not happen.
-        timeoutReason.takeIf { status == MutantStatus.TIMEOUT }?.let {
-            "Reused: " + it.replaceFirstChar(Char::lowercaseChar)
+        (timeoutReason.takeIf { status == MutantStatus.TIMEOUT } ?: reason)?.let {
+            REUSED + it.replaceFirstChar(Char::lowercaseChar)
         },
         killedBy,
         selection.covering(),
@@ -290,7 +290,7 @@ private fun Outcome.toResult(
     val covering = selection.covering()
     return when (this) {
         is Outcome.Killed ->
-            MutantResult(mutant, MutantStatus.KILLED, killedBy = by, coveredBy = covering, killKind = kind)
+            MutantResult(mutant, MutantStatus.KILLED, discoveryFailure, by, covering, kind)
         Outcome.Survived -> MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = covering)
         Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, timeoutReason, coveredBy = covering)
         Outcome.NoTests -> MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList())

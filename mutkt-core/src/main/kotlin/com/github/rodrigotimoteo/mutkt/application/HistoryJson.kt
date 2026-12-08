@@ -11,7 +11,7 @@ internal const val HISTORY_FORMAT_VERSION: Int = 2
 /**
  * The history file as a JSON tree of maps, lists, strings and numbers, for any JSON writer:
  * `{"version": 2, "fingerprint": "…", "mutants": [{"id": "…", "key": "…", "status": "KILLED", "killedBy": "…",
- * "killKind": "ASSERTION"}]}`, where killedBy and killKind are absent unless set.
+ * "killKind": "ASSERTION"}]}`, where killedBy, killKind and reason are absent unless set.
  */
 public fun History.toJson(): Map<String, Any?> =
     mapOf(
@@ -20,7 +20,11 @@ public fun History.toJson(): Map<String, Any?> =
         MUTANTS to
             entries.map { entry ->
                 mapOf(ID to entry.mutant, KEY to entry.key, STATUS to entry.status.name) +
-                    listOfNotNull(entry.killedBy?.let { KILLED_BY to it }, entry.killKind?.let { KILL_KIND to it.name })
+                    listOfNotNull(
+                        entry.killedBy?.let { KILLED_BY to it },
+                        entry.killKind?.let { KILL_KIND to it.name },
+                        entry.reason?.let { REASON to it },
+                    )
             },
     )
 
@@ -50,8 +54,10 @@ private fun entry(item: Any?): HistoryEntry {
     require(killedBy == null || killedBy is String) { "entry has a non-text killedBy: $item" }
     val killKind = item[KILL_KIND]?.let { kind -> KillKind.entries.firstOrNull { it.name == kind } }
     require(killKind != null || item[KILL_KIND] == null) { "entry has an unknown killKind: $item" }
+    val reason = item[REASON]
+    require(reason == null || reason is String) { "entry has a non-text reason: $item" }
     val status = MutantStatus.valueOf(item.string(STATUS))
-    return HistoryEntry(item.string(ID), item.string(KEY), status, killedBy, killKind)
+    return HistoryEntry(item.string(ID), item.string(KEY), status, killedBy, killKind, reason)
 }
 
 private fun Map<*, *>.string(name: String): String =
@@ -65,3 +71,4 @@ private const val KEY = "key"
 private const val STATUS = "status"
 private const val KILLED_BY = "killedBy"
 private const val KILL_KIND = "killKind"
+private const val REASON = "reason"

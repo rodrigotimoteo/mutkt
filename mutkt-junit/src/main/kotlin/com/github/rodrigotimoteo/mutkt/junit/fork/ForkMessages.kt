@@ -6,7 +6,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import java.nio.file.Path
 
-internal const val PROTOCOL_VERSION: Int = 18
+internal const val PROTOCOL_VERSION: Int = 19
 
 internal sealed interface ForkRequest {
     /**
@@ -103,12 +103,14 @@ internal data class ProbedClasses(
 )
 
 /**
- * True when a reused child may have failed this way from what earlier runs left behind: a leak, or a class that cannot
- * be found because a JVM-wide cache holds an earlier run's closed loader. A mutant can cause the latter too, so a fresh
- * child decides. A timeout is not retried here: the use case reruns every TIMEOUT on a new child, longer.
+ * True when a reused child may have failed this way from what earlier runs left behind: a leak, a class that cannot be
+ * found because a JVM-wide cache holds an earlier run's closed loader, or a failed discovery. A mutant can cause the
+ * latter two too, so a fresh child decides. A timeout is not retried here: the use case reruns every TIMEOUT on a new
+ * child, longer.
  */
 internal fun ForkReply.Result.mayBeLeftover(): Boolean =
-    (outcome is Outcome.Killed && outcome.missingClass) || outcome == Outcome.LoadError(OUT_OF_MEMORY)
+    (outcome is Outcome.Killed && (outcome.missingClass || outcome.discoveryFailure != null)) ||
+        outcome == Outcome.LoadError(OUT_OF_MEMORY)
 
 /** False when the child is not worth reusing: it timed out, or it is reused and its result is rerun on a fresh one. */
 internal fun ForkReply.Result.keepsChild(reused: Boolean): Boolean =

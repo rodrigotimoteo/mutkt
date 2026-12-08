@@ -208,6 +208,7 @@ class ForkCodecTest {
             Outcome.Killed("a.CalcTest.adds", KillKind.ASSERTION, "java.lang.AssertionError: expected: <5>"),
             Outcome.Killed("a.CalcTest.adds", KillKind.ASSERTION),
             Outcome.Killed("a.CalcTest.adds", KillKind.ASSERTION, null, TestId("a.CalcTest")),
+            Outcome.Killed("a.CalcTest", KillKind.EXCEPTION, discoveryFailure = "x".repeat(100_000)),
             Outcome.Killed("a.CalcTest.adds", KillKind.EXCEPTION, "java.lang.ClassNotFoundException: a.B", null, true),
             Outcome.Survived,
             Outcome.NoTests,

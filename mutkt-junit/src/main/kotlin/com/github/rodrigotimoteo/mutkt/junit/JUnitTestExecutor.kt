@@ -11,10 +11,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
-import org.junit.platform.engine.discovery.DiscoverySelectors.selectClass
-import org.junit.platform.engine.discovery.DiscoverySelectors.selectUniqueId
 import org.junit.platform.launcher.core.LauncherConfig
-import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder.request
 import org.junit.platform.launcher.core.LauncherFactory
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
@@ -40,6 +37,7 @@ internal const val JUPITER_ENGINE = "junit-jupiter"
  * Each run executes on its own daemon thread and the deadline starts once the tests are discovered.
  * A baseline on instrumented classes reads their probes after each test class (see [CoverageListener]).
  * A mutant run stops at its first failing test class; a baseline runs them all and keeps the first failure of each.
+ * A test class that fails discovery kills the mutant (see [discover] for what counts); a baseline throws instead.
  * A test class shadows the project class of the same name: the tests load it, so that class is never probed or mutated.
  * Loading, linking and discovery are unbounded here: only a forked child limits them (ForkSettings.prepareMillis).
  * On timeout the thread is interrupted and abandoned: an uninterruptible loop keeps burning a core and its
@@ -98,7 +96,8 @@ public class JUnitTestExecutor(
     ): Baseline = baseline(deadline, instrumented) {}
 
     // [onExecuting] runs once on the worker when the tests are discovered and the deadline is about to start; it is
-    // skipped when the mutant or a test class fails to link. The fork protocol reports it as Started. [onSkipped] gets
+    // skipped when the mutant or a test class fails to link or discovery fails. The fork protocol reports it as
+    // Started. [onSkipped] gets
     // a JDBC driver that cannot load (see [JdbcDrivers]).
     internal fun run(
         mutant: Mutant,
@@ -208,7 +207,15 @@ public class JUnitTestExecutor(
             }
         val coverage = request.probed?.let { CoverageListener(ProbeReader(it)) }
         val outcome =
-            drivers.open(loader, request.onDriverFailed).use { runTests(types, executing, coverage, request, loader) }
+            try {
+                drivers.open(loader, request.onDriverFailed).use {
+                    runTests(types, executing, coverage, request, loader)
+                }
+            } catch (e: TestDiscoveryFailed) {
+                // The baseline, which replaces no class, discovered these on the original classes: the mutant did it.
+                if (request.linked == null) throw e
+                e.kill()
+            }
         return Executed(outcome, coverage?.coverage(), request.failures.toList(), request.traces.toMap())
     }
 
@@ -222,7 +229,7 @@ public class JUnitTestExecutor(
         // A new launcher per run: nothing is cached between runs, and engines must be found via this loader.
         val launcher = withContextLoader(loader) { LauncherFactory.create(launcherConfigOrDefault(request.onSkipped)) }
         // Discovery runs project code (display name generators, orderers): a stall there is not a detection.
-        val plans = types.map { withContextLoader(loader) { launcher.discover(request(it)) } }
+        val plans = types.map { discover(launcher, discoveryRequest(it, filters), it.type, loader) }
         executing()
         var testsStarted = 0
         val failures = request.failures
@@ -270,19 +277,6 @@ public class JUnitTestExecutor(
     ) {
         fun baseline(elapsed: Duration) = Baseline(outcome, elapsed, coverage, failures, traces)
     }
-
-    @Suppress("SpreadOperator")
-    private fun request(selected: Selected) =
-        request()
-            .selectors(
-                if (selected.methods.isEmpty()) {
-                    listOf(selectClass(selected.type))
-                } else {
-                    selected.methods.map(::selectUniqueId)
-                },
-            ).filters(*filters.toTypedArray())
-            .configurationParameter("junit.jupiter.execution.parallel.enabled", "false")
-            .build()
 }
 
 // A Platform before 1.8 lacks the extension API launcherConfig uses (NoClassDefFoundError, NoSuchMethodError): it

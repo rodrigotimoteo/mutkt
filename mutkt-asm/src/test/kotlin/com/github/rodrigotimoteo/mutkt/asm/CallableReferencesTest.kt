@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.asm
 
+import com.github.rodrigotimoteo.mutkt.asm.operators.NullReturnsOperator
 import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -140,6 +141,19 @@ class CallableReferencesTest {
             emptySet<String>(),
             keys(parse(node.toBytes()).mutableMethods(InlineTemplates(NoClasses))) intersect FORWARDERS,
         )
+    }
+
+    @Test
+    fun `a reference to a dependency member has no sites and is counted`() {
+        val source = "fun ref(): (java.util.concurrent.Callable<Any>) -> Any = java.util.concurrent.Callable<Any>::call"
+        val reference =
+            compileKotlin(source)
+                .values
+                .single { parse(it).superName.startsWith(INTERNAL) }
+        val skipped = SkippedSites()
+
+        assertEquals(emptyList<Found>(), discover(reference, NullReturnsOperator, skips = skipped))
+        assertEquals(mapOf("generated classes" to 1), skipped.byRule())
     }
 
     private companion object {

@@ -15,6 +15,11 @@ public sealed interface Outcome {
         val test: TestId? = null,
         /** True when a `ClassNotFoundException` is in the failure's cause chain; a reused child reruns such a kill. */
         val missingClass: Boolean = false,
+        /**
+         * Set when the test class [by] failed discovery, not a test of it: `Discovering <class> failed: ...` with every
+         * cause, cut when very long; the report shows it as the reason.
+         */
+        val discoveryFailure: String? = null,
     ) : Outcome
 
     public data object Survived : Outcome

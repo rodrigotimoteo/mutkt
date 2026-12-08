@@ -1,8 +1,9 @@
 package com.github.rodrigotimoteo.mutkt.domain
 
 /**
- * A mutant and what happened to it. [detail] is a short cause, set for ERROR when one is known and for TIMEOUT, where
- * it names the deadline and where it came from; [killedBy] names the first failing test or container observed, and
+ * A mutant and what happened to it. [detail] is a short cause, set for ERROR when one is known, for TIMEOUT, where
+ * it names the deadline and where it came from, and for a KILLED whose test class failed discovery, where it is the
+ * diagnostic; [killedBy] names the first failing test or container observed, and
  * only a KILLED mutant has one. [coveredBy] names the test classes that reached the mutant, in the order they ran: null
  * when it ran the whole suite, empty when no test ran. [killKind] says how the killing test failed; only a KILLED
  * mutant has one. [reused] when the status was taken from the last run's history instead of running the tests.

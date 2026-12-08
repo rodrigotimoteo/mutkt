@@ -74,6 +74,8 @@ internal fun DataOutputStream.writeOutcome(outcome: Outcome) {
             writeBoolean(outcome.test != null)
             outcome.test?.let { writeString(it.className) }
             writeBoolean(outcome.missingClass)
+            writeBoolean(outcome.discoveryFailure != null)
+            outcome.discoveryFailure?.let(::writeString)
         }
         Outcome.Survived -> writeByte(OUTCOME_SURVIVED)
         Outcome.NoTests -> writeByte(OUTCOME_NO_TESTS)
@@ -100,7 +102,9 @@ private fun DataInputStream.readKilled(): Outcome.Killed {
     val cause = if (readBoolean()) readString() else null
     val kind = readKillKind()
     val test = if (readBoolean()) TestId(readString()) else null
-    return Outcome.Killed(by, kind, cause, test, readBoolean())
+    val missingClass = readBoolean()
+    val discoveryFailure = if (readBoolean()) readString() else null
+    return Outcome.Killed(by, kind, cause, test, missingClass, discoveryFailure)
 }
 
 private fun DataInputStream.readKillKind(): KillKind =

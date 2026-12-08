@@ -78,4 +78,14 @@ class KilledByHintTest {
             reason("demo.CalcTestSlow.adds()", listOf("demo.CalcTestSlow", "demo.CalcTest")),
         )
     }
+
+    @Test
+    fun `a kill with a reason of its own shows it whole`() {
+        val op = OperatorId("arithmetic")
+        val mutant = Mutant(MutantId(op, "demo.Calc", "add", "(II)I", 0), op, "demo.Calc", "add", "(II)I", 4, "x")
+        val reason = "Discovering demo.CalcTest failed: " + "x".repeat(5000)
+        val result = MutantResult(mutant, MutantStatus.KILLED, reason, "demo.CalcTest", killKind = KillKind.EXCEPTION)
+
+        assertEquals(reason, statusReason(result, "x", lineReached = false))
+    }
 }
