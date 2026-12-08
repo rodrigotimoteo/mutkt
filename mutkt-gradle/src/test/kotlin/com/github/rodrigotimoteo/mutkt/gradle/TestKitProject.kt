@@ -57,19 +57,24 @@ internal class TestKitProject(
     /** Whether the `test` task wrote a result for [testClass], that is, it ran its tests. */
     fun ranTests(testClass: String): Boolean = dir.resolve("build/test-results/test/TEST-$testClass.xml").isFile
 
-    /** Runs [task]; [environment] adds variables to the build's environment. */
+    /** Runs [task] with [arguments]; [environment] adds variables to the build's environment. */
     fun build(
         task: String = "mutkt",
         configurationCache: Boolean = true,
         environment: Map<String, String> = emptyMap(),
-    ): BuildResult = runner(task, configurationCache, environment).build()
+        arguments: List<String> = emptyList(),
+    ): BuildResult = runner(task, configurationCache, environment, arguments).build()
 
-    fun buildAndFail(): BuildResult = runner("mutkt").buildAndFail()
+    fun buildAndFail(
+        task: String = "mutkt",
+        arguments: List<String> = emptyList(),
+    ): BuildResult = runner(task, arguments = arguments).buildAndFail()
 
     private fun runner(
         task: String,
         configurationCache: Boolean = true,
         environment: Map<String, String> = emptyMap(),
+        arguments: List<String> = emptyList(),
     ) = GradleRunner
         .create()
         .withProjectDir(dir)
@@ -85,6 +90,7 @@ internal class TestKitProject(
             "--offline",
             "--stacktrace",
             "--warning-mode=fail",
+            *arguments.toTypedArray(),
         ).also { runner ->
             version?.let(runner::withGradleVersion)
             // TestKit replaces the whole environment, so the current one is kept.

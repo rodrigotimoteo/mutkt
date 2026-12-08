@@ -36,16 +36,31 @@ internal data class Scope(
             val filters = config.filters
             val accepted = classes.filter { filters.acceptsClass(it.name) }
             val discovered = generator.discover(classes, accepted)
+            val eligible = discovered.filter { filters.acceptsMethod(it.className, it.methodName) }
+            if (config.onlyMutants.isNotEmpty()) return replay(accepted, eligible, config.onlyMutants)
             val targets = config.since?.select(accepted, generator::sourceFile) ?: accepted
             val inScope = targets.mapTo(HashSet()) { it.name }
-            val (capped, omitted) =
-                filters.limit(
-                    discovered.filter { it.className in inScope && filters.acceptsMethod(it.className, it.methodName) },
-                )
+            val (capped, omitted) = filters.limit(eligible.filter { it.className in inScope })
             val (mutants, leftOut) = capped.sample(config.sampleRatio)
             val sample = config.sampleRatio?.takeIf { leftOut > 0 }?.let { Sample(it, leftOut) }
             val dropped = if (leftOut == 0) emptyList() else capped.filterNot(mutants.toHashSet()::contains)
             return Scope(targets, mutants, omitted, accepted.size - targets.size, sample, sampledOut(dropped))
+        }
+
+        // Only the named mutants' classes are targets, so no other class reads as one without mutants.
+        private fun replay(
+            accepted: List<ClassFile>,
+            eligible: List<Mutant>,
+            ids: Set<String>,
+        ): Scope {
+            val mutants = eligible.filter { "${it.id}" in ids }
+            val missing = ids - mutants.mapTo(HashSet()) { "${it.id}" }
+            require(missing.isEmpty()) {
+                "No such mutant: ${missing.joinToString()}. The code, the operators or the filters changed since the " +
+                    "report; take the ids from a current one"
+            }
+            val names = mutants.mapTo(HashSet()) { it.className }
+            return Scope(accepted.filter { it.name in names }, mutants, 0, 0)
         }
 
         private fun sampledOut(dropped: List<Mutant>) =
