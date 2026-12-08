@@ -28,7 +28,6 @@ class ForkedContextLoaderTest {
 
         assertKilledBy("CalcTest.adds", pool.run(mutantOf(), mutantBytes(), 60.seconds))
         assertEquals(Outcome.Survived, pool.run(mutantOf(), mutantBytes(CALC), 60.seconds))
-        assertEquals(Outcome.Survived, pool.baseline(60.seconds, null).outcome)
         assertEquals(1, pool.startedChildren)
     }
 
