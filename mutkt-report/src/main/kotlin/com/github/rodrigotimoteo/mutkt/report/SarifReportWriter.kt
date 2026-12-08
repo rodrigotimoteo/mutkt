@@ -54,7 +54,7 @@ public class SarifReportWriter(
         )
     }
 
-    // An unknown file still needs a location, so it falls back to the JSON report's package path.
+    // An unknown file still needs a location, so it falls back to the package path.
     private fun uri(result: MutantResult): String {
         val mutant = result.mutant
         return URI(

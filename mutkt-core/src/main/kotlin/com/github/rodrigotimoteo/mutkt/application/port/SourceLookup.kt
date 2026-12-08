@@ -17,4 +17,10 @@ public interface SourceLookup {
         className: String,
         sourceFile: String?,
     ): String?
+
+    /** The path of the [lineText] file under its source root, with `/`, or null when unavailable or not unique. */
+    public fun relativePath(
+        className: String,
+        sourceFile: String?,
+    ): String?
 }

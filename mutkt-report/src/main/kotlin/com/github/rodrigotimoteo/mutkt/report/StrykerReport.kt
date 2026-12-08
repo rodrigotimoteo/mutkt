@@ -16,12 +16,13 @@ internal fun strykerReport(
     sources: SourceLookup,
 ): Map<String, Any?> =
     buildMap {
+        val keys = reportKeys(sources)
         put("schemaVersion", SCHEMA_VERSION)
         put("thresholds", mapOf("high" to HIGH_THRESHOLD, "low" to LOW_THRESHOLD))
         // The schema leaves config free-form; this keeps the status counts, the cap omission, sampling, the time
         // budget, timeoutMs, a capped deadline and the results reused from history visible outside the console summary.
-        put("config", config(report))
-        put("files", files(report, sources))
+        put("config", config(report, keys))
+        put("files", files(report, sources, keys))
         testFiles(report).takeIf { it.isNotEmpty() }?.let { put("testFiles", it) }
     }
 
@@ -43,12 +44,15 @@ private val COUNTED =
         "error" to MutantStatus.ERROR,
     )
 
-private fun config(report: MutationReport): Map<String, Any> =
+private fun config(
+    report: MutationReport,
+    keys: ReportKeys,
+): Map<String, Any> =
     buildMap {
         val byStatus = report.results.groupingBy { it.status }.eachCount()
         COUNTED.forEach { (key, status) -> put(key, byStatus[status] ?: 0) }
         if (report.omitted > 0) put("omittedByCap", report.omitted)
-        putAll(runConfig(report))
+        putAll(runConfig(report, keys))
         report.budget?.let {
             put("timeBudgetMs", it.limit.inWholeMilliseconds)
             if (it.notEvaluated > 0) put("notEvaluated", it.notEvaluated)
@@ -71,30 +75,22 @@ private fun config(report: MutationReport): Map<String, Any> =
 private fun files(
     report: MutationReport,
     sources: SourceLookup,
+    keys: ReportKeys,
 ): Map<String, Any?> {
     val mutated =
         report.results
-            .groupBy { filePath(it.mutant.className, it.mutant.sourceFile) }
+            .groupBy { keys(it.mutant.className, it.mutant.sourceFile) }
             .mapValues { (_, results) ->
                 results.first().mutant.let { fileEntry(it.className, it.sourceFile, results, sources) }
             }
     val unmutated =
         report.unmutated
-            .groupBy { filePath(it.className, it.sourceFile) }
+            .groupBy { keys(it.className, it.sourceFile) }
             .filterKeys { it !in mutated }
             .mapValues { (_, classes) ->
                 classes.first().let { fileEntry(it.className, it.sourceFile, emptyList(), sources) }
             }
     return (mutated + unmutated).toSortedMap()
-}
-
-// A class without a SourceFile attribute has no file to show; its path is the class name so it still gets an entry.
-internal fun filePath(
-    className: String,
-    sourceFile: String?,
-): String {
-    val directory = className.substringBeforeLast('.', "").replace('.', '/')
-    return sourceFile?.let { if (directory.isEmpty()) it else "$directory/$it" } ?: className.replace('.', '/')
 }
 
 private fun fileEntry(
