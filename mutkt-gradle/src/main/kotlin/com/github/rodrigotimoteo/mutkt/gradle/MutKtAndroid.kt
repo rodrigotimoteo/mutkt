@@ -12,16 +12,22 @@ import org.gradle.api.Project
 import org.gradle.api.tasks.testing.Test
 
 /**
- * Registers the MutKt tasks for the variant the `variant` DSL names, or, when it is unset, the only variant of the
+ * Does nothing in a Kotlin Multiplatform module, whose JVM target gets the tasks (see [wireMultiplatform]). Otherwise
+ * registers the MutKt tasks for the variant the `variant` DSL names, or, when it is unset, the only variant of the
  * debug build type, reading the classes from AGP and the tests from `testTask`, by default the variant's unit-test
  * task; fails the build, once AGP created its variants, unless that variant has unit tests.
  */
 internal fun Project.wireAndroid(extension: MutKtExtension) {
+    // Kotlin Multiplatform may be applied after AGP, so it is looked up again once the script has been evaluated.
+    val multiplatform = { pluginManager.hasPlugin(MULTIPLATFORM_PLUGIN) }
     // A value rather than a convention, so add() extends the defaults and set() replaces them.
-    extension.excludedClasses.addAll(ANDROID_GENERATED_CLASSES)
+    extension.excludedClasses.addAll(
+        providers.provider { if (multiplatform()) emptyList() else ANDROID_GENERATED_CLASSES },
+    )
     // The variant in use, for the testTask default once AGP created the variants.
     val chosen = objects.property(String::class.java)
-    extension.testTask.convention(extension.variant.orElse(chosen).map(::unitTestTaskName))
+    // Applied after AGP, Kotlin Multiplatform replaces this convention with its own.
+    if (!multiplatform()) extension.testTask.convention(extension.variant.orElse(chosen).map(::unitTestTaskName))
     val components = extensions.getByType(AndroidComponentsExtension::class.java)
     // Variant name to whether it has a unit-test component.
     val variants = mutableMapOf<String, Boolean>()
@@ -34,6 +40,7 @@ internal fun Project.wireAndroid(extension: MutKtExtension) {
         if (builder.buildType == DEBUG_BUILD_TYPE) debugBuilders += builder
     }
     components.onVariants(components.selector().all()) { variant: Variant ->
+        if (multiplatform()) return@onVariants
         val unitTest = (variant as? HasUnitTest)?.unitTest
         variants[variant.name] = unitTest != null
         val explicit = extension.variant.orNull
@@ -50,6 +57,7 @@ internal fun Project.wireAndroid(extension: MutKtExtension) {
     }
     // Registered after AGP's own afterEvaluate, which runs the onVariants callbacks.
     afterEvaluate {
+        if (multiplatform()) return@afterEvaluate
         variantProblem(extension.variant.orNull, debugVariants(), variants)?.let { problem ->
             throw GradleException(problem)
         }
