@@ -37,7 +37,7 @@ internal fun discover(
     return mutable.filterNot(::covered).flatMap { method ->
         val sites = sitesOf(op, cls, method, sources, logOnly, skips)
         sites.mapIndexed { ordinal, site ->
-            val at = checkNotNull(sources.position(lineOf(site.instruction)))
+            val at = sources.reported(site.instruction)
             Found(node.name, method.name, method.desc, ordinal, at.line, site.description, at.file)
         }
     }
