@@ -293,6 +293,7 @@ public class ForkedTestExecutor(
     }
 
     private val classpath by lazy {
-        engineClasspathFor(settings.engineClasspath, settings.classpath)
+        val engine = engineClasspathFor(settings.engineClasspath, settings.classpath)
+        engine + reflectClasspathFor(engine, settings.classpath)
     }
 }

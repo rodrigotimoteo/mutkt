@@ -22,6 +22,8 @@ dependencies {
     testImplementation(libs.junit.platform.launcher)
     // The vintage engine of the tests' engine classpath (derivedEngineClasspath).
     testRuntimeOnly(libs.junit.vintage.engine)
+    // Of the stdlib's version, as a project with gradleTestKit() has it (ForkedSystemParentTest).
+    testRuntimeOnly(libs.kotlin.reflect)
 
     otherPlatform(platform(libs.junit.bom.other))
     otherPlatform(libs.junit.jupiter)
