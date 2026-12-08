@@ -5,6 +5,8 @@ Run with python3 -I. Subcommands:
                                 ("-" for null; moduleDir defaults to the module path with ":" read as "/")
   entry <corpus> <name>         the repo's corpus entry as JSON, for the init script
   gradle-args <corpus> <name>   the repo's gradleArgs, one per line (none when absent)
+  write-files <corpus> <name> <checkout>
+                                writes the repo's files into the checkout; exits 1 on a path that leaves it
   check <expectations> <report> one summary line; exits 1 and prints the broken expectations when any fails
   compare <old> <new>           per mutant id, how a report's statuses changed; exits 1 when any changed other than
                                 Survived to NoCoverage
@@ -43,6 +45,24 @@ def gradle_args(entry):
     if not all(isinstance(a, str) and a and "\n" not in a for a in args):
         sys.exit(f"{entry['name']}: gradleArgs must be non-empty single-line strings")
     return args
+
+
+def write_files(entry, checkout):
+    """Writes the entry's files (path -> content) into the checkout, after checking every one of them."""
+    root = os.path.realpath(checkout)
+    targets = {}
+    for path, content in (entry.get("files") or {}).items():
+        # realpath also catches a symlink in the repo that points outside it.
+        target = os.path.realpath(os.path.join(root, path))
+        if os.path.isabs(path) or ".." in path.split("/") or not target.startswith(root + os.sep):
+            sys.exit(f"{entry['name']}: files path {path!r} must be relative and stay inside the checkout")
+        if not isinstance(content, str):
+            sys.exit(f"{entry['name']}: files content of {path!r} must be a string")
+        targets[target] = content
+    for target, content in targets.items():
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "w", encoding="utf-8") as f:
+            f.write(content)
 
 
 def glob_regex(pattern):
@@ -208,6 +228,8 @@ def main(args):
     elif command == "gradle-args" and len(args) == 3:
         for arg in gradle_args(repos(args[1], args[2])[0]):
             print(arg)
+    elif command == "write-files" and len(args) == 4:
+        write_files(repos(args[1], args[2])[0], args[3])
     elif command == "check" and len(args) == 3:
         try:
             report = load(args[2])
