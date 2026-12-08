@@ -48,10 +48,12 @@ A failed repo does not stop the queue.
 ## What a run does
 
 1. Publishes the plugin and its modules at version `$MUTKT_E2E_VERSION` (default `0.0.0-e2e`) to `build/e2e-repo` with the repository's own wrapper, unsigned. A fix worktree sets its own version so its publish does not replace the artifact a frozen corpus run resolves.
-2. For each repo: fetches its pinned `commit` into `~/.cache/mutkt-e2e/repos/<name>` (`MUTKT_E2E_CACHE` moves the cache), checks it out over any local changes and removes untracked files; ignored files such as `build/` stay, so reruns are incremental. It then runs `git submodule update --init --recursive` (a failure is tolerated) and makes `gradlew` executable; a repo without `gradlew` is built with MutKt's own wrapper.
+2. For each repo: fetches its pinned `commit` into `~/.cache/mutkt-e2e/repos/<name>` (`MUTKT_E2E_CACHE` moves the cache), adds an `origin` remote with the entry's `url` when it has none (some builds read it), checks it out over any local changes and removes untracked files; ignored files such as `build/` stay, so reruns are incremental. It then runs `git submodule update --init --recursive` (a failure is tolerated) and makes `gradlew` executable; a repo without `gradlew` is built with MutKt's own wrapper. Last, it writes the entry's optional `files` into the checkout.
 3. Runs `<module>:mutkt` from the repo's directory with its own `gradlew`, `JAVA_HOME` set from `jdk`, `--dependency-verification lenient` (MutKt's artifacts are in no repo's verification metadata), the init script `mutkt-e2e.init.gradle` and the entry's optional `gradleArgs`. Gradle's output goes to `~/.cache/mutkt-e2e/logs/<name>.log`.
 
 `gradleArgs` is an array of extra Gradle arguments for every Gradle call on that repo, such as `["-PossrhToken=unused"]` for a build script that reads a publishing property at configuration time. Values are placeholders, never credentials; each must be a non-empty single-line string.
+
+`files` is an object of path to content, written into the checkout after every checkout and over any file there, such as `{"local.properties": ""}` for a build that requires the file. Paths are relative to the checkout; an absolute path, a `..` segment or a symlink leading outside fails the repo before anything is written. Values are placeholders, never credentials. A file dropped from the entry stays in the cached checkout when the repo ignores it.
 4. Checks `<module dir>/build/reports/mutkt/mutation-report.json`: the entry's `moduleDir`, or the module path with `:` read as `/` with `e2e.py check`.
 5. Prints a table with one PASS or FAIL line per repo and the broken expectations under it, and exits 1 when any repo fails. A repo that fails (checkout, patch, build or check) does not stop the run.
 
@@ -99,7 +101,7 @@ MutKt sees AGP's classes only when AGP is declared in the same or a parent `plug
 
 ## Self-test
 
-`selftest/run.sh` turns `selftest/fixture` (a Kotlin JVM build with a `:lib` module and an included build with exclusive repository content) into a git repo with this repository's wrapper and runs `selftest/corpus.json` against it in a temporary cache with isolated projects on: `fixture-broken` (its build fails) must fail without stopping the run, `fixture-pass` must pass, `fixture-fail` (every expectation wrong) must fail, `fixture-leak` (its log fakes a scan upload) must fail with `build scan published`, and running `fixture-pass` alone must pass.
+`selftest/run.sh` turns `selftest/fixture` (a Kotlin JVM build with a `:lib` module and an included build with exclusive repository content) into a git repo with this repository's wrapper and runs `selftest/corpus.json` against it in a temporary cache with isolated projects on: `fixture-broken` (its build fails) must fail without stopping the run, `fixture-pass` must pass, `fixture-fail` (every expectation wrong) must fail, `fixture-leak` (its log fakes a scan upload) must fail with `build scan published`, `fixture-escape` (a `files` path outside the checkout) must fail with nothing written, `fixture-pass`'s checkout must hold its `files` and an `origin` remote, other escaping paths must be refused, and running `fixture-pass` alone must pass.
 
 ## Benchmark page
 
