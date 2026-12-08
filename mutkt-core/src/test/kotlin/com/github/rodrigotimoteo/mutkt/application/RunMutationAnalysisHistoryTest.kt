@@ -329,6 +329,27 @@ class RunMutationAnalysisHistoryTest {
                 .reused,
         )
     }
+
+    @Test
+    fun `a reused discovery kill keeps its reason, marked as reused once however often it is reused`() {
+        val reason = "Discovering ATest failed: bad fixture"
+        val kill = Outcome.Killed("ATest", KillKind.EXCEPTION, discoveryFailure = reason)
+        val behavior: (Mutant) -> Outcome = { if (it == foo) kill else behavior(it) }
+        run(behavior = behavior)
+
+        repeat(2) {
+            val later = run(behavior = behavior).report.results.single { it.mutant == foo }
+
+            assertTrue(later.reused)
+            assertEquals("Reused: discovering ATest failed: bad fixture", later.detail)
+        }
+        val stored =
+            history.written
+                .last()
+                .entries
+                .single { it.mutant == "${foo.id}" }
+        assertEquals(reason, stored.reason)
+    }
 }
 
 private fun reusedReason(reason: String) = "Reused: " + reason.replaceFirstChar(Char::lowercaseChar)

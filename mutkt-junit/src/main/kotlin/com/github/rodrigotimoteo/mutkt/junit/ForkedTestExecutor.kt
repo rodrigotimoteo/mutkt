@@ -44,8 +44,8 @@ private const val TMPDIR = "java.io.tmpdir"
  * [runIsolated] runs on a new child, which then takes an idle one's place in the pool.
  * A child whose memory is past its limits after a run (a run's class loader stays reachable while a library thread or
  * static holds it) is replaced too. With Robolectric on the classpath no child is reused (see [hasRobolectric]).
- * A reused child that runs out of memory or cannot find a class (a leak, a stale loader) is discarded and that mutant
- * runs again on a fresh child, whose outcome counts; so does a reused child that fails on its own ([ForkReply.Failed]).
+ * A reused child that runs out of memory, cannot find a class (a leak, a stale loader), fails discovery or fails on
+ * its own ([ForkReply.Failed]) is discarded and that mutant runs again on a fresh child, whose outcome counts.
  * [MAX_START_FAILURES] failed starts or [MAX_STALLS] runs with no Started within the preparation limit, each in a row,
  * stop the analysis ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared
  * by all children

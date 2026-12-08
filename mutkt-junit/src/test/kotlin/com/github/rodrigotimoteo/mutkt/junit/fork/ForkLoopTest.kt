@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.junit.fork
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
+import com.github.rodrigotimoteo.mutkt.junit.BROKEN_DISCOVERY_TEST
 import com.github.rodrigotimoteo.mutkt.junit.CALC
 import com.github.rodrigotimoteo.mutkt.junit.CALC_MUTANT
 import com.github.rodrigotimoteo.mutkt.junit.IMPORTS
@@ -13,6 +14,7 @@ import com.github.rodrigotimoteo.mutkt.junit.mutantOf
 import com.github.rodrigotimoteo.mutkt.junit.withoutCause
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.assertThrows
@@ -116,5 +118,18 @@ class ForkLoopTest {
         assertThrows<ForkProtocolException> {
             runForkLoop(truncated, DataOutputStream(ByteArrayOutputStream()), executor(), exposeMutant = {})
         }
+    }
+
+    @Test
+    fun `a discovery kill is answered without Started, and the child keeps serving`() {
+        val broken = executorFor("$IMPORTS$CALC\n$BROKEN_DISCOVERY_TEST").also { executors += it }
+        val buffer = ByteArrayOutputStream()
+        val requests = input(run(mutantBytes(CALC)), run(mutantBytes(CALC)), ForkRequest.Shutdown)
+        runForkLoop(requests, DataOutputStream(buffer), broken, exposeMutant = {}) { false }
+        val stream = DataInputStream(ByteArrayInputStream(buffer.toByteArray()))
+        val replies = generateSequence { readReply(stream) }.toList()
+        assertTrue(ForkReply.Started !in replies, replies.toString())
+        val outcomes = replies.filterIsInstance<ForkReply.Result>().map { it.outcome as Outcome.Killed }
+        assertEquals(listOf("CalcTest", "CalcTest"), outcomes.map { it.by })
     }
 }
