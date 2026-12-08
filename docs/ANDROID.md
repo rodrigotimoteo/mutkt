@@ -112,4 +112,4 @@ The mutants then run with the unit-test task's classpath, which holds Robolectri
 
 ## Not supported
 
-Instrumented tests (`src/androidTest`, `connectedAndroidTest`, devices and emulators), more than one variant per run, test fixtures, screenshot tests, and `com.android.dynamic-feature`, `com.android.test` and Kotlin Multiplatform Android modules.
+Instrumented tests (`src/androidTest`, `connectedAndroidTest`, devices and emulators), more than one variant per run, test fixtures, screenshot tests, and `com.android.dynamic-feature`, `com.android.test` and the Android target of Kotlin Multiplatform modules, where MutKt tests the JVM target instead ([Kotlin Multiplatform](kmp.md#what-is-mutated)).
