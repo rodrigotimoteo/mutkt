@@ -115,8 +115,8 @@ class CoroutineFiltersTest {
             listOf("if_icmple -> if_icmpgt", "imul -> idiv", "if_icmple -> if_icmplt"),
             defaultSites("SourceKt\$launched\$1\$1", "invokeSuspend"),
         )
-        // The value runTwice's lambda returns is the user's.
-        assertEquals(listOf("areturn -> null"), defaultSites("SourceKt\$runTwice\$1", "invokeSuspend"))
+        // runTwice's lambda is declared to return Int, so it has no null to return.
+        assertEquals(emptyList<String>(), defaultSites("SourceKt\$runTwice\$1", "invokeSuspend"))
     }
 
     @Test
