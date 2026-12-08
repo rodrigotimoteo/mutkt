@@ -75,7 +75,7 @@ class ProjectVisibilityTest {
             )
         val executor = ForkedTestExecutor(settings).also(closeables::add)
         assertTrue(executor.run(mutant(), mutated(), deadline) is Outcome.Killed)
-        assertEquals(Outcome.Survived, executor.baseline(deadline).outcome)
+        assertEquals(Outcome.Survived, executor.run(mutant(), layout.project.single().bytes, deadline))
         assertEquals(1, executor.startedChildren)
     }
 

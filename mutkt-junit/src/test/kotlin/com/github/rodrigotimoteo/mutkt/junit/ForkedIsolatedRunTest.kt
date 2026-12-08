@@ -32,6 +32,11 @@ private const val CLAIM_TEST =
         "@AfterEach fun free() = Calc().release()\n" +
         "@Test fun releases() { Calc().release(); assertNull(System.getProperty(\"$CLAIMED\")) } }"
 
+private const val ONCE_TEST =
+    "class ClaimTest {\n" +
+        "@Test fun claimsOnce() { assertNull(System.getProperty(\"$CLAIMED\"), \"claimed by an earlier run\")\n" +
+        "System.setProperty(\"$CLAIMED\", \"yes\") } }"
+
 @Timeout(value = 120, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class ForkedIsolatedRunTest {
     @TempDir
@@ -67,6 +72,15 @@ class ForkedIsolatedRunTest {
         assertKilledBy("ClaimTest.releases", pool.run(mutantOf(), mutantBytes(SKIPPING), LONG, tests))
         assertEquals(Outcome.Survived, pool.runIsolated(mutantOf(), mutantBytes(RELEASING), LONG, null))
         assertEquals(2, pool.startedChildren)
+    }
+
+    @Test
+    fun `each baseline takes a new child, so a test that passes once per JVM passes the second one too`() {
+        val pool = ForkedTestExecutor(forkSettingsFor(dir, ONCE_TEST)).also { executor = it }
+        assertEquals(Outcome.Survived, pool.baseline(LONG).outcome)
+        assertEquals(Outcome.Survived, pool.baseline(LONG).outcome)
+        assertEquals(2, pool.startedChildren)
+        assertEquals(1, pool.liveProcesses.size)
     }
 
     // The launcher is a /bin/sh script.

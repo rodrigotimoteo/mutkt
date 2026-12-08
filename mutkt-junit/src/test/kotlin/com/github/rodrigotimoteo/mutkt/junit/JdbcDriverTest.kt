@@ -82,7 +82,8 @@ class JdbcDriverTest {
                 derivedEngineClasspath(),
             )
         val executor = ForkedTestExecutor(settings).also(closeables::add)
-        repeat(3) { assertEquals(Outcome.Survived, executor.baseline(deadline).outcome) }
+        // The project has no Calc: replacing it leaves the tests as they are.
+        repeat(3) { assertEquals(Outcome.Survived, executor.run(mutantOf(), mutantBytes(CALC), deadline)) }
         assertEquals(1, executor.startedChildren)
     }
 

@@ -48,6 +48,8 @@ fi
 checkout() {
   local dir=$1 url=$2 commit=$3
   [[ -d $dir/.git ]] || git init -q "$dir"
+  # Some builds read the remote (owncloud: git remote -v); fetching by URL adds none.
+  git -C "$dir" remote get-url origin >/dev/null 2>&1 || git -C "$dir" remote add origin "$url"
   git -C "$dir" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$dir" fetch -q --depth 1 "$url" "$commit"
   git -C "$dir" checkout -q --force --detach "$commit"
   git -C "$dir" clean -qfd
@@ -63,6 +65,8 @@ run_repo() {
   local expect=$(dirname "$corpus")/expectations/$name.json
   [[ -f $expect ]] || { echo "FAIL no expectations file $expect"; return; }
   checkout "$dir" "$url" "$commit" >"$log" 2>&1 || { echo "FAIL checkout failed (log: $log)"; return; }
+  local written
+  written=$(json write-files "$corpus" "$name" "$dir" 2>&1) || { echo "FAIL $written"; return; }
   # Small machines (the 15 GB test box) lose Gradle daemons to the OOM killer: daemons from earlier repos linger, so each build runs without a daemon.
   local low_mem_args=
   if [[ -r /proc/meminfo ]] && (( $(awk '/MemTotal/ { print int($2 / 1048576) }' /proc/meminfo) < 20 )); then
