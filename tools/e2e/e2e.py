@@ -70,7 +70,7 @@ def file_problems(expected_files, files):
     wanted = {"killedAtLeast": "Killed", "survivedAtLeast": "Survived", "noCoverageAtLeast": "NoCoverage"}
     for expected in expected_files:
         path = expected["path"]
-        # Report keys are package directory plus file name; expectations give the path in the repo.
+        # Report keys are the path under the source root; expectations give the path in the repo.
         keys = [k for k in files if path == k or path.endswith("/" + k)]
         if not keys:
             yield f"{path}: no mutants in the report"

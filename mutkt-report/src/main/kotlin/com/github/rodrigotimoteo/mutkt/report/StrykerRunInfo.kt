@@ -3,7 +3,10 @@ package com.github.rodrigotimoteo.mutkt.report
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
 
 // Config entries that tie a report to its build and settings; each appears only when there is something to say.
-internal fun runConfig(report: MutationReport): Map<String, Any> =
+internal fun runConfig(
+    report: MutationReport,
+    keys: ReportKeys,
+): Map<String, Any> =
     buildMap {
         val info = report.info
         info.mutktVersion?.let { put("mutktVersion", it) }
@@ -12,10 +15,13 @@ internal fun runConfig(report: MutationReport): Map<String, Any> =
         info.variant?.let { put("variant", it) }
         if (info.targetClasses.isNotEmpty()) put("targetClasses", info.targetClasses)
         if (info.unmatchedTargets.isNotEmpty()) put("unmatchedTargetClasses", info.unmatchedTargets)
-        putAll(sampleConfig(report))
+        putAll(sampleConfig(report, keys))
     }
 
-private fun sampleConfig(report: MutationReport): Map<String, Any> =
+private fun sampleConfig(
+    report: MutationReport,
+    keys: ReportKeys,
+): Map<String, Any> =
     buildMap {
         (report.sample?.ratio ?: report.info.sampleRatio)?.let { put("sampleRatio", it) }
         report.sample?.let { put("sampledOut", it.leftOut) }
@@ -24,7 +30,7 @@ private fun sampleConfig(report: MutationReport): Map<String, Any> =
             put(
                 "sampledOutByFile",
                 report.sampledOut
-                    .groupBy { filePath(it.className, it.sourceFile) }
+                    .groupBy { keys(it.className, it.sourceFile) }
                     .mapValues { (_, classes) -> classes.sumOf { it.mutants } }
                     .toSortedMap(),
             )

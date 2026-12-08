@@ -30,6 +30,18 @@ public class FileSourceLookup(
             Files.newInputStream(file).reader(StandardCharsets.UTF_8).use { it.readLines().joinToString("\n") }
         }
 
+    // A report keys files by this path, so a path at which another root holds a different file is not given.
+    override fun relativePath(
+        className: String,
+        sourceFile: String?,
+    ): String? {
+        val file = locate(className, sourceFile) ?: return null
+        // The deepest root, so a directory nested in another is not part of the path.
+        val relative = absoluteRoots.filter(file::startsWith).maxBy { it.nameCount }.relativize(file)
+        val clashes = absoluteRoots.map { it.resolve(relative) }.any { it != file && Files.isRegularFile(it) }
+        return relative.joinToString("/").takeUnless { clashes }
+    }
+
     /** The file [sourceText] reads, or null when it is not found. */
     public fun sourcePath(
         className: String,
@@ -42,17 +54,17 @@ public class FileSourceLookup(
     ): Path? {
         if (sourceFile == null) return null
         val directory = className.substringBeforeLast('.', "").replace('.', '/')
-        return roots
-            .map { it.toAbsolutePath().normalize() }
+        return absoluteRoots
             .map { root -> root to root.resolve(directory).resolve(sourceFile).normalize() }
             // Neither the class name nor the file name may escape its root.
             .firstOrNull { (root, path) -> path.startsWith(root) && Files.isRegularFile(path) }
             ?.second ?: byName[sourceFile]?.singleOrNull()
     }
 
+    private val absoluteRoots = roots.map { it.toAbsolutePath().normalize() }
+
     private val byName: Map<String, List<Path>> by lazy {
-        roots
-            .map { it.toAbsolutePath().normalize() }
+        absoluteRoots
             .filter(Files::isDirectory)
             .flatMap { root -> Files.walk(root).use { paths -> paths.filter(Files::isRegularFile).toList() } }
             .distinct()
