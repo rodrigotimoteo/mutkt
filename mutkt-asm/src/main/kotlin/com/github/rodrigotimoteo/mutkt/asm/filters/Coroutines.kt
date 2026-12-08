@@ -29,7 +29,7 @@ internal fun isContinuationReentry(
     cls: ClassInfo,
 ): Boolean = method.name + method.desc == INVOKE_SUSPEND && cls.superName in CONTINUATION_IMPLS
 
-private val SUSPEND_LAMBDAS =
+internal val SUSPEND_LAMBDAS =
     setOf("kotlin/coroutines/jvm/internal/SuspendLambda", "kotlin/coroutines/jvm/internal/RestrictedSuspendLambda")
 
 private val PLUMBING = setOf("create", "invoke")

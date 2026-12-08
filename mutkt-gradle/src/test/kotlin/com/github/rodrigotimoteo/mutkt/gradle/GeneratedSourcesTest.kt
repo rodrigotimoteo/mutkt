@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
+import com.github.rodrigotimoteo.mutkt.testing.compileJava
 import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -91,6 +92,61 @@ class GeneratedSourcesTest {
             setOf("demo.Repo_Impl", "demo.Repo_Impl\$Holder"),
             generatedClasses(classes, listOf(generated), listOf(main)),
         )
+    }
+
+    @Test
+    fun `classes skipped because their Kotlin source is in no source directory are warned about by name`() {
+        write(main.resolve("demo/Repo.kt"))
+        val warnings = mutableListOf<String>()
+
+        generatedClasses(classes, listOf(generated), listOf(main), warnings::add)
+
+        assertEquals(
+            listOf(
+                "MutKt skips 2 classes whose Kotlin source file is in no source directory of the module: " +
+                    "demo.Repo_Impl, demo.Repo_Impl\$Holder",
+            ),
+            warnings,
+        )
+    }
+
+    @Test
+    fun `a long list of skipped classes is cut after ten names`() {
+        write(main.resolve("demo/Repo.kt"))
+        val many =
+            compileKotlin((1..12).joinToString("\n") { "class C${it + 10}" }, fileName = "Many.kt")
+                .map { ClassFile(it.key, it.value) }
+        val warnings = mutableListOf<String>()
+
+        val skipped = generatedClasses(many, listOf(generated), listOf(main), warnings::add)
+
+        assertEquals(12, skipped.size)
+        assertEquals(
+            "MutKt skips 12 classes whose Kotlin source file is in no source directory of the module: " +
+                "C11, C12, C13, C14, C15, C16, C17, C18, C19, C20, and 2 more",
+            warnings.single(),
+        )
+    }
+
+    @Test
+    fun `classes of a generated file are skipped without a warning`() {
+        write(main.resolve("demo/Repo.kt"))
+        write(generated.resolve("ksp/main/kotlin/demo/Repo_Impl.kt"))
+        val warnings = mutableListOf<String>()
+
+        generatedClasses(classes, listOf(generated), listOf(main), warnings::add)
+
+        assertEquals(emptyList<String>(), warnings)
+    }
+
+    @Test
+    fun `a Java class whose source file exists nowhere is mutated`() {
+        write(main.resolve("demo/Repo.kt"))
+        val java =
+            compileJava("public class Elsewhere { public int one() { return 1; } }", "Elsewhere.java")
+                .map { ClassFile(it.key, it.value) }
+
+        assertEquals(emptySet<String>(), generatedClasses(java, listOf(generated), listOf(main)))
     }
 
     @Test

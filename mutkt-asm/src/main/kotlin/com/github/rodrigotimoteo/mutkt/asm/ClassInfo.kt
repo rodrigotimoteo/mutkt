@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.asm
 
+import com.github.rodrigotimoteo.mutkt.asm.filters.INVOKE_SUSPEND
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Opcodes.ACC_ENUM
 import org.objectweb.asm.tree.ClassNode
@@ -11,6 +12,7 @@ internal class ClassInfo(
     val isKotlin: Boolean,
     val superName: String?,
     private val hierarchy: Hierarchy = NoClasses,
+    private val lambdaNonNull: Boolean = false,
 ) {
     /** True when [type] is an enum class; an unknown class is not assumed to be one. */
     fun isEnum(type: String): Boolean =
@@ -22,7 +24,8 @@ internal class ClassInfo(
     private val nonNullCalls = mutableMapOf<Triple<String, String, String>, Boolean>()
 
     /** True when [method] of this class is a Kotlin member declared non-null, so it can never return null. */
-    fun declaresNonNull(method: MethodNode): Boolean = isKotlin && method.returnsNonNull()
+    fun declaresNonNull(method: MethodNode): Boolean =
+        isKotlin && (method.returnsNonNull() || lambdaNonNull && method.name + method.desc == INVOKE_SUSPEND)
 
     /** True when the called [owner].[name] [desc], or the supertype method it resolves to, is Kotlin non-null. */
     fun returnsNonNull(
@@ -51,4 +54,5 @@ internal class ClassInfo(
     override fun toString() = "ClassInfo(internalName=$internalName, isKotlin=$isKotlin, superName=$superName)"
 }
 
-internal fun ClassNode.info(hierarchy: Hierarchy = NoClasses) = ClassInfo(name, isKotlin(), superName, hierarchy)
+internal fun ClassNode.info(hierarchy: Hierarchy = NoClasses) =
+    ClassInfo(name, isKotlin(), superName, hierarchy, lambdaReturnsNonNull())
