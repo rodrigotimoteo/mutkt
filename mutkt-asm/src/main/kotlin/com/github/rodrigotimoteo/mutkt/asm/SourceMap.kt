@@ -25,15 +25,14 @@ private class LineRange(
     val output: Int,
     val increment: Int,
 ) {
-    fun inputOf(line: Int): Int? =
-        (line - output).takeIf { it in 0 until count * increment }?.let {
-            input +
-                it / increment
-        }
+    fun covers(line: Int): Boolean = line - output in 0 until count * increment
+
+    // kotlinc writes -1 for a call it gave no line number, as in a @JvmOverloads overload of an inline function.
+    fun inputOf(line: Int): Int? = if (covers(line)) (input + (line - output) / increment).takeIf { it > 0 } else null
 }
 
 private val RANGE =
-    Regex("""(?<input>\d+)(?:#(?<file>\d+))?(?:,(?<count>\d+))?:(?<output>\d+)(?:,(?<increment>\d+))?""")
+    Regex("""(?<input>-1|\d+)(?:#(?<file>\d+))?(?:,(?<count>\d+))?:(?<output>\d+)(?:,(?<increment>\d+))?""")
 
 /**
  * The Kotlin stratum of a class's SMAP (JSR-045 `SourceDebugExtension`). kotlinc numbers code it inlines from
@@ -72,7 +71,7 @@ internal class SourceMap(
     private fun hit(line: Int?): Pair<LineRange, MappedFile>? =
         line?.let { n ->
             ranges.firstNotNullOfOrNull { r ->
-                files[r.file]?.takeIf { r.inputOf(n) != null }?.let {
+                files[r.file]?.takeIf { r.covers(n) }?.let {
                     r to
                         it
                 }

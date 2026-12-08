@@ -121,22 +121,15 @@ class ForkLoopTest {
     }
 
     @Test
-    fun `a test class that fails discovery is answered as a load error, and the child keeps serving`() {
+    fun `a discovery kill is answered without Started, and the child keeps serving`() {
         val broken = executorFor("$IMPORTS$CALC\n$BROKEN_DISCOVERY_TEST").also { executors += it }
         val buffer = ByteArrayOutputStream()
         val requests = input(run(mutantBytes(CALC)), run(mutantBytes(CALC)), ForkRequest.Shutdown)
         runForkLoop(requests, DataOutputStream(buffer), broken, exposeMutant = {}) { false }
         val stream = DataInputStream(ByteArrayInputStream(buffer.toByteArray()))
-        val loads =
-            generateSequence { readReply(stream) }
-                .filterIsInstance<ForkReply.Result>()
-                .map { it.outcome }
-                .toList()
-        assertEquals(2, loads.size)
-        loads.forEach { load ->
-            val message = (load as Outcome.LoadError).message
-            assertTrue(message.contains("CalcTest"), message)
-            assertTrue(message.split("caused by").size > 2, message)
-        }
+        val replies = generateSequence { readReply(stream) }.toList()
+        assertTrue(ForkReply.Started !in replies, replies.toString())
+        val outcomes = replies.filterIsInstance<ForkReply.Result>().map { it.outcome as Outcome.Killed }
+        assertEquals(listOf("CalcTest", "CalcTest"), outcomes.map { it.by })
     }
 }

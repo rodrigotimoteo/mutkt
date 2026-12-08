@@ -10,6 +10,9 @@ import com.github.rodrigotimoteo.mutkt.domain.MutantId
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 
+/** Starts the reason of a result taken from the history. */
+internal const val REUSED: String = "Reused: "
+
 /** A mutant's [result] and the history [key] it was evaluated under, null when it got none. */
 internal data class Keyed(
     val result: MutantResult,
@@ -68,7 +71,19 @@ internal class ResultReuse(
         val fresh =
             evaluated.mapNotNull { (result, key) ->
                 key?.takeIf { result.status in KEPT }?.let {
-                    HistoryEntry(result.mutant.id.toString(), it, result.status, result.killedBy, result.killKind)
+                    HistoryEntry(
+                        result.mutant.id.toString(),
+                        it,
+                        result.status,
+                        result.killedBy,
+                        result.killKind,
+                        // A TIMEOUT's detail names this run's deadlines, so only a kill's is kept, as first written: a
+                        // reused one carries the mark.
+                        result.detail
+                            ?.takeIf { result.status == MutantStatus.KILLED }
+                            ?.removePrefix(REUSED)
+                            ?.replaceFirstChar(Char::uppercaseChar),
+                    )
                 }
             }
         val previous = stored?.takeIf { it.fingerprint == fingerprint } ?: return History(fingerprint, fresh)

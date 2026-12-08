@@ -24,7 +24,8 @@ public data class History(
 }
 
 /**
- * The [status] of [mutant] (its id text) when its key was [key]; [killedBy] and [killKind] as in MutantResult.
+ * The [status] of [mutant] (its id text) when its key was [key]; [killedBy] and [killKind] as in MutantResult, and
+ * [reason] the detail of a KILLED one.
  * ERROR may be transient and NO_COVERAGE comes fresh from every baseline, so neither is kept.
  */
 public data class HistoryEntry(
@@ -33,11 +34,13 @@ public data class HistoryEntry(
     val status: MutantStatus,
     val killedBy: String? = null,
     val killKind: KillKind? = null,
+    val reason: String? = null,
 ) {
     init {
         require(status in REUSABLE) { "Only $REUSABLE results are kept, not $status" }
         require(killedBy == null || status == MutantStatus.KILLED) { "killedBy is only set for KILLED, not $status" }
         require(killKind == null || status == MutantStatus.KILLED) { "killKind is only set for KILLED, not $status" }
+        require(reason == null || status == MutantStatus.KILLED) { "reason is only set for KILLED, not $status" }
     }
 }
 

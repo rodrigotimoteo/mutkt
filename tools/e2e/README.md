@@ -9,12 +9,46 @@ tools/e2e/run.sh --corpus <file> [<name>]
 tools/e2e/selftest/run.sh            # the runner's own test, on a local fixture
 ```
 
-Needs macOS (`/usr/libexec/java_home` picks each repo's `jdk`), git, `python3`, every JDK the corpus names and, for Android repos, an Android SDK (`ANDROID_HOME`) and the network.
+Needs macOS or Linux, git, `python3`, every JDK the corpus names and, for Android repos, an Android SDK (`ANDROID_HOME`) and the network. See [Linux](#linux) for the JDK layout and [Queue](#queue) for long runs.
+
+## Linux
+
+Each repo's `jdk` N is looked up in `$MUTKT_JDKS/jdk-<N>` (default `~/jdks/jdk-<N>`) when `/usr/libexec/java_home` is absent, or whenever `MUTKT_JDKS` is set. A missing one fails that repo with a message naming the expected directory. User-space JDKs are enough, no root needed:
+
+```bash
+ls ~/jdks            # jdk-17  jdk-21, each with bin/java
+```
+
+Android repos need an Android SDK and are skipped on a box without one.
+
+## Queue
+
+`tools/e2e/queue.sh <corpus.json> <reports-dir> <repo>...` publishes MutKt once (output in `<reports-dir>/publish.txt`), then runs `run.sh` on each repo in turn without publishing again (`MUTKT_E2E_PUBLISH`, set by the queue only), for unattended runs on macOS and Linux. Use a new `<reports-dir>` for each run; it feeds `e2e.py operators` and `benchmark.py`. Per repo it writes:
+
+- `<name>.txt`: the output of `run.sh`.
+- `<name>.json`: this run's `mutation-report.json`, when it wrote one. A report left in the checkout by an earlier run is deleted first.
+- one line in `queue.log`: `<name> status=PASS|FAIL rc=<exit> minutes=<n> report=yes|no reason=<free text to the end of the line>`. `reason` is empty for PASS, `timeout after <n> s` (with `rc=124`) for a repo stopped at its limit, otherwise the first FAIL detail, at most 80 characters.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MUTKT_REPO_TIMEOUT` | `2700` | Wall-clock seconds per repo, checkout included; also bounds each publish attempt |
+| `MUTKT_E2E_TIME_BUDGET_MINUTES` | `20` | `timeBudgetMinutes` for entries that set no `mutkt.timeBudgetMinutes` |
+| `MUTKT_E2E_SAMPLE_PERCENT` | unset | `samplePercent` for entries that set no `mutkt.samplePercent` |
+| `MUTKT_MIN_FREE_GB` | `10` | The queue stops below this free space on the cache, reports or Gradle user home disk |
+
+A partial report from a spent time budget or a sample can break an entry's expectations: the line then says FAIL with `report=yes`.
+
+- **Resume.** A repo with a line in `queue.log` is skipped, so rerun the same command after a stop. Delete a line to run that repo again.
+- **Timeout.** Each repo runs in its own session; its builds use `--no-daemon` and compile Kotlin in-process, so no Kotlin daemon is shared with other builds. At the limit, and after every repo, the queue sends TERM to the session's process group, to every process that inherited the repo's `MUTKT_E2E_RUN` marker (forked Gradle daemons) and to their children, then KILL to what is still in the group or carries the marker. Daemons started outside the queue are left alone. Ctrl-C or TERM on the queue does the same for the current repo.
+- **Disk.** Below `MUTKT_MIN_FREE_GB` the queue exits 3 with a message; a repo that failed while the disk was that full gets no line. Below 30 GB free, each finished repo's checkout is removed (its log stays in the cache). The queue never prunes the Gradle user home.
+- **Publish failure.** When MutKt does not publish in 3 attempts, the queue exits 4 and records nothing.
+
+A failed repo does not stop the queue.
 
 ## What a run does
 
 1. Publishes the plugin and its modules at version `$MUTKT_E2E_VERSION` (default `0.0.0-e2e`) to `build/e2e-repo` with the repository's own wrapper, unsigned. A fix worktree sets its own version so its publish does not replace the artifact a frozen corpus run resolves.
-2. For each repo: fetches its pinned `commit` into `~/.cache/mutkt-e2e/repos/<name>` (`MUTKT_E2E_CACHE` moves the cache), checks it out over any local changes and removes untracked files; ignored files such as `build/` stay, so reruns are incremental.
+2. For each repo: fetches its pinned `commit` into `~/.cache/mutkt-e2e/repos/<name>` (`MUTKT_E2E_CACHE` moves the cache), checks it out over any local changes and removes untracked files; ignored files such as `build/` stay, so reruns are incremental. It then runs `git submodule update --init --recursive` (a failure is tolerated) and makes `gradlew` executable; a repo without `gradlew` is built with MutKt's own wrapper.
 3. Runs `<module>:mutkt` from the repo's directory with its own `gradlew`, `JAVA_HOME` set from `jdk`, `--dependency-verification lenient` (MutKt's artifacts are in no repo's verification metadata), the init script `mutkt-e2e.init.gradle` and the entry's optional `gradleArgs`. Gradle's output goes to `~/.cache/mutkt-e2e/logs/<name>.log`.
 
 `gradleArgs` is an array of extra Gradle arguments for every Gradle call on that repo, such as `["-PossrhToken=unused"]` for a build script that reads a publishing property at configuration time. Values are placeholders, never credentials; each must be a non-empty single-line string.
@@ -31,10 +65,14 @@ The runner never publishes a build scan: scans carry the user name, host name an
 
 The init script changes only the main build, never an included build (whose exclusive repository content would reject an added buildscript repository). It adds `build/e2e-repo`, the Plugin Portal, Google and Maven Central to `pluginManagement`. Then, by the entry's `apply`:
 
-- `init-script`: adds `mutkt-gradle` to the root project's buildscript classpath and applies MutKt by id to `module` once its Java or Android plugin is applied. It never reads another project's model, so it works under isolated projects.
+- `init-script`: adds `mutkt-gradle` to the root project's buildscript classpath and applies MutKt by id to `module` once its Java, Kotlin Multiplatform or Android plugin is applied. It never reads another project's model, so it works under isolated projects. A build with exclusive repository content in `pluginManagement` rejects added buildscript repositories: `run.sh` sees that error and builds once more without them, so Gradle resolves MutKt from the `pluginManagement` repositories, which include the local one.
 - `patch`: applies `patch` (a path relative to the corpus file) with `git apply`; the patch adds `id("io.github.rodrigotimoteo.mutkt") version "0.0.0-e2e"` to the module's `plugins { }` block. The init script pins that version to `$MUTKT_E2E_VERSION` with `eachPlugin`, so the patch needs no edit per version.
 
-Both modes then set the entry's `mutkt` values (`targetClasses`, `threads`, `timeoutMs`, `operators`), `variant`, and `engines` from `tests`: `jupiter` is `junit-jupiter`, `vintage` and `robolectric` are `junit-vintage`, `kotest` is `kotest`.
+The init script also adds the local repository (restricted to the group `io.github.rodrigotimoteo`) to the settings' `dependencyResolutionManagement` and to every project that declares its own repositories, so `mutkt-annotations` resolves in Android, KMP and plain builds.
+
+Both modes then set the entry's `mutkt` values (`targetClasses`, `threads`, `timeoutMs`, `samplePercent`, `timeBudgetMinutes`, `operators`), `variant`, and `engines` from `tests`: `jupiter` is `junit-jupiter`, `vintage` and `robolectric` are `junit-vintage`, `kotest` is `kotest`.
+
+When the entry sets no `variant` and the module is an Android module, the init script picks it: the first variant, sorted by name, of build type `debug` with unit tests enabled (read from AGP's public `androidComponents.beforeVariants`), such as `fossDebug`, and prints `e2e: variant <name>`. With no such variant MutKt's default `debug` stays.
 
 MutKt sees AGP's classes only when AGP is declared in the same or a parent `plugins { }` scope. Init-script mode puts MutKt in the root's class loader, so it works when the root declares AGP (`alias(libs.plugins.android.application) apply false`, as most Android projects do) or the module is the root. When only the module declares AGP, the run fails with `MutKt cannot load the Android Gradle plugin's classes` and the table says so: switch that entry to patch mode. Make the patch from a clean checkout of the pinned commit (`git diff > tools/e2e/patches/<name>.patch`).
 

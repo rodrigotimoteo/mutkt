@@ -17,6 +17,14 @@ class HistoryJsonTest {
             listOf(
                 HistoryEntry("negate:a.Foo#run()I:0", "k0", MutantStatus.KILLED, "a.FooTest", KillKind.ASSERTION),
                 HistoryEntry("negate:a.Foo#run()I:1", "k1", MutantStatus.TIMEOUT),
+                HistoryEntry(
+                    "negate:a.Foo#run()I:2",
+                    "k2",
+                    MutantStatus.KILLED,
+                    "a.FooTest",
+                    KillKind.EXCEPTION,
+                    "Discovering a.FooTest failed: bad fixture",
+                ),
             ),
         )
 
@@ -34,6 +42,14 @@ class HistoryJsonTest {
                         "killKind" to "ASSERTION",
                     ),
                     mapOf("id" to "negate:a.Foo#run()I:1", "key" to "k1", "status" to "TIMEOUT"),
+                    mapOf(
+                        "id" to "negate:a.Foo#run()I:2",
+                        "key" to "k2",
+                        "status" to "KILLED",
+                        "killedBy" to "a.FooTest",
+                        "killKind" to "EXCEPTION",
+                        "reason" to "Discovering a.FooTest failed: bad fixture",
+                    ),
                 ),
         )
 
@@ -69,6 +85,7 @@ class HistoryJsonTest {
             tree + ("mutants" to listOf(entry + ("killedBy" to 3))),
             tree + ("mutants" to listOf(entry + ("killKind" to 3))),
             tree + ("mutants" to listOf(entry + ("killKind" to "CRASH"))),
+            tree + ("mutants" to listOf(entry + ("reason" to 3))),
         ).forEach { bad ->
             val error = assertThrows(IllegalArgumentException::class.java, { historyFromJson(bad) }, bad.toString())
             assertTrue(error.message!!.startsWith("Corrupt history: "), error.message)

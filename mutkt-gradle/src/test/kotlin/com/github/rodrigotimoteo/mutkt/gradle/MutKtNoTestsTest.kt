@@ -5,6 +5,7 @@ import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -22,6 +23,7 @@ class MutKtNoTestsTest {
     @Test
     fun `tests of an engine the engines setting leaves out fail the run naming the engines on the classpath`() {
         val task = task(JUNIT4_FIXTURE)
+        task.engines.set(setOf("junit-jupiter"))
 
         val error = assertThrows<GradleException> { task.runAnalysis() }
 
@@ -124,6 +126,7 @@ class MutKtNoTestsTest {
     @Test
     fun `an engine the test runtime classpath does not register is named before any test JVM starts`() {
         val task = task(JUNIT4_FIXTURE, jars = VINTAGE_ONLY)
+        task.engines.set(setOf("junit-jupiter"))
 
         val error = assertThrows<GradleException> { task.runAnalysis() }
 
@@ -137,6 +140,7 @@ class MutKtNoTestsTest {
     @Test
     fun `a classpath without any engine is named as such`() {
         val task = task(JUNIT4_FIXTURE, jars = Regex("^(junit-4|kotlin-stdlib)"))
+        task.engines.set(setOf("junit-jupiter"))
 
         val error = assertThrows<GradleException> { task.checkEnginesRegistered() }
 
@@ -145,6 +149,119 @@ class MutKtNoTestsTest {
                 "remove it or add the engine",
             error.message,
         )
+    }
+
+    @Test
+    fun `unset engines select every engine the test runtime classpath registers`() {
+        val task = task(JUNIT4_FIXTURE)
+
+        assertEquals(listOf("junit-jupiter", "junit-vintage"), task.selectedEngines())
+
+        task.engines.set(setOf("junit-vintage"))
+        assertEquals(listOf("junit-vintage"), task.selectedEngines())
+    }
+
+    @Test
+    fun `unset engines on a classpath with the Jupiter API only name the engine artifact to add`() {
+        val task =
+            task(JUPITER_FIXTURE, jars = Regex("^(junit-jupiter-api|junit-platform-commons|opentest4j|kotlin-stdlib)"))
+
+        val error = assertThrows<GradleException> { task.runAnalysis() }
+
+        assertEquals(
+            "The test runtime classpath registers no JUnit Platform engine but has junit-jupiter-api: add " +
+                "testRuntimeOnly(\"org.junit.jupiter:junit-jupiter-engine\") at the version of junit-jupiter-api",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `unset engines with Jupiter tests but only the vintage engine warn that those tests run nowhere`() {
+        val jars = Regex(VINTAGE_ONLY.pattern.replace("^(", "^(junit-jupiter-api|"))
+        val task = task(JUPITER_FIXTURE, jars = jars)
+
+        assertEquals(listOf("junit-vintage"), task.selectedEngines())
+        assertEquals(
+            "MutKt runs no Jupiter test: the test runtime classpath has junit-jupiter-api but registers only " +
+                "junit-vintage; add testRuntimeOnly(\"org.junit.jupiter:junit-jupiter-engine\") at the version of " +
+                "junit-jupiter-api",
+            task.jupiterWarning(),
+        )
+        assertNull(task.jupiterWarning(leftOut = setOf("demo.CalcTest")))
+
+        task.excludeTests.add("demo.CalcTest")
+        assertNull(task.jupiterWarning())
+
+        task.excludeTests.empty()
+        task.engines.set(setOf("junit-vintage"))
+        assertNull(task.jupiterWarning())
+    }
+
+    @Test
+    fun `the Jupiter API on the classpath without any Jupiter test or with the engine does not warn`() {
+        val jars = Regex(VINTAGE_ONLY.pattern.replace("^(", "^(junit-jupiter-api|"))
+
+        assertNull(task(JUNIT4_FIXTURE, jars = jars).jupiterWarning())
+        assertNull(task(JUPITER_FIXTURE).jupiterWarning())
+    }
+
+    private fun MutKtTask.jupiterWarning(leftOut: Set<String> = emptySet()): String? {
+        val shapes = testClassShapes(DirectoryClassSource(testClassesDirs.singleFile.toPath()).classes())
+        return jupiterWithoutEngineWarning(shapes, selectedEngines(), leftOut)
+    }
+
+    @Test
+    fun `unset engines on a JUnit 4 classpath without an engine name the vintage setting`() {
+        val task = task(JUNIT4_FIXTURE, jars = Regex("^(junit-4|kotlin-stdlib)"))
+
+        val error = assertThrows<GradleException> { task.runAnalysis() }
+
+        assertEquals(
+            "The test runtime classpath registers no JUnit Platform engine but has JUnit 4: " +
+                "set engines = setOf(\"junit-vintage\"), which MutKt supplies",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `unset engines on a classpath whose only engine has no known id ask for its id`() {
+        val task = task(JUNIT4_FIXTURE, jars = Regex("^kotlin-stdlib"))
+        val custom = dir.resolve("custom").also { it.resolve("META-INF/services").mkdirs() }
+        custom.resolve("META-INF/services/org.junit.platform.engine.TestEngine").writeText("demo.OwnEngine\n")
+        task.testRuntimeClasspath.from(custom)
+
+        val error = assertThrows<GradleException> { task.selectedEngines() }
+
+        assertEquals(
+            "The test runtime classpath registers only JUnit Platform engines MutKt has no id for " +
+                "(demo.OwnEngine): set engines to their ids",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `unset engines on a classpath with only the suite engine name it and the setting`() {
+        val task = task(JUNIT4_FIXTURE, jars = Regex("^kotlin-stdlib"))
+        val suite = dir.resolve("suite").also { it.resolve("META-INF/services").mkdirs() }
+        suite
+            .resolve("META-INF/services/org.junit.platform.engine.TestEngine")
+            .writeText("org.junit.platform.suite.engine.SuiteTestEngine\n")
+        task.testRuntimeClasspath.from(suite)
+
+        val error = assertThrows<GradleException> { task.selectedEngines() }
+
+        assertEquals(
+            "The test runtime classpath registers only junit-platform-suite, which runs only when engines names it: " +
+                "set engines = setOf(\"junit-platform-suite\"), or add the engine your tests use to testRuntimeOnly",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `JUnit 4 tests run with unset engines when the classpath has the vintage engine`() {
+        val task = task(JUNIT4_FIXTURE)
+
+        assertTrue("KILLED       2" in task.runAnalysis().summary)
     }
 
     @Test

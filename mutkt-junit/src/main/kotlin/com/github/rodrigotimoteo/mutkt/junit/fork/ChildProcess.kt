@@ -17,8 +17,11 @@ private const val KILL_WAIT_MILLIS = 5_000L
 // A POSIX shell convention the JVM follows: a process ended by signal N exits with 128 + N.
 private const val SIGNAL_EXIT_BASE = 128
 
-/** What a kill by an [OutOfMemoryError] that ended the child names as the killing test. */
-internal const val OUT_OF_MEMORY: String = "OutOfMemoryError"
+/** The ERROR reason when an [OutOfMemoryError] ended the child: allocating without bound is no detection. */
+internal const val OUT_OF_MEMORY: String = "the test JVM ran out of memory"
+
+/** The exit code of a child that ran out of memory and could not send [ForkReply.OutOfMemory]. */
+internal const val EXIT_OUT_OF_MEMORY: Int = 117
 
 /** One forked JVM speaking the frame protocol on its [FrameChannel]; used by one thread at a time. */
 internal class ChildProcess private constructor(
@@ -67,11 +70,11 @@ internal class ChildProcess private constructor(
                         lastOutput.shown(),
                     )
             if (first !is ForkReply.Started) {
-                first.asResult(context)
+                first.asResult(context, request)
             } else {
                 val start = System.nanoTime()
                 try {
-                    channel.await(timeoutMillis + graceMillis)?.asResult(context)
+                    channel.await(timeoutMillis + graceMillis)?.asResult(context, request)
                         ?: ForkReply.Result(Outcome.Timeout, timeoutMillis)
                 } catch (e: IOException) {
                     exitedWhileTesting(request, context, e, start)
@@ -83,8 +86,8 @@ internal class ChildProcess private constructor(
             throw failure(context, e)
         }
 
-    // System.exit or an OutOfMemoryError escaping JUnit while the tests run: the mutant did it.
-    // A signal (the OS OOM killer, a user) usually is not the mutant's doing.
+    // System.exit while the tests run: the mutant did it, so it is a kill. A signal (the OS OOM killer, a user) usually
+    // is not the mutant's doing.
     private fun exitedWhileTesting(
         request: ForkRequest,
         context: String,
@@ -93,21 +96,28 @@ internal class ChildProcess private constructor(
     ): ForkReply.Result {
         val code = awaitExit()
         if (code == null || code > SIGNAL_EXIT_BASE) throw failure(context, cause, code)
+        if (code == EXIT_OUT_OF_MEMORY) return ForkReply.OutOfMemory.asResult(context, request)
         if (request is ForkRequest.Baseline) {
             val classes = if (request.probed == null) "original" else "probed"
             error("the test JVM exited with code $code on the $classes classes. Last output: ${lastOutput.shown()}")
         }
-        return ForkReply.Result(
-            Outcome.Killed(killedBy(code), KillKind.EXCEPTION),
-            (System.nanoTime() - start).nanoseconds.inWholeMilliseconds,
-        )
+        val outcome = Outcome.Killed("JVM exit $code", KillKind.EXCEPTION)
+        return ForkReply.Result(outcome, (System.nanoTime() - start).nanoseconds.inWholeMilliseconds)
     }
 
-    // A child that fails on its own says why before it exits: MutKt's failure, never the mutant's doing.
-    private fun ForkReply.asResult(context: String): ForkReply.Result =
-        when (this) {
-            is ForkReply.Result -> this
-            is ForkReply.Failed -> fail(context)
+    // A child that fails on its own says why before it exits: MutKt's failure, never the mutant's doing. One that ran
+    // out of memory says so too: the heap's limit says nothing about the tests, so a mutant's run is an ERROR (outside
+    // the score), not a kill or a TIMEOUT, and a baseline's fails the run.
+    private fun ForkReply.asResult(
+        context: String,
+        request: ForkRequest,
+    ): ForkReply.Result =
+        when {
+            this is ForkReply.Result -> this
+            this is ForkReply.Failed -> fail(context)
+            this is ForkReply.OutOfMemory && request is ForkRequest.Baseline ->
+                throw ChildFailed(failure("$context: $OUT_OF_MEMORY", IOException("The test JVM failed")))
+            this is ForkReply.OutOfMemory -> ForkReply.Result(Outcome.LoadError(OUT_OF_MEMORY), 0)
             else -> throw ForkProtocolException("Unexpected reply $this")
         }
 
@@ -245,9 +255,6 @@ internal class ChildProcess private constructor(
         }
     }
 }
-
-private fun killedBy(exitCode: Int): String =
-    if (exitCode == EXIT_OUT_OF_MEMORY) OUT_OF_MEMORY else "JVM exit $exitCode"
 
 // Descendants first: a mutant or test may have forked helpers that would otherwise outlive the child.
 private fun Process.destroyTree() {

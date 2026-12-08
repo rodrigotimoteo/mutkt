@@ -28,7 +28,8 @@ class MutKtPluginTest {
         assertFalse(mutkt.threads.isPresent)
         // Unset, so a task can tell the default from an explicit 60000.
         assertFalse(mutkt.timeoutMs.isPresent)
-        assertEquals(setOf("junit-jupiter"), mutkt.engines.get())
+        // Unset, so the task detects the engines the test runtime classpath registers.
+        assertTrue(mutkt.engines.get().isEmpty())
         assertTrue(mutkt.targetClasses.get().isEmpty())
         // The generated-class globs are Android only; generated sources are skipped everywhere.
         assertEquals(listOf(GENERATED_SOURCES), mutkt.excludedClasses.get())
@@ -37,7 +38,8 @@ class MutKtPluginTest {
         assertFalse(mutkt.samplePercent.isPresent)
         assertFalse(mutkt.timeBudgetMinutes.isPresent)
         assertFalse(mutkt.failBelowScore.isPresent)
-        assertEquals("debug", mutkt.variant.get())
+        // Unset, so the plugin picks the only debug variant once AGP created its variants.
+        assertFalse(mutkt.variant.isPresent)
         assertEquals("test", mutkt.testTask.get())
         project.evaluate()
     }

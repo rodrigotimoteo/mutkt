@@ -12,9 +12,7 @@ public class MutKtPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val mutkt = project.extensions.create("mutkt", MutKtExtension::class.java)
         // No convention: an unset timeoutMs is a default that follows the tests, an explicit 60000 a hard bound.
-        mutkt.engines.convention(DEFAULT_ENGINES)
         mutkt.reports.console.convention(true)
-        mutkt.variant.convention("debug")
         mutkt.testTask.convention("test")
         mutkt.since.convention(project.providers.gradleProperty("mutkt.since"))
         mutkt.failOnNewSurvivors.convention(false)

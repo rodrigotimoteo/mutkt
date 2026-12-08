@@ -6,9 +6,8 @@ import com.github.rodrigotimoteo.mutkt.application.ClassFilters
 import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.Instrumented
-import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.junit.JUnitTestExecutor
-import com.github.rodrigotimoteo.mutkt.junit.TestDiscoveryFailed
+import com.github.rodrigotimoteo.mutkt.junit.servedProjectClass
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
@@ -24,22 +23,18 @@ import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val EXIT_PROTOCOL = 2
-private const val EXIT_UNEXPECTED = 3
+internal const val EXIT_UNEXPECTED = 3
 private const val EXIT_ORPHANED = 5
 private const val PARENT_POLL_MILLIS = 1_000L
 private const val MAX_CAUSES = 100
 private const val MAX_SUMMARY = 1_000
 
 /**
- * The child's exit code when an [OutOfMemoryError] ends it, which the parent reports as the kill's cause. A mutant
- * calling `System.exit(4)` is reported the same way; `-XX:+ExitOnOutOfMemoryError` exits with 3 before this
- * catch runs (reported as `JVM exit 3`) and `-XX:+CrashOnOutOfMemoryError` aborts by signal (an ERROR).
- */
-internal const val EXIT_OUT_OF_MEMORY: Int = 4
-
-/**
  * Child JVM entry point; `args` are the startup file and the host and port the parent listens on for the frames.
- * Exit 0: shutdown or EOF, 2: protocol, 3: failure, 4: out of memory, 5: the parent is gone.
+ * Exit 0: shutdown or EOF, 2: protocol, 3: failure or out of memory (told to the parent as a frame, so that a mutant's
+ * `System.exit(3)` is not mistaken for it; `-XX:+ExitOnOutOfMemoryError` exits before the catch runs and reads as
+ * `JVM exit 3`, `-XX:+CrashOnOutOfMemoryError` aborts by signal, an ERROR), 5: the parent is gone,
+ * [EXIT_OUT_OF_MEMORY]: out of memory and unable to tell the parent so.
  */
 @Suppress("TooGenericExceptionCaught")
 internal fun main(args: Array<String>) {
@@ -62,13 +57,17 @@ internal fun main(args: Array<String>) {
             report(e)
             EXIT_PROTOCOL
         } catch (e: OutOfMemoryError) {
-            report(e)
-            EXIT_OUT_OF_MEMORY
+            outOfMemoryStatus {
+                report(e)
+                frames?.let { send(it, ForkReply.OutOfMemory) }
+            }
         } catch (e: Throwable) {
             report(e)
-            frames?.let { sendFailed(it, e) }
+            frames?.let { send(it, ForkReply.Failed(failureSummary(e))) }
             EXIT_UNEXPECTED
         }
+    // With the heap full, exitProcess could throw as well; halt allocates nothing.
+    if (status == EXIT_OUT_OF_MEMORY) Runtime.getRuntime().halt(status)
     // Abandoned mutant threads are daemons, but exiting explicitly keeps the guarantee independent of that.
     exitProcess(status)
 }
@@ -102,17 +101,28 @@ private fun serve(
         startup.codeSources,
         ClassFilters(startup.includeTests.map(::Glob), startup.excludeTests.map(::Glob)),
         startup.testNameFilter,
-    ).use { runForkLoop(input, output, it, classPath::expose) }
+    ).use { runForkLoop(input, output, it, classPath::expose) { servedProjectClass() || needsRetirement() } }
 }
+
+// With the heap still full, [tell] can throw again; escaping main would exit with code 1, a kill by the mutant.
+// Inline, so that no lambda is allocated.
+@Suppress("TooGenericExceptionCaught", "SwallowedException")
+internal inline fun outOfMemoryStatus(tell: () -> Unit): Int =
+    try {
+        tell()
+        EXIT_UNEXPECTED
+    } catch (e: Throwable) {
+        EXIT_OUT_OF_MEMORY
+    }
 
 // The parent learns from the channel why this child ends: its output tail may be cut, and exit code 3 alone reads as a
 // mutant's System.exit(3).
-private fun sendFailed(
+private fun send(
     output: DataOutputStream,
-    e: Throwable,
+    reply: ForkReply,
 ) {
     try {
-        writeReply(output, ForkReply.Failed(failureSummary(e)))
+        writeReply(output, reply)
     } catch (_: IOException) {
         // The parent closed the channel; the exit code still tells it the child failed.
     }
@@ -148,11 +158,18 @@ internal fun runForkLoop(
     while (true) {
         when (val request = readRequest(input)) {
             is ForkRequest.Run -> {
+                val deadline = request.timeoutMillis.milliseconds
                 val started = { writeReply(output, ForkReply.Started) }
                 val skipped = CopyOnWriteArrayList<String>()
                 exposeMutant(ClassFile(request.mutant.className, request.bytes))
-                val (outcome, elapsed) = runMutant(executor, request, skipped, started, exposeMutant)
-                writeReply(output, ForkReply.Result(outcome, elapsed, retire(), skipped = skipped))
+                val result =
+                    try {
+                        executor.run(request.mutant, request.bytes, deadline, request.tests, skipped::add, started)
+                    } finally {
+                        exposeMutant(null)
+                    }
+                val elapsed = result.elapsed.inWholeMilliseconds
+                writeReply(output, ForkReply.Result(result.outcome, elapsed, retire(), skipped = skipped))
             }
             is ForkRequest.Baseline -> {
                 val started = { writeReply(output, ForkReply.Started) }
@@ -172,27 +189,3 @@ internal fun runForkLoop(
         }
     }
 }
-
-// A discovery failure is this mutant's ERROR; the child keeps serving the next request.
-private fun runMutant(
-    executor: JUnitTestExecutor,
-    request: ForkRequest.Run,
-    skipped: CopyOnWriteArrayList<String>,
-    started: () -> Unit,
-    exposeMutant: (ClassFile?) -> Unit,
-): Pair<Outcome, Long> =
-    try {
-        executor
-            .run(
-                request.mutant,
-                request.bytes,
-                request.timeoutMillis.milliseconds,
-                request.tests,
-                skipped::add,
-                started,
-            ).let { it.outcome to it.elapsed.inWholeMilliseconds }
-    } catch (e: TestDiscoveryFailed) {
-        Outcome.LoadError(e.message.orEmpty().take(MAX_SUMMARY)) to 0L
-    } finally {
-        exposeMutant(null)
-    }

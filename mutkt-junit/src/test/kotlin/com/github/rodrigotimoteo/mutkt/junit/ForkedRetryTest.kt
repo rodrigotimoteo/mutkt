@@ -51,6 +51,21 @@ class ForkedRetryTest {
         assertEquals(2, pool.startedChildren)
     }
 
+    @Test
+    fun `a discovery failure that a fresh child does not repeat is not a kill`() {
+        // Jupiter creates the generator at discovery, several times a run: only a later run in the JVM, with its own
+        // class loader, fails.
+        val test =
+            "class Gen : DisplayNameGenerator.Standard() { init { val loader = javaClass.classLoader; " +
+                "check(System.getProperties().getOrPut(\"mutkt.seen\") { loader } === loader) } }\n" +
+                "@DisplayNameGeneration(Gen::class) class CalcTest { @Test fun adds() {} }"
+        val pool = pool(test)
+        assertEquals(Outcome.Survived, pool.run(mutantOf(), mutantBytes(CALC), 60.seconds))
+
+        assertEquals(Outcome.Survived, pool.run(mutantOf(), mutantBytes(), 60.seconds))
+        assertEquals(2, pool.startedChildren)
+    }
+
     // ImageIO's registry, a ServiceLoader cache or a JDBC driver registered by an earlier run keeps that run's class
     // loader, which is closed by then, so a class a later run in the child loads lazily cannot be found. The first run
     // here leaves such a closed loader in a JVM-wide property.
