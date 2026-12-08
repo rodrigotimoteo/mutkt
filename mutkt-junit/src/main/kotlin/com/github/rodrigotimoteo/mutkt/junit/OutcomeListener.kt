@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.junit
 
+import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import org.junit.platform.engine.TestExecutionResult
 import org.junit.platform.engine.UniqueId
@@ -7,16 +8,19 @@ import org.junit.platform.engine.support.descriptor.ClassSource
 import org.junit.platform.engine.support.descriptor.MethodSource
 import org.junit.platform.launcher.TestExecutionListener
 import org.junit.platform.launcher.TestIdentifier
+import org.junit.platform.launcher.TestPlan
+import java.util.concurrent.ConcurrentHashMap
 
 // The first FAILED result is kept: the executor stops after the class that has it, so this is the first observed
 // failure, not every test that could kill the mutant.
-// Only FAILED counts: aborted (assumptions) and skipped (@Disabled) are not kills.
+// Only FAILED counts: aborted (assumptions) and skipped (@Disabled) are not kills. The aborted ones are counted, as
+// they checked nothing.
 // Only a [traced] listener (the baseline's) keeps that failure's stack trace.
 internal class OutcomeListener(
     private val traced: Boolean = false,
 ) : TestExecutionListener {
-    var started = 0
-        private set
+    private val startedTests = ConcurrentHashMap.newKeySet<String>()
+    val started: Int get() = startedTests.size
     var killedBy: String? = null
         private set
     var cause: String? = null
@@ -25,19 +29,32 @@ internal class OutcomeListener(
         private set
     var trace: String? = null
         private set
+    var aborted = 0
+        private set
+    private var plan: TestPlan? = null
 
     // A mutant can make a class unloadable (a mutated Class.forName name), but so can a reused JVM's stale loader.
     var missingClass: Boolean = false
         private set
 
+    override fun testPlanExecutionStarted(testPlan: TestPlan) {
+        plan = testPlan
+    }
+
     override fun executionStarted(id: TestIdentifier) {
-        if (id.isTest) started++
+        if (id.isTest) startedTests += id.uniqueId
     }
 
     override fun executionFinished(
         id: TestIdentifier,
         result: TestExecutionResult,
     ) {
+        // A class whose assumption fails starts none of its tests (@BeforeAll) or has run them all (@AfterAll), and a
+        // template has none in the plan yet: what was cut short counts as one at least.
+        if (result.status == TestExecutionResult.Status.ABORTED) {
+            val below = plan?.getDescendants(id).orEmpty()
+            aborted += maxOf(1, below.count { it.isTest && it.uniqueId !in startedTests })
+        }
         if (result.status == TestExecutionResult.Status.FAILED && killedBy == null) {
             killedBy = label(name(id))
             cause = result.throwable.map { describe(it) }.orElse(null)
@@ -88,6 +105,18 @@ internal class OutcomeListener(
         return if (line.length <= max) line else line.take(max - 1) + "…"
     }
 }
+
+// The outcome of a run without a failure. The baseline counts its aborted tests apart (an empty [aborted] here), as its
+// outcome only says whether the suite is green.
+internal fun unfailed(
+    started: Int,
+    aborted: Map<String, Int>,
+): Outcome =
+    when {
+        aborted.isNotEmpty() -> Outcome.Aborted(aborted.toMap(), started > 0)
+        started == 0 -> Outcome.NoTests
+        else -> Outcome.Survived
+    }
 
 private val INVOCATION_SEGMENTS = setOf("test-template-invocation", "dynamic-test")
 

@@ -102,6 +102,7 @@ private fun DataOutputStream.writeReplyBody(reply: ForkReply) {
                 }
             }
             writeList(reply.skipped) { writeString(it) }
+            writeCounts(reply.aborted)
         }
     }
 }
@@ -128,5 +129,6 @@ private fun DataInputStream.readResult(): ForkReply.Result {
     val failures =
         readList { readOutcome() as? Outcome.Killed ?: throw ForkProtocolException("A failure must be a kill") }
     val traces = if (failures.isEmpty()) emptyMap() else readList { readString() to readString() }.toMap()
-    return ForkReply.Result(outcome, elapsed, retire, coverage, failures, traces, readList { readString() })
+    val skipped = readList { readString() }
+    return ForkReply.Result(outcome, elapsed, retire, coverage, failures, traces, skipped, readCounts())
 }

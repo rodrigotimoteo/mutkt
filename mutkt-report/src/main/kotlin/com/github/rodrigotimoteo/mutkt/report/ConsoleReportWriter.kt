@@ -40,7 +40,7 @@ public class ConsoleReportWriter(
         val notes = listOfNotNull(timeouts(report), omission(report), sampling(report), logOnly(report))
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
         out.appendLine("Score: ${percent(report.score)}$suffix")
-        noise(report)?.let { out.appendLine(it) }
+        listOfNotNull(noise(report), skippedInBaseline(report)).forEach { out.appendLine(it) }
         report.deadlineCap?.let { out.appendLine(deadlineWarning(it)) }
         report.sample?.let { out.appendLine(sampleLine(report, it)) }
         sampledOutLine(report)?.let { out.appendLine(it) }
@@ -91,7 +91,9 @@ public class ConsoleReportWriter(
         group.survivors.take(MAX_SURVIVORS_PER_FILE).forEach { survivor ->
             val mutant = survivor.mutant
             val line = mutant.line?.let { "line $it" } ?: "no line"
-            out.appendLine("  $line  ${mutant.operator}  ${mutant.description}${tests(survivor.coveredBy).orEmpty()}")
+            val covered = tests(survivor.coveredBy).orEmpty()
+            val skipped = skippedTests(survivor)?.let { "; $it" }.orEmpty()
+            out.appendLine("  $line  ${mutant.operator}  ${mutant.description}$covered$skipped")
             mutant.line?.let { snippet(mutant, it) }
         }
         val hidden = group.survivors.size - MAX_SURVIVORS_PER_FILE
@@ -155,6 +157,11 @@ private fun tests(coveredBy: List<String>?): String? =
             "  covered by ${coveredBy.take(MAX_TESTS).joinToString(", ")} and ${coveredBy.size - MAX_TESTS} more"
         else -> "  covered by ${coveredBy.joinToString(", ")}"
     }
+
+private fun skippedInBaseline(report: MutationReport): String? =
+    report.baselineAborted
+        .takeIf { it > 0 }
+        ?.let { "Tests skipped in the baseline (assumption failed): $it" }
 
 internal fun count(
     n: Int,

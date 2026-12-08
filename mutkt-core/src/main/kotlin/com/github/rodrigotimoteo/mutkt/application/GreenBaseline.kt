@@ -9,13 +9,14 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * A green baseline: its run time, its [coverage] (null when unknown) and the test classes [excluded] from the run
- * because they fail on the probed classes only.
+ * A green baseline: its run time, its [coverage] (null when unknown), the test classes [excluded] from the run
+ * because they fail on the probed classes only, and the tests a failed assumption cut short ([aborted], by class).
  */
 internal data class GreenBaseline(
     val elapsed: Duration,
     val coverage: Coverage?,
     val excluded: Set<String> = emptySet(),
+    val aborted: Map<String, Int> = emptyMap(),
 )
 
 /**
@@ -35,14 +36,14 @@ internal class BaselineRun(
         val probed = attempt(instrumented).onSuccess { it.ranTests() }
         val problem = probed.fold({ problem(it, deadline) }, { it.message })
         val red = probed.getOrNull()
-        if (problem == null && red != null) return GreenBaseline(red.elapsed, red.coverage)
+        if (problem == null && red != null) return GreenBaseline(red.elapsed, red.coverage, aborted = red.aborted)
         val plain = original()
         val kept = red?.let(::withoutFailedClasses)
         val lost = "The baseline on probed classes failed ($problem); $COVERAGE_LOST"
         onWarning(
             if (kept == null) lost else "$LEFT_OUT:${listed(red.failures) { frames(red.traces[it.test?.className]) }}",
         )
-        return kept ?: GreenBaseline(plain.elapsed, null)
+        return kept ?: GreenBaseline(plain.elapsed, null, aborted = plain.aborted)
     }
 
     // Without a green suite every failing test would count as a kill, so nothing is scored.
@@ -75,7 +76,8 @@ private fun withoutFailedClasses(baseline: Baseline): GreenBaseline? {
     val pinned = baseline.outcome is Outcome.Killed && failures.isNotEmpty() && failures.all { it.test != null }
     val tests = baseline.coverage?.tests.orEmpty()
     val othersPass = tests.any { it.test.className !in failed }
-    return GreenBaseline(baseline.elapsed, baseline.coverage, failed).takeIf { pinned && othersPass }
+    return GreenBaseline(baseline.elapsed, baseline.coverage, failed, baseline.aborted)
+        .takeIf { pinned && othersPass }
 }
 
 // Why a baseline is not green, or null when it is.
@@ -92,7 +94,7 @@ private fun problem(
             val before = if (failures.isEmpty()) "" else "; before that, ${failingClasses(failures)}"
             "they did not finish within $deadline; raise timeoutMs$before"
         }
-        Outcome.Survived, Outcome.NoTests -> null
+        Outcome.Survived, Outcome.NoTests, is Outcome.Aborted -> null
     }
 }
 

@@ -216,7 +216,8 @@ public class JUnitTestExecutor(
                 if (request.linked == null) throw e
                 e.kill()
             }
-        return Executed(outcome, coverage?.coverage(), request.failures.toList(), request.traces.toMap())
+        val aborted = request.aborted.toMap()
+        return Executed(outcome, coverage?.coverage(), request.failures.toList(), request.traces.toMap(), aborted)
     }
 
     private fun runTests(
@@ -242,6 +243,7 @@ public class JUnitTestExecutor(
                 if (coverage == null) launcher.execute(plan, listener) else launcher.execute(plan, listener, coverage)
             }
             testsStarted += listener.started
+            if (listener.aborted > 0) request.aborted[selected.type.name] = listener.aborted
             listener.killedBy?.let {
                 failures +=
                     Outcome.Killed(it, listener.kind, listener.cause, TestId(selected.type.name), listener.missingClass)
@@ -249,7 +251,8 @@ public class JUnitTestExecutor(
                 if (!request.everyClass) return failures.single()
             }
         }
-        return failures.firstOrNull() ?: if (testsStarted == 0) Outcome.NoTests else Outcome.Survived
+        return failures.firstOrNull()
+            ?: unfailed(testsStarted, if (request.everyClass) emptyMap() else request.aborted)
     }
 
     // [linked] is the mutated class, linked before the tests run; null when nothing is replaced. [tests] are the tests
@@ -265,6 +268,7 @@ public class JUnitTestExecutor(
         val everyClass: Boolean = false,
         val failures: MutableList<Outcome.Killed> = CopyOnWriteArrayList(),
         val traces: MutableMap<String, String> = ConcurrentHashMap(),
+        val aborted: MutableMap<String, Int> = ConcurrentHashMap(),
         val onSkipped: (String) -> Unit = {},
         val onDriverFailed: (String) -> Unit = {},
     )
@@ -274,8 +278,9 @@ public class JUnitTestExecutor(
         val coverage: Coverage? = null,
         val failures: List<Outcome.Killed> = emptyList(),
         val traces: Map<String, String> = emptyMap(),
+        val aborted: Map<String, Int> = emptyMap(),
     ) {
-        fun baseline(elapsed: Duration) = Baseline(outcome, elapsed, coverage, failures, traces)
+        fun baseline(elapsed: Duration) = Baseline(outcome, elapsed, coverage, failures, traces, aborted)
     }
 }
 

@@ -88,7 +88,10 @@ internal data class RunExtras(
     val sample: Sample? = null,
     val sampledOut: List<SampledOutClass> = emptyList(),
     val info: RunInfo = RunInfo(),
+    val baselineAborted: Int = 0,
 ) {
+    fun after(baseline: GreenBaseline) = copy(baselineAborted = baseline.aborted.values.sum())
+
     @Suppress("LongParameterList")
     fun report(
         writer: ReportWriter,
@@ -111,5 +114,6 @@ internal data class RunExtras(
         budget,
         sampledOut,
         info,
+        baselineAborted,
     ).also(writer::write)
 }

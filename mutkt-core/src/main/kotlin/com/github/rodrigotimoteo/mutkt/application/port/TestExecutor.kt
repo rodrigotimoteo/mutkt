@@ -31,7 +31,8 @@ public interface TestExecutor {
 
     /**
      * Runs all tests against the original classes, in the same environment as [run]; [deadline] as there.
-     * Anything but [Outcome.Survived] or [Outcome.NoTests] means the suite is not green.
+     * Anything but [Outcome.Survived] or [Outcome.NoTests] means the suite is not green; tests a failed assumption cut
+     * short are counted in [Baseline.aborted], not in the outcome.
      * With [instrumented] its classes replace the originals and [Baseline.coverage] tells which probes each test class
      * reached; it is null when this executor cannot read them.
      */
