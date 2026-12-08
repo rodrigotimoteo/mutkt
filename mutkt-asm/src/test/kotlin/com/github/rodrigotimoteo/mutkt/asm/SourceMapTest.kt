@@ -75,8 +75,54 @@ class SourceMapTest {
         assertEquals(SourcePosition("Emitters.kt", 218), SourceMap(plain).position(218))
     }
 
-    private fun withSmap(vararg lines: String) =
-        SourceMap(parse(classes.getValue("SourceKt")).also { it.sourceDebug = lines.joinToString("\n") })
+    private fun withSmap(
+        vararg lines: String,
+        isProjectClass: (String) -> Boolean = { false },
+    ) = SourceMap(
+        parse(classes.getValue("SourceKt")).also { it.sourceDebug = lines.joinToString("\n") },
+        isProjectClass,
+    )
+
+    @Test
+    fun `a call without a line number leaves the inlined body without a line`() {
+        // kotlinc 2.1 to 2.4.0 output (2.4.21, the fixtures' compiler, differs) for a @JvmOverloads inline fun at
+        // lines 3 to 5 that calls an inline function of Step.kt: its overload has no line numbers, so the KotlinDebug
+        // stratum gives the calls inlined there the line -1.
+        val map =
+            withSmap(
+                "SMAP",
+                "Source.kt",
+                "Kotlin",
+                "*S Kotlin",
+                "*F",
+                "+ 1 Source.kt",
+                "SourceKt",
+                "+ 2 Step.kt",
+                "StepKt",
+                "*L",
+                "1#1,7:1",
+                "3#1,2:11",
+                "5#1:16",
+                "2#2,3:8",
+                "2#2,3:13",
+                "*S KotlinDebug",
+                "*F",
+                "+ 1 Source.kt",
+                "SourceKt",
+                "*L",
+                "-1#1:11,2",
+                "-1#1:16",
+                "4#1:8,3",
+                "-1#1:13,3",
+                "*E",
+                isProjectClass = { it == "StepKt" },
+            )
+
+        assertEquals(SourcePosition("Source.kt", 3), map.position(11))
+        assertEquals(SourcePosition("Source.kt", 4), map.position(8))
+        assertEquals(SourcePosition("Source.kt", null), map.position(13))
+        assertEquals(SourcePosition("Source.kt", null), map.position(15))
+    }
 
     @Test
     fun `every JSR-045 file and line form is read`() {

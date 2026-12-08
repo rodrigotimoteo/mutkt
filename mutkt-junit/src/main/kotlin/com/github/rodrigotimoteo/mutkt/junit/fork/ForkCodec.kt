@@ -15,6 +15,7 @@ private const val REPLY_RESULT: Int = 2
 private const val REPLY_STARTED: Int = 3
 private const val REPLY_HELLO: Int = 4
 private const val REPLY_FAILED: Int = 5
+private const val REPLY_OUT_OF_MEMORY: Int = 6
 
 internal fun writeRequest(
     out: DataOutputStream,
@@ -84,6 +85,7 @@ private fun DataOutputStream.writeReplyBody(reply: ForkReply) {
             writeByte(REPLY_FAILED)
             writeString(reply.summary)
         }
+        ForkReply.OutOfMemory -> writeByte(REPLY_OUT_OF_MEMORY)
         is ForkReply.Result -> {
             writeByte(REPLY_RESULT)
             writeOutcome(reply.outcome)
@@ -113,6 +115,7 @@ internal fun readReply(input: DataInputStream): ForkReply? =
             REPLY_STARTED -> ForkReply.Started
             REPLY_HELLO -> ForkReply.Hello(readString())
             REPLY_FAILED -> ForkReply.Failed(readString())
+            REPLY_OUT_OF_MEMORY -> ForkReply.OutOfMemory
             else -> throw ForkProtocolException("Unknown reply tag $tag")
         }
     }

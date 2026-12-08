@@ -28,12 +28,14 @@ internal fun jvmLogArgs(jvmArgs: List<String>): List<String> =
 // A file, not arguments: the classpath can exceed the OS command-line limit, and the token stays out of the process
 // list (the temporary directory is readable by its owner only).
 internal fun writeStartupFile(
+    dir: ForkDir,
     settings: ForkSettings,
     projectClasspath: List<Path>,
     token: String,
 ): Path {
     val lines = startupLines(settings, projectClasspath, token)
-    return Files.write(Files.createTempDirectory("mutkt-fork").resolve("startup.properties"), lines)
+    deleteAbandonedForkDirs(dir.path)
+    return Files.write(dir.path.resolve("startup.properties"), lines)
 }
 
 /**

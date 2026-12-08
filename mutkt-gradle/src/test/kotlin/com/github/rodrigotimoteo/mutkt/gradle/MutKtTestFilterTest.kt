@@ -34,6 +34,7 @@ class MutKtTestFilterTest {
 
     private fun forkFilter(): TestNameFilter {
         val staged = Staged(Path.of("main"), emptyMap())
+        task.engines.set(setOf("junit-jupiter"))
         return task.forkSettings(staged, staged, emptyList(), 1, emptySet()).testNameFilter
     }
 
@@ -104,6 +105,7 @@ class MutKtTestFilterTest {
 
         assertEquals(setOf("demo.CalcIntegrationTest", "demo.CalcIntegrationTest\$Inner", "other.Help"), leftOut)
         val staged = Staged(dir, emptyMap())
+        task.engines.set(setOf("junit-jupiter"))
         val settings = task.forkSettings(staged, staged, emptyList(), 1, leftOut)
         assertEquals(leftOut, settings.excludeTests.toSet())
         assertEquals(setOf("demo/**"), task.testClassIncludes.get())
