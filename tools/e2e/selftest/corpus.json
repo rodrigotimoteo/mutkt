@@ -46,6 +46,10 @@
       "gradleArgs": [
         "-Pe2eSelftest=unused"
       ],
+      "files": {
+        "local.properties": "e2e.placeholder=unused\n",
+        "nested/dir/empty.properties": ""
+      },
       "mutkt": {
         "targetClasses": [
           "com.example.**"
@@ -53,7 +57,7 @@
         "threads": 2,
         "timeoutMs": null
       },
-      "why": "Self-test: expectations that hold"
+      "why": "Self-test: expectations that hold, with files written into the checkout"
     },
     {
       "name": "fixture-fail",
@@ -113,6 +117,36 @@
         "timeoutMs": null
       },
       "why": "Self-test: a log that shows a build scan upload must fail"
+    },
+    {
+      "name": "fixture-escape",
+      "url": "@FIXTURE_URL@",
+      "commit": "@FIXTURE_COMMIT@",
+      "type": "jvm-lib",
+      "module": ":lib",
+      "variant": null,
+      "jdk": 17,
+      "gradle": "8.10",
+      "agp": null,
+      "kotlin": "2.1.10",
+      "dsl": "kts",
+      "tests": [
+        "jupiter"
+      ],
+      "apply": "init-script",
+      "patch": null,
+      "files": {
+        "inside.txt": "never written",
+        "../escaped.txt": "never written"
+      },
+      "mutkt": {
+        "targetClasses": [
+          "com.example.**"
+        ],
+        "threads": 2,
+        "timeoutMs": null
+      },
+      "why": "Self-test: a files path that leaves the checkout must fail before anything is written"
     }
   ]
 }
