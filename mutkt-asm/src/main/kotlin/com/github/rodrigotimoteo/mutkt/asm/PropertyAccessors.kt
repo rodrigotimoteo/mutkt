@@ -104,10 +104,11 @@ private fun accessesField(
     getter: Boolean,
 ): Boolean {
     val prefix = if (getter) "get" else "set"
-    // A value class in the signature mangles the name to "getSize-<hash>".
-    val property = accessor.substringBefore('-').removePrefix(prefix)
+    // A value class in the signature mangles the name to "getSize-<hash>", an internal property to "getSize$<module>".
+    val name = accessor.substringBefore('-').substringBefore('$')
+    val property = name.removePrefix(prefix)
     return when {
-        getter && accessor.startsWith("is") -> accessor.substringBefore('-') == field
+        getter && accessor.startsWith("is") -> name == field
         !accessor.startsWith(prefix) || property.isEmpty() -> false
         else -> field == property || field == property.replaceFirstChar(Char::lowercaseChar) || field == "is$property"
     }

@@ -12,13 +12,16 @@ import org.objectweb.asm.tree.MethodNode
 
 private const val NO_BODY_OR_GENERATED = ACC_SYNTHETIC or ACC_BRIDGE or ACC_ABSTRACT or ACC_NATIVE
 
-// A value class in the signature mangles componentN and copy to "<name>-<hash>" (URL-safe base64). A value class
+// A value class in the signature mangles componentN and copy to "<name>-<hash>" (URL-safe base64), an internal member
+// to "<name>$<module>" (component1$main), both to "<name>-<hash>$<module>". A value class
 // keeps its members in statics named "<name>-impl" ("equals-impl0" compares two unboxed values); a constructor-impl
 // without lines only returns its argument, while init blocks and secondary constructors give it lines.
+private const val MANGLING = """(-[\w-]+)?(\$[\w$]+)?"""
+
 private val DATA_MEMBER =
     Regex(
         """equals\(Ljava/lang/Object;\)Z|hashCode\(\)I|toString\(\)Ljava/lang/String;""" +
-            """|component\d+(-[\w-]+)?\(\).*|copy(-[\w-]+)?\(.*""" +
+            """|component\d+$MANGLING\(\).*|copy$MANGLING\(.*""" +
             """|(toString|hashCode|equals|box|unbox|constructor)-impl\(.*|equals-impl0\(.*""",
     )
 
