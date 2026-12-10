@@ -114,6 +114,8 @@ jobs:
         run: tools/release/publish-plugin-test.sh
       - name: Check the release notes extraction
         run: tools/release/notes-test.sh
+      - name: Check the changelog and the version in the quick start
+        run: tools/release/changelog-check.sh
 
   testkit-matrix:
     name: TestKit on Gradle 8.11.1 and 8.14.3
