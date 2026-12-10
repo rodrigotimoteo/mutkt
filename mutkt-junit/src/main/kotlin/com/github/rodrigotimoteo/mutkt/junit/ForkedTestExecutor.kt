@@ -294,8 +294,5 @@ public class ForkedTestExecutor(
         kotestProperties(dependencies, settings.testClassDir, settings.jvmArgs)
     }
 
-    private val classpath by lazy {
-        val engine = engineClasspathFor(settings.engineClasspath, settings.classpath)
-        engine + reflectClasspathFor(engine, settings.classpath)
-    }
+    private val classpath by lazy { childClasspathFor(settings.engineClasspath, settings.classpath) }
 }
