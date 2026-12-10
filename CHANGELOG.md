@@ -17,6 +17,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - Reports name the run that made them: MutKt version, commit, engines, variant and the `targetClasses` globs that matched nothing ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#json-report)).
 - A baseline that fails with a `[kapt]` error (kapt run inside a test) points to the FAQ entry on the class loader limit ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-do-tests-pass-with-the-test-task-but-fail-in-mutkt)).
 - A baseline that fails with `Resources$NotFoundException` on Android lists the resource APKs and says whether a Test task was in the task graph ([Android](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/ANDROID.md#troubleshooting)).
+- A guide to what to do with a survivor: read it, fix the test, mark it equivalent or baseline it, with four examples from public projects ([survivors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/survivors.md)).
 
 ### Changed
 

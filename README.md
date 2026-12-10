@@ -83,6 +83,7 @@ The guides and the API reference are published at <https://rodrigotimoteo.github
 - [Kotlin Multiplatform](docs/kmp.md)
 - [DSL reference](docs/dsl.md)
 - [Operators](docs/operators.md)
+- [What to do with a survivor](docs/survivors.md)
 - [FAQ](docs/faq.md)
 - [Migration](docs/migration.md)
 - [API reference](https://rodrigotimoteo.github.io/mutkt/api/)

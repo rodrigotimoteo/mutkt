@@ -1,6 +1,6 @@
 # FAQ
 
-Settings are in [dsl.md](dsl.md); operators in [operators.md](operators.md).
+Settings are in [dsl.md](dsl.md); operators in [operators.md](operators.md); what to do with a survivor in [survivors.md](survivors.md).
 
 ## What counts as killed?
 
