@@ -4,6 +4,8 @@ import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -27,11 +29,16 @@ class ChildSystemLoaderTest {
             """.trimIndent(),
         ).map { ClassFile(it.key, it.value) }
 
-    private fun projectWith(classes: List<ClassFile>): URLClassLoader =
-        URLClassLoader(
-            arrayOf(writeClasses(Files.createDirectory(dir.resolve("project")), classes).toUri().toURL()),
-            null,
-        )
+    private fun projectWith(
+        classes: List<ClassFile>,
+        services: Map<String, String> = emptyMap(),
+    ): URLClassLoader {
+        val root = writeClasses(Files.createDirectory(dir.resolve("project")), classes)
+        services.forEach { (service, content) ->
+            Files.writeString(Files.createDirectories(root.resolve("META-INF/services")).resolve(service), content)
+        }
+        return URLClassLoader(arrayOf(root.toUri().toURL()), null)
+    }
 
     @Test
     fun `a handler in the project is served from it, and the loader remembers`() {
@@ -62,5 +69,34 @@ class ChildSystemLoaderTest {
         loader.project = projectWith(emptyList())
 
         assertThrows<ClassNotFoundException> { loader.loadClass("fake.proto.Handler") }
+    }
+
+    @Test
+    fun `only the FileSystemProvider service file of the project is shown`() {
+        val loader = ChildSystemLoader(ClassLoader.getPlatformClassLoader())
+        loader.project =
+            projectWith(
+                emptyList(),
+                mapOf(
+                    "other.Service" to "fake.Other\n",
+                    "java.nio.file.spi.FileSystemProvider" to "fake.Provider\n",
+                ),
+            )
+
+        assertNull(loader.getResource("META-INF/services/other.Service"))
+        assertNotNull(loader.getResource("META-INF/services/java.nio.file.spi.FileSystemProvider"))
+    }
+
+    @Test
+    fun `a project class that no provider file names and is not a handler is not served`() {
+        val loader = ChildSystemLoader(ClassLoader.getPlatformClassLoader())
+        loader.project =
+            projectWith(
+                compileKotlin("package fake\n\nclass Plain").map { ClassFile(it.key, it.value) },
+                mapOf("java.nio.file.spi.FileSystemProvider" to "fake.Provider\n"),
+            )
+
+        assertThrows<ClassNotFoundException> { loader.loadClass("fake.Plain") }
+        assertFalse(loader.servedProjectClass)
     }
 }
