@@ -10,8 +10,9 @@ import kotlin.time.Duration
 /**
  * Confirms one run's kills on the original classes ([originals] by class name): a test that fails there too is flaky
  * and its failure says nothing about the mutant. The killing class reruns whole, once; only when that fails do the
- * tests of it the mutant ran rerun, once per such set, and decide. This catches a test that fails alone or every time,
- * not every intermittent one. Each rerun waits until no other mutant run is active ([gate]). The whole class gets
+ * tests of it the mutant ran rerun, once per such set, and decide. A discovery kill reruns what the mutant ran only:
+ * the class can discover whole where those selectors cannot. This catches a test that fails alone or every time, not
+ * every intermittent one. Each rerun waits until no other mutant run is active ([gate]). The whole class gets
  * the deadline its baseline time asks for ([classDeadline]), whichever mutant asks first, since a verdict is shared.
  */
 internal class KillConfirmation(
@@ -34,9 +35,12 @@ internal class KillConfirmation(
         val whole = listOf(TestId(killer.className))
         // A test the mutant never ran must not decide its kill, so a class that fails whole reruns what the mutant ran.
         val ran = selection.tests?.filter { it.className == killer.className }?.takeIf { it.isNotEmpty() } ?: whole
+        val fails = { tests: List<TestId> ->
+            val deadline = if (tests == whole) classDeadline(killer.className) else selection.deadline
+            failsOnOriginal(mutant, deadline, tests)
+        }
         val flaky =
-            failsOnOriginal(mutant, classDeadline(killer.className), whole) &&
-                (ran == whole || failsOnOriginal(mutant, selection.deadline, ran))
+            if (killed.discoveryFailure != null) fails(ran) else fails(whole) && (ran == whole || fails(ran))
         return killed.by.takeIf { flaky }
     }
 

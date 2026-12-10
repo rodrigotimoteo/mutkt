@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Added
 
+- `operators.addAll(kotlinOperators)` runs the default operators plus `sealed-when`, `null-safety`, `data-class-copy`, `when-switch` and `stdlib-swap` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#kotlin-preset)).
 - `-Pmutkt.mutants=<id>,<id>` runs only the mutants with those ids, to check a survivor against a stronger test without a full run ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#replaying-mutants)).
 - `samplePercent` and `timeBudgetMinutes` give a partial answer on a large module in bounded time ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
 - Code that only serves logging is no longer mutated: message lambdas and guards around slf4j, `android.util.Log`, Timber, kotlin-logging and `java.util.logging` calls, plus the loggers you add in `logFunctions` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#log-only-code)).
@@ -29,6 +30,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 ### Fixed
 
 - The IntelliJ Platform Gradle plugin's `-Djava.system.class.loader` and `-javaagent:…/coroutines-javaagent.jar` on the `test` task no longer fail the task: the test JVMs use their own system class loader and leave both out ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
+- A test with a `#` in its name no longer kills every mutant it covers on JUnit 5.14 and newer, because the baseline now checks the ids it records and runs the whole class where one does not select its test ([ADR 0002](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0002-statuses-and-score.md#decision)).
 - A test that runs a Gradle build in its own JVM (`GradleRunner.withDebug(true)`) no longer fails the baseline with `KotlinReflectionNotSupportedError` ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
 - The baseline on the original classes starts in a new test JVM, so a test that can pass only once per JVM no longer fails the task ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#coverage-and-test-selection-per-mutant)).
 - A return-value mutant inside `synchronized`, `withLock` or `use` is reported on the line of the `return` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#where-inlined-code-is-reported)).
