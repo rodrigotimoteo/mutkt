@@ -31,6 +31,12 @@ class DataClassMembersTest {
                 fun scaled(m: Meters) = s.length * m.v
             }
             data class Tagged(val name: String, val size: Meters)
+            @ConsistentCopyVisibility
+            data class HiddenTagged internal constructor(internal val size: Meters, internal val n: Int)
+            @ConsistentCopyVisibility
+            data class Hidden internal constructor(internal val name: String, internal val size: Int) {
+                internal val twice: Int get() = size * 2
+            }
             """.trimIndent(),
         )
 
@@ -122,6 +128,18 @@ class DataClassMembersTest {
     @Test
     fun `mangled data class members have no sites`() {
         assertEquals(emptySet<String>(), sitesIn("Tagged"))
+    }
+
+    // An internal member is named "<name>$<module>" (component1$main); its getter carries the class's line.
+    @Test
+    fun `internal data class members have no sites, a computed internal getter keeps its own`() {
+        assertEquals(setOf("getTwice\$main"), sitesIn("Hidden"))
+    }
+
+    // An internal member with a value class in its signature has both: "component1-<hash>$main".
+    @Test
+    fun `internal members of a value class type have no sites`() {
+        assertEquals(emptySet<String>(), sitesIn("HiddenTagged"))
     }
 
     // The generated members are recognised by their missing line numbers, which every method lacks here.
