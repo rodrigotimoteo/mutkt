@@ -16,6 +16,11 @@ import org.junit.jupiter.api.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+private const val KAPT_POINTER =
+    "kapt in a test cannot run under MutKt: " +
+        "https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md" +
+        "#why-do-tests-pass-with-the-test-task-but-fail-in-mutkt"
+
 class RunMutationAnalysisRedBaselineTest {
     private fun failure(index: Int) =
         Outcome.Killed("a.Test$index.fails", KillKind.ASSERTION, "AssertionError: red $index", TestId("a.Test$index"))
@@ -114,6 +119,22 @@ class RunMutationAnalysisRedBaselineTest {
         )
         assertTrue(text.endsWith("\n\na.Test23.fails\nAssertionError: red 23\n"), text)
         assertFalse("\tat " in rejection.message.orEmpty(), rejection.message)
+    }
+
+    @Test
+    fun `a kapt failure points to the FAQ entry on the class loader limit`() {
+        val kapt = "[kapt] Can't load annotation processor class a.KaptTestDelegateAP0: Required value was null"
+        val failure = Outcome.Killed("a.Test1.fails", KillKind.EXCEPTION, kapt, TestId("a.Test1"))
+        val message = message(listOf(failure))
+        assertTrue(message.endsWith("\n$KAPT_POINTER"), message)
+        val trace = "java.lang.IllegalStateException\n$kapt"
+        val traced = rejection(listOf(failure(1)), traces = mapOf("a.Test1" to trace))
+        assertTrue(traced.message.orEmpty().endsWith("\n$KAPT_POINTER"), traced.message)
+    }
+
+    @Test
+    fun `a failure that does not mention kapt has no pointer`() {
+        assertFalse("faq.md" in message(listOf(failure(1))))
     }
 
     @Test
