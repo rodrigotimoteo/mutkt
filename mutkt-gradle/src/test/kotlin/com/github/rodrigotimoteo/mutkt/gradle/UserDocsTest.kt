@@ -50,6 +50,30 @@ class UserDocsTest {
     }
 
     @Test
+    fun `kotlinOperators holds the default operators and known ids of operators md`() {
+        val rows =
+            File(readme.parentFile, "docs/operators.md")
+                .readLines()
+                .mapNotNull { OPERATOR_ROW.find(it)?.destructured }
+                .associate { (id, default) -> id to (default == "yes") }
+        val preset =
+            ProjectBuilder.builder().build().also { it.pluginManager.apply("java") }.let { project ->
+                project.pluginManager.apply(MutKtPlugin::class.java)
+                project.extensions.getByType(MutKtExtension::class.java).kotlinOperators
+            }
+
+        assertEquals(rows.filterValues { it }.keys, preset.filter { rows[it] == true }.toSet())
+        assertTrue(rows.keys.containsAll(preset), "$preset")
+
+        val documented =
+            File(readme.parentFile, "docs/operators.md")
+                .readLines()
+                .first { it.startsWith("`operators.addAll(kotlinOperators)` runs") }
+                .let { line -> BACKTICKED_ID.findAll(line).map { it.groupValues[1] }.toSet() }
+        assertEquals(preset.filter { rows[it] == false }.toSet(), documented.filter { rows[it] == false }.toSet())
+    }
+
+    @Test
     fun `dsl md names the generated-sources entry of excludedClasses`() {
         val dsl = File(readme.parentFile, "docs/dsl.md").readText()
 
@@ -57,6 +81,10 @@ class UserDocsTest {
     }
 
     private companion object {
+        val OPERATOR_ROW = Regex("^\\| `([a-z-]+)` \\| (yes|no) \\|")
+
+        val BACKTICKED_ID = Regex("`([a-z-]+)`")
+
         val ANDROID_GLOB = Regex("`(\\*\\*\\.[^`]+)`")
 
         // The legacy id shares this prefix, so a stale id is caught too.

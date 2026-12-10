@@ -1,6 +1,9 @@
 package com.github.rodrigotimoteo.mutkt.application
 
+import com.github.rodrigotimoteo.mutkt.application.port.Coverage
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
+import com.github.rodrigotimoteo.mutkt.application.port.Probe
+import com.github.rodrigotimoteo.mutkt.application.port.TestCoverage
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
@@ -18,11 +21,14 @@ private val DISCOVERY_KILL =
 class RunMutationAnalysisDiscoveryKillTest {
     private val m = mutant()
 
-    private fun run(executor: FakeExecutor): MutantResult =
+    private fun run(
+        executor: FakeExecutor,
+        instrumenter: FakeInstrumenter = FakeInstrumenter(),
+    ): MutantResult =
         RunMutationAnalysis(
             FakeClassSource(listOf(classFile(m.className))),
             FakeGenerator(listOf(m)),
-            FakeInstrumenter(),
+            instrumenter,
             executor,
             RecordingWriter(),
             AnalysisConfig(ClassFilters(), TimeoutSetting(7.seconds), 1),
@@ -44,5 +50,29 @@ class RunMutationAnalysisDiscoveryKillTest {
         val result = run(FakeExecutor(behavior = { DISCOVERY_KILL }, original = { DISCOVERY_KILL }))
 
         assertEquals(MutantStatus.ERROR, result.status)
+    }
+
+    @Test
+    fun `a discovery kill is confirmed with the selectors that failed, not with the whole class`() {
+        val probe = Probe(m.className, 0)
+        val adds = TestId("a.FooTest", "adds")
+        val coverage =
+            Coverage(
+                listOf(
+                    TestCoverage(TestId("a.FooTest"), emptySet(), 1.seconds),
+                    TestCoverage(adds, setOf(probe), 1.seconds),
+                ),
+                emptySet(),
+            )
+        val executor =
+            FakeExecutor(
+                coverage = coverage,
+                behavior = { DISCOVERY_KILL },
+                original = { if (it == listOf(adds)) DISCOVERY_KILL else Outcome.Survived },
+            )
+        val instrumenter = FakeInstrumenter(mapOf(m.id to probe), probed = listOf(m.className))
+
+        assertEquals(MutantStatus.ERROR, run(executor, instrumenter).status)
+        assertEquals(listOf(listOf(adds)), executor.isolated.map { it.second })
     }
 }

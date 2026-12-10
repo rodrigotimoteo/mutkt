@@ -22,6 +22,7 @@ On this page: [Settings](#settings), [Class selection](#class-globs), [Test sele
 | `excludedClasses` | List<String> | `<generated>` (Android: also the generated-class globs below) | Class globs never mutated; `<generated>` skips classes compiled from generated sources (see [Generated sources](#generated-sources)) |
 | `excludedMethods` | List<String> | empty | `method` or `pkg.Class#method` entries to skip |
 | `operators` | Set<String> | empty (default operators) | Operator ids to enable, from [operators.md](operators.md); empty runs the eight default-on operators, a non-empty set runs exactly those ids (list every id to run all); an unknown id fails the run and lists the valid ones |
+| `kotlinOperators` | Set<String> (read-only) | the 8 defaults plus `sealed-when`, `null-safety`, `data-class-copy`, `when-switch` and `stdlib-swap` | The [Kotlin preset](operators.md#kotlin-preset), added to the defaults with `operators.addAll(kotlinOperators)` (a non-empty `operators` runs exactly its ids, so the preset holds the defaults too) |
 | `logFunctions` | Set<String> | empty (the default loggers only) | Loggers whose calls only log, added to the defaults: slf4j `Logger`, `android.util.Log`, Timber, kotlin-logging `KLogger` and `java.util.logging.Logger`. An entry is `pkg.Class` (every method) or `pkg.Class#method`, a nested class written with `$`; a project helper is its facade class and function, `com.example.LogKt#debug`. Sites that only serve logging are skipped (see [Log-only code](operators.md#log-only-code)), and the summary counts them. A default cannot be removed |
 | `threads` | Int | unset (available processors, resolved at run time) | Parallel test runs; more than the cores can cause false TIMEOUTs, since deadlines scale from a baseline run alone. Set `1` when tests share a fixed file path, port or database, which concurrent runs would clobber (see the [FAQ](faq.md#what-about-flaky-tests)) |
 | `timeoutMs` | Long | 60000 | Upper bound of the per-mutant deadline in milliseconds, also of the rerun that confirms a TIMEOUT. Unset, 60000 is only a floor; set, even to 60000, it is a hard bound (see [Timeouts](#timeouts)) |
@@ -271,7 +272,7 @@ The child JVMs run the project's own JUnit Platform when its test runtime classp
 - When it cannot (offline with an empty cache, or no repository has it), the child JVMs fall back to the Platform bundled with the plugin (1.10.2), which may be older than the project's engine. The build logs a warning ending in `add testRuntimeOnly("org.junit.platform:junit-platform-launcher:<version>") to the dependencies` (with the configuration cache, only on the run that stores it).
 - A run that gets MutKt's own vintage engine (see [Engines](#engines)) resolves nothing and keeps the bundled Platform too.
 - Declaring `testRuntimeOnly("org.junit.platform:junit-platform-launcher")` (it needs the JUnit BOM or an explicit version) skips the lookup.
-- The project-on-another-version path is tested on Jupiter 5.11 / Platform 1.11 by `./gradlew :mutkt-junit:platformCompatTest` (needs the network, so it is outside `check`; run by its own CI job).
+- The project-on-another-version path is tested on Jupiter 5.11 / Platform 1.11 and on JUnit 6.1 by `./gradlew :mutkt-junit:platformCompatTest` (needs the network, so it is outside `check`; run by its own CI job).
 
 ### Reports
 

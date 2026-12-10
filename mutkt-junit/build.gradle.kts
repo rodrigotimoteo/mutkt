@@ -4,12 +4,15 @@ plugins {
 
 description = "Isolated JUnit Platform test executor of MutKt."
 
-// Jupiter and Platform of a second version line, as a project on other JUnit than the bundled one would have them.
-val otherPlatform =
-    configurations.create("otherPlatform") {
+// Jupiter and Platform of other version lines, as a project on other JUnit than the bundled one would have them.
+fun platformLine(name: String) =
+    configurations.create(name) {
         isCanBeConsumed = false
         isCanBeResolved = true
     }
+
+val otherPlatform = platformLine("otherPlatform")
+val platform6 = platformLine("platform6")
 
 dependencies {
     implementation(project(":mutkt-core"))
@@ -28,6 +31,9 @@ dependencies {
     otherPlatform(platform(libs.junit.bom.other))
     otherPlatform(libs.junit.jupiter)
     otherPlatform(libs.junit.platform.launcher)
+    platform6(platform(libs.junit.bom.six))
+    platform6(libs.junit.jupiter)
+    platform6(libs.junit.platform.launcher)
 }
 
 tasks.test {
@@ -45,14 +51,16 @@ kover {
 
 // Needs the network to resolve the second version line, so it is not in check; CI runs it as its own job.
 tasks.register<Test>("platformCompatTest") {
-    description = "Runs the forked executor on a second JUnit Platform version (libs.versions.junitOther)."
+    description = "Runs the forked executor on other JUnit Platform versions (libs.versions.junitOther, junit6)."
     group = "verification"
     val testSources = sourceSets.test.get()
     testClassesDirs = testSources.output.classesDirs
     classpath = testSources.runtimeClasspath
     useJUnitPlatform { includeTags("platformCompat") }
-    inputs.files(otherPlatform)
-    val jars = otherPlatform.elements.map { files -> files.joinToString(File.pathSeparator) { it.asFile.path } }
-    // Test.systemProperty does not resolve providers, so the value is read when the JVM arguments are built.
-    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dmutkt.otherPlatform=${jars.get()}") })
+    // Test.systemProperty does not resolve providers, so the values are read when the JVM arguments are built.
+    listOf(otherPlatform, platform6).forEach { line ->
+        inputs.files(line)
+        val jars = line.elements.map { files -> files.joinToString(File.pathSeparator) { it.asFile.path } }
+        jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dmutkt.${line.name}=${jars.get()}") })
+    }
 }
