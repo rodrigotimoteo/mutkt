@@ -3,6 +3,8 @@ package com.github.rodrigotimoteo.mutkt.junit
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.jar.Attributes
+import java.util.jar.JarFile
 import java.util.zip.ZipFile
 
 // Launcher, engine API, commons and opentest4j: the jars that must be one consistent version in the child.
@@ -35,6 +37,29 @@ internal fun engineClasspathFor(
             .distinct()
     return engine.filterNot { entry -> platformMarkers.any(entry::holds) } + platform
 }
+
+private const val REFLECT_MARKER = "kotlin/reflect/jvm/internal/ReflectionFactoryImpl.class"
+private const val STDLIB_MARKER = "kotlin/Unit.class"
+
+// Gradle takes the system loader's parent for the platform loader (a TestKit build in debug mode runs in the test JVM).
+// In a child that is the loader of MutKt's classpath, so its kotlin-stdlib serves the build, which then reflects only
+// with kotlin-reflect beside it (ADR 0014). A jar of another version than that stdlib or one that bundles its own stays
+// out.
+internal fun reflectClasspathFor(
+    engineClasspath: List<Path>,
+    project: List<Path>,
+): List<Path> {
+    val stdlib = engineClasspath.firstOrNull { it.holds(STDLIB_MARKER) }?.implementationVersion() ?: return emptyList()
+    val reflect = project.firstOrNull { it.holds(REFLECT_MARKER) && !it.holds(STDLIB_MARKER) }
+    return listOfNotNull(reflect?.takeIf { it.implementationVersion() == stdlib })
+}
+
+private fun Path.implementationVersion(): String? =
+    if (Files.isRegularFile(this)) {
+        JarFile(toFile()).use { it.manifest?.mainAttributes?.getValue(Attributes.Name.IMPLEMENTATION_VERSION) }
+    } else {
+        null
+    }
 
 private const val VINTAGE_ENGINE = "junit-vintage"
 internal const val VINTAGE_ENGINE_CLASS = "org.junit.vintage.engine.VintageTestEngine"
