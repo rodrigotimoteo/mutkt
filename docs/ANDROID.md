@@ -12,7 +12,7 @@ AGP 8.x, with the Kotlin Android plugin (`build.gradle.kts` of the module):
 plugins {
     id("com.android.library") version "<AGP 8 version>"
     id("org.jetbrains.kotlin.android") version "<kotlin version>"
-    id("io.github.rodrigotimoteo.mutkt") version "<version>"
+    id("io.github.rodrigotimoteo.mutkt") version "0.6.1"
 }
 
 android {
@@ -37,7 +37,7 @@ AGP 9.x compiles Kotlin itself and rejects `org.jetbrains.kotlin.android`, so th
 ```kotlin
 plugins {
     id("com.android.library") version "<AGP 9 version>"
-    id("io.github.rodrigotimoteo.mutkt") version "<version>"
+    id("io.github.rodrigotimoteo.mutkt") version "0.6.1"
 }
 ```
 
@@ -47,7 +47,7 @@ In Groovy (`build.gradle`, AGP 8 shown; on AGP 9 drop the Kotlin plugin):
 plugins {
     id 'com.android.library' version '<AGP 8 version>'
     id 'org.jetbrains.kotlin.android' version '<kotlin version>'
-    id 'io.github.rodrigotimoteo.mutkt' version '<version>'
+    id 'io.github.rodrigotimoteo.mutkt' version '0.6.1'
 }
 
 android {
@@ -69,7 +69,7 @@ MutKt must see AGP's classes: declare the Android plugin in the same `plugins { 
 // Root build.gradle.kts
 plugins {
     id("com.android.application") version "<AGP version>" apply false
-    id("io.github.rodrigotimoteo.mutkt") version "<version>" apply false
+    id("io.github.rodrigotimoteo.mutkt") version "0.6.1" apply false
 }
 ```
 

@@ -10,12 +10,12 @@
 
 ## Apply the plugin
 
-From the Gradle Plugin Portal, which Gradle searches by default (the latest version is on the [plugin page](https://plugins.gradle.org/plugin/io.github.rodrigotimoteo.mutkt) and at the top of the [changelog](changelog.md)). In `build.gradle.kts`:
+From the Gradle Plugin Portal, which Gradle searches by default (the snippets use the latest release, 0.6.1; the [plugin page](https://plugins.gradle.org/plugin/io.github.rodrigotimoteo.mutkt) shows the current version and the [changelog](changelog.md) what each one changed). In `build.gradle.kts`:
 
 ```kotlin
 plugins {
     kotlin("jvm") version "<kotlin version>"
-    id("io.github.rodrigotimoteo.mutkt") version "<version>"
+    id("io.github.rodrigotimoteo.mutkt") version "0.6.1"
 }
 ```
 
@@ -24,7 +24,7 @@ In `build.gradle`:
 ```groovy
 plugins {
     id 'org.jetbrains.kotlin.jvm' version '<kotlin version>'
-    id 'io.github.rodrigotimoteo.mutkt' version '<version>'
+    id 'io.github.rodrigotimoteo.mutkt' version '0.6.1'
 }
 ```
 

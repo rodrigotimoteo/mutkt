@@ -21,6 +21,7 @@ Work comes from Linear: team ROD, project **MutKt Rebuild**. Read the issue, its
 - Prefer small immutable data classes, expression bodies, `when`, sealed types; no helper classes for one call site.
 - No config knob, flag, interface or module "for later". Delete dead code in the same change.
 - Errors: fail fast with one clear message; no catch-and-log-and-continue.
+- Changelog entries: one sentence on what changed for the user, ending with a link to the doc section that holds the detail. Edge cases, limits and message texts go in that doc, not in the entry. No duplicate entries; versions newest first, a release candidate below its final version; `tools/release/changelog-check.sh` enforces the last two.
 - Linear holds tasks and decisions only; code facts live in code and `docs/`, not in issue prose.
 
 ## Modules
