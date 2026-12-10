@@ -20,6 +20,14 @@ plugins {
 ./gradlew mutkt
 ```
 
+For Kotlin-specific mutants (`when` branches, null checks, `copy`, stdlib calls) on top of the default operators, add one line ([operators](docs/operators.md#kotlin-preset)):
+
+```kotlin
+mutkt {
+    operators.addAll(kotlinOperators)
+}
+```
+
 The task runs your tests once on the original classes, then once per mutant, and prints the score and the surviving mutants:
 
 ```text

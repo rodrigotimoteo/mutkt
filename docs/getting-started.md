@@ -158,7 +158,7 @@ mutkt {
 
 In Groovy, the same block works as written (`failBelowScore = 80` assigns the property).
 
-Every property is in [dsl.md](dsl.md); the operators and their ids are in [operators.md](operators.md).
+Every property is in [dsl.md](dsl.md); the operators and their ids are in [operators.md](operators.md). `operators.addAll(kotlinOperators)` adds the Kotlin-specific ones to the defaults ([Kotlin preset](operators.md#kotlin-preset)).
 
 `check` does not run `mutkt`, since it executes the tests once per mutant ([faq](faq.md#why-doesnt-check-run-it)). To opt in:
 
