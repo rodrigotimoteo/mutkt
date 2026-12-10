@@ -45,6 +45,16 @@ class MutKtPluginTest {
     }
 
     @Test
+    fun `addAll of kotlinOperators keeps an operator the user added earlier`() {
+        val mutkt = project("java").mutkt()
+        mutkt.operators.add("extreme")
+
+        mutkt.operators.addAll(mutkt.kotlinOperators)
+
+        assertEquals(mutkt.kotlinOperators + "extreme", mutkt.operators.get())
+    }
+
+    @Test
     fun `reports default to console only and are configurable`() {
         val project = project("java")
         val mutkt = project.mutkt()

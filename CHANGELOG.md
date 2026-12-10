@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Added
 
+- `operators.addAll(kotlinOperators)` runs the default operators plus `sealed-when`, `null-safety`, `data-class-copy`, `when-switch` and `stdlib-swap` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#kotlin-preset)).
 - `-Pmutkt.mutants=<id>,<id>` runs only the mutants with those ids, to check a survivor against a stronger test without a full run ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#replaying-mutants)).
 - `samplePercent` and `timeBudgetMinutes` give a partial answer on a large module in bounded time ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
 - Code that only serves logging is no longer mutated: message lambdas and guards around slf4j, `android.util.Log`, Timber, kotlin-logging and `java.util.logging` calls, plus the loggers you add in `logFunctions` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#log-only-code)).
