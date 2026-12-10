@@ -95,7 +95,7 @@ fun scale(x: Int): Int = x * 1
 
 The annotation is `com.github.rodrigotimoteo.mutkt.annotations.SuppressMutations` from `io.github.rodrigotimoteo:mutkt-annotations` (`compileOnly` is enough: MutKt reads it from the bytecode). It applies to a class or a function, and to the lambdas and classes declared inside it. Without `operators` it suppresses every operator. An unknown operator id fails the run when the annotation is on a targeted class or on code enclosing one; elsewhere it is ignored. `excludedClasses` and `excludedMethods` ([dsl.md](dsl.md#class-globs)) skip code by name instead.
 
-**Logging branches.** A branch whose only effect is logging (Timber, `android.util.Log`, SLF4J) is mutated like any other code: MutKt has no filter for it. Annotate the function with `@SuppressMutations`, or test the log call.
+**Logging branches.** Code that only serves logging is skipped by default: the message lambda of `log.info { ... }`, the lambda of an inline logging helper, and a guard whose block only builds a message and makes log calls (`if (x < 0) log.warn("...")`), for slf4j, `android.util.Log`, Timber, kotlin-logging and `java.util.logging`. `logFunctions` adds your own loggers ([operators](operators.md#log-only-code), [dsl.md](dsl.md#settings)). What the filter keeps is code that also does other work, such as a guard that counts or calls other code: test the effect, or annotate the function with `@SuppressMutations`.
 
 ## Why is there no mutant for the getter of my property?
 
