@@ -139,7 +139,7 @@ class MutKtNoTestsTest {
 
     @Test
     fun `a classpath without any engine is named as such`() {
-        val task = task(JUNIT4_FIXTURE, jars = Regex("^(junit-4|kotlin-stdlib)"))
+        val task = task(JUNIT4_FIXTURE, jars = Regex("^kotlin-stdlib"))
         task.engines.set(setOf("junit-jupiter"))
 
         val error = assertThrows<GradleException> { task.checkEnginesRegistered() }
@@ -147,6 +147,20 @@ class MutKtNoTestsTest {
         assertEquals(
             "engines contains junit-jupiter, but the test runtime classpath registers no JUnit Platform engine: " +
                 "remove it or add the engine",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `an engine missing next to JUnit 4 suggests the vintage engine MutKt supplies`() {
+        val task = task(JUNIT4_FIXTURE, jars = Regex("^(junit-4|kotlin-stdlib)"))
+        task.engines.set(setOf("junit-jupiter"))
+
+        val error = assertThrows<GradleException> { task.checkEnginesRegistered() }
+
+        assertEquals(
+            "engines contains junit-jupiter, but the test runtime classpath registers no JUnit Platform engine " +
+                "and has JUnit 4: add the engine, or replace it with \"junit-vintage\", which MutKt supplies",
             error.message,
         )
     }

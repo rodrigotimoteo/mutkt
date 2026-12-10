@@ -100,8 +100,13 @@ private fun MutKtTask.checkExplicitEngines() {
             registered.isEmpty() -> "registers no JUnit Platform engine"
             else -> "registers only ${registered.joinToString()}"
         }
-    throw GradleException(
-        "engines contains ${absent.joinToString()}, but the test runtime classpath $found: " +
-            "remove it or add the engine",
-    )
+    // Removing the engine would leave `engines` empty, which fails too when JUnit 4 is all the classpath has.
+    val vintageUnused = VINTAGE_ENGINE !in engines.get() && VINTAGE_ENGINE !in registered
+    val fix =
+        when {
+            vintageUnused && hasJUnit4(testRuntimeClasspath.files.map(File::getName)) ->
+                " and has JUnit 4: add the engine, or replace it with \"$VINTAGE_ENGINE\", which MutKt supplies"
+            else -> ": remove it or add the engine"
+        }
+    throw GradleException("engines contains ${absent.joinToString()}, but the test runtime classpath $found$fix")
 }
