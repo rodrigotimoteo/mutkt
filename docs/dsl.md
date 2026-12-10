@@ -272,7 +272,7 @@ The child JVMs run the project's own JUnit Platform when its test runtime classp
 - When it cannot (offline with an empty cache, or no repository has it), the child JVMs fall back to the Platform bundled with the plugin (1.10.2), which may be older than the project's engine. The build logs a warning ending in `add testRuntimeOnly("org.junit.platform:junit-platform-launcher:<version>") to the dependencies` (with the configuration cache, only on the run that stores it).
 - A run that gets MutKt's own vintage engine (see [Engines](#engines)) resolves nothing and keeps the bundled Platform too.
 - Declaring `testRuntimeOnly("org.junit.platform:junit-platform-launcher")` (it needs the JUnit BOM or an explicit version) skips the lookup.
-- The project-on-another-version path is tested on Jupiter 5.11 / Platform 1.11 by `./gradlew :mutkt-junit:platformCompatTest` (needs the network, so it is outside `check`; run by its own CI job).
+- The project-on-another-version path is tested on Jupiter 5.11 / Platform 1.11 and on JUnit 6.1 by `./gradlew :mutkt-junit:platformCompatTest` (needs the network, so it is outside `check`; run by its own CI job).
 
 ### Reports
 

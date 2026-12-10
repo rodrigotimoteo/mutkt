@@ -17,8 +17,9 @@ import kotlin.time.Duration.Companion.nanoseconds
  * Attributes probe hits and reached classes to tests: what a Jupiter test method (the outermost identifier with a
  * method source, so a parameterized test is one) reaches while it runs is that method's; what a root test class (a
  * container right under its engine) reaches outside them is that class's, and so are its methods' reached classes;
- * anything else (discovery, engine start and stop) is global. Set [testClass] before executing its plan; a plan's time
- * counts as its class's. A class with no root container in its plan (a helper in the test sources) is left out.
+ * anything else (discovery, engine start and stop) is global. Set [testClass] before executing its plan and call
+ * [keepSelectable] after it; a plan's time counts as its class's. A class with no root container in its plan (a helper
+ * in the test sources) is left out.
  */
 internal class CoverageListener(
     private val probes: ProbeReader,
@@ -79,6 +80,17 @@ internal class CoverageListener(
     override fun testPlanExecutionFinished(plan: TestPlan) {
         drainGlobal()
         tests[TestId(testClass)]?.let { it.elapsed += (System.nanoTime() - start).nanoseconds }
+    }
+
+    /**
+     * Folds into [testClass] the methods of it that [unselectable] returns (of their unique ids): a mutant they reach
+     * then runs the whole class, as no id selects them.
+     */
+    fun keepSelectable(unselectable: (List<String>) -> List<String>) {
+        val methods = tests.keys.filter { it.className == testClass }.mapNotNull { it.method }
+        if (methods.isEmpty()) return
+        val owner = tests.getValue(TestId(testClass))
+        unselectable(methods).forEach { owner.hits += tests.remove(TestId(testClass, it))?.hits.orEmpty() }
     }
 
     /** What the plans executed so far reached, in execution order. */

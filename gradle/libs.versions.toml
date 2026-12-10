@@ -8,6 +8,8 @@ asm = "9.11.1"
 junit = "5.10.2"
 # A second Jupiter/Platform line, only for the opt-in forked-executor compatibility test (mutkt-junit).
 junitOther = "5.11.4"
+# A Platform whose Jupiter cannot select every method by unique id, for the same opt-in test task.
+junit6 = "6.1.3"
 mockk = "1.14.12"
 ktlintGradle = "12.3.0"
 ktlint = "1.5.0"
@@ -53,6 +55,7 @@ asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
 asm-util = { module = "org.ow2.asm:asm-util", version.ref = "asm" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-bom-other = { module = "org.junit:junit-bom", version.ref = "junitOther" }
+junit-bom-six = { module = "org.junit:junit-bom", version.ref = "junit6" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 kctfork-core = { module = "dev.zacsweers.kctfork:core", version.ref = "kctfork" }
