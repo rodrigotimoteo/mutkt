@@ -59,6 +59,37 @@ class EngineClasspathTest {
         assertEquals(own + project + listOf(bundled[3]), engineClasspathFor(own + bundled, project))
     }
 
+    private fun versioned(
+        name: String,
+        version: String,
+        vararg entries: String,
+    ): Path {
+        val manifest = mapOf("Implementation-Version" to version)
+        return writeJar(dir.resolve(name), emptyMap(), manifest, entries.associateWith { "" })
+    }
+
+    private val reflectMarker = "kotlin/reflect/jvm/internal/ReflectionFactoryImpl.class"
+
+    private val stdlib by lazy { listOf(versioned("kotlin-stdlib.jar", "2.0.21", "kotlin/Unit.class")) }
+
+    @Test
+    fun `the project's kotlin-reflect joins, a jar that bundles its own stdlib does not`() {
+        val fat = versioned("fat.jar", "2.0.21", reflectMarker, "kotlin/Unit.class")
+        val reflect = versioned("kotlin-reflect.jar", "2.0.21", reflectMarker)
+        val other = versioned("other-reflect.jar", "2.0.21", reflectMarker)
+        assertEquals(listOf(reflect), reflectClasspathFor(stdlib, listOf(fat, reflect, other)))
+        assertEquals(emptyList<Path>(), reflectClasspathFor(stdlib, listOf(fat)))
+    }
+
+    @Test
+    fun `a kotlin-reflect of another version than the engine's stdlib stays out`() {
+        val newer = versioned("newer-reflect.jar", "2.1.0", reflectMarker)
+        assertEquals(emptyList<Path>(), reflectClasspathFor(own + stdlib, listOf(newer)))
+        val unversioned = jar("unversioned-reflect.jar", reflectMarker)
+        assertEquals(emptyList<Path>(), reflectClasspathFor(stdlib, listOf(unversioned)))
+        assertEquals(emptyList<Path>(), reflectClasspathFor(own, listOf(unversioned)))
+    }
+
     @Test
     fun `an unreadable jar fails naming the file`() {
         val corrupt = dir.resolve("broken.jar").also { Files.writeString(it, "not a zip") }

@@ -22,6 +22,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Fixed
 
+- A test that runs a Gradle build in its own JVM (`GradleRunner.withDebug(true)`) with a `build.gradle.kts` no longer fails the baseline with `KotlinReflectionNotSupportedError`: the project's `kotlin-reflect` is now also on the test JVM's own classpath when its version is that of the `kotlin-stdlib` there ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
 - The baseline on the original classes, which runs when the one on the instrumented classes is red, starts in a new test JVM. It ran in the same one, so a test that can pass only once per JVM failed again and the task reported that the tests fail on the original classes.
 - A return-value mutant of a `return` inside `synchronized`, `withLock` or `use` is reported on the line of the `return`, not on the line that opens the block.
 - A Kotlin Multiplatform module that also applies `com.android.library` or `com.android.application` (an `androidTarget()` next to a JVM target) no longer fails to configure with `Cannot add task 'mutktUpdateBaseline' as a task with that name already exists`. `mutkt` belongs to the JVM target and the Android side is left out; without a JVM target the build fails asking for one ([Kotlin Multiplatform](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/kmp.md#what-is-mutated)).
