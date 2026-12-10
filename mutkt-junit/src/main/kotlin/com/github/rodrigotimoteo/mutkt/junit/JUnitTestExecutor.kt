@@ -11,6 +11,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
+import com.github.rodrigotimoteo.mutkt.junit.fork.EarlierLoaders
 import org.junit.platform.launcher.core.LauncherConfig
 import org.junit.platform.launcher.core.LauncherFactory
 import java.nio.file.Path
@@ -72,6 +73,7 @@ public class JUnitTestExecutor(
     private val classpath = classpath.toList()
     private val codeSources = codeSources.toMap()
     private val drivers = JdbcDrivers(this.classpath, classes.keys)
+    internal val earlierLoaders = EarlierLoaders()
 
     @Volatile private var closed = false
 
@@ -142,9 +144,9 @@ public class JUnitTestExecutor(
     ): Baseline {
         require(deadline.isPositive()) { "Deadline must be positive, was $deadline" }
         check(!closed) { "JUnitTestExecutor is closed, cannot run ${request.label}" }
-        val label = request.label
         val loaded = request.loaded + drivers.forRun()
         return projectLoader(classpath, JUnitTestExecutor::class.java.classLoader, loaded, codeSources).use { loader ->
+            earlierLoaders.add(loader)
             val started = CountDownLatch(1)
             val task =
                 FutureTask {
@@ -160,7 +162,7 @@ public class JUnitTestExecutor(
                     }
                 }
             exposeToSystemLoader(loader)
-            Thread(task, "mutkt-mutant-${label.hashCode()}").apply { isDaemon = true }.start()
+            Thread(task, "mutkt-mutant-${request.label.hashCode()}").apply { isDaemon = true }.start()
             try {
                 // Loading, linking and discovery happen before the latch, so they are not charged to the deadline.
                 started.await()

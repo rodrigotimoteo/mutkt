@@ -91,6 +91,7 @@ private fun DataOutputStream.writeReplyBody(reply: ForkReply) {
             writeOutcome(reply.outcome)
             writeLong(reply.elapsedMillis)
             writeBoolean(reply.retire)
+            writeBoolean(reply.dirty)
             writeOptional(reply.coverage) { writeCoverage(it) }
             writeList(reply.failures) { writeOutcome(it) }
             require(reply.failures.isNotEmpty() || reply.traces.isEmpty()) { "Traces travel only with failures" }
@@ -125,10 +126,11 @@ private fun DataInputStream.readResult(): ForkReply.Result {
     val outcome = readOutcome()
     val elapsed = readLong()
     val retire = readBoolean()
+    val dirty = readBoolean()
     val coverage = readOptional { readCoverage() }
     val failures =
         readList { readOutcome() as? Outcome.Killed ?: throw ForkProtocolException("A failure must be a kill") }
     val traces = if (failures.isEmpty()) emptyMap() else readList { readString() to readString() }.toMap()
     val skipped = readList { readString() }
-    return ForkReply.Result(outcome, elapsed, retire, coverage, failures, traces, skipped, readCounts())
+    return ForkReply.Result(outcome, elapsed, retire, coverage, failures, traces, skipped, readCounts(), dirty)
 }

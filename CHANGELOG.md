@@ -29,6 +29,8 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Fixed
 
+- A reused test JVM no longer reports a false kill when a test sees what an earlier run left in the heap: such a kill runs once more on a fresh JVM and that result counts ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-counts-as-killed)).
+- A reused test JVM no longer keeps every earlier run's classes loaded through JUnit's annotation cache ([ADR 0008](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0008-forked-jvm-pool.md)).
 - A test with a `#` in its name no longer kills every mutant it covers on JUnit 5.14 and newer, because the baseline now checks the ids it records and runs the whole class where one does not select its test ([ADR 0002](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0002-statuses-and-score.md#decision)).
 - A test that runs a Gradle build in its own JVM (`GradleRunner.withDebug(true)`) no longer fails the baseline with `KotlinReflectionNotSupportedError` ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
 - The baseline on the original classes starts in a new test JVM, so a test that can pass only once per JVM no longer fails the task ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#coverage-and-test-selection-per-mutant)).
