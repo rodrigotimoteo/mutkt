@@ -24,7 +24,7 @@ Every item must be green before a release candidate tag is pushed. Run it on the
 | Consumer rehearsal | A clean external project, fresh dependency cache, only the documented repositories, a fixture whose killed and surviving mutants were predicted by hand: the `mutkt` run matches the prediction (see [rc-evidence/](rc-evidence/)) |
 | Docs | Links and anchors resolve; settings, defaults and messages match the code; `UserDocsTest` and the other doc tests pass |
 | Reviewer pass over the diff since the last release | `reviewer` agent; findings fixed or recorded |
-| CHANGELOG | `[Unreleased]` moved under the new version with its date ([release.md](release.md), step 1); `tools/release/notes.sh <version>` prints it |
+| CHANGELOG | `[Unreleased]` moved under the new version with its date ([release.md](release.md), step 1); `tools/release/notes.sh <version>` prints it; `tools/release/changelog-check.sh` passes |
 
 File sizes:
 

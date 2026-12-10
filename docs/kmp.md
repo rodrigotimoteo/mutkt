@@ -9,7 +9,7 @@ MutKt on Kotlin Multiplatform: the classes of one JVM target and its tests, KGP 
 ```kotlin
 plugins {
     kotlin("multiplatform") version "<kotlin version>"
-    id("io.github.rodrigotimoteo.mutkt") version "<version>"
+    id("io.github.rodrigotimoteo.mutkt") version "0.6.1"
 }
 
 kotlin {
