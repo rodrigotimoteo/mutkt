@@ -101,6 +101,67 @@ class MutKtTaskJvmTest {
     }
 
     @Test
+    fun `drops the test task's system class loader, which the child JVMs replace with their own`() {
+        val project = project("java")
+        project.tasks.named("test", GradleTest::class.java).configure {
+            it.jvmArgs("-Xmx64m", "-Djava.system.class.loader=com.intellij.util.lang.PathClassLoader")
+        }
+
+        val args = project.task().testJvmArgs.get()
+
+        assertTrue("-Xmx64m" in args)
+        assertTrue(args.none { it.startsWith("-Djava.system.class.loader") }, "$args")
+    }
+
+    @Test
+    fun `drops the IntelliJ Platform's coroutines agent only`() {
+        val project = project("java")
+        val agents =
+            listOf(
+                "-javaagent:/cache/lib/coroutines-javaagent.jar",
+                "-javaagent:C:\\cache\\coroutines-javaagent.jar=opt",
+                "-javaagent:/cache/mockito-core-5.jar",
+                "-javaagent:/cache/my-coroutines-javaagent.jar",
+            )
+        project.tasks.named("test", GradleTest::class.java).configure { it.jvmArgs(agents) }
+
+        val kept =
+            project
+                .task()
+                .testJvmArgs
+                .get()
+                .filter { it.startsWith("-javaagent") }
+
+        assertEquals(
+            listOf("-javaagent:/cache/mockito-core-5.jar", "-javaagent:/cache/my-coroutines-javaagent.jar"),
+            kept,
+        )
+    }
+
+    @Test
+    fun `lists what it leaves out of the test task's JVM arguments for --info`() {
+        val project = project("java")
+        project.tasks.named("test", GradleTest::class.java).configure {
+            it.jvmArgs(
+                "-Xmx64m",
+                "-Djava.system.class.loader=a.Loader",
+                "-javaagent:/cache/coroutines-javaagent.jar",
+                "-javaagent:/cache/jacocoagent.jar=destfile=out",
+                "-javaagent:/cache/mockito-core-5.jar",
+            )
+        }
+
+        assertEquals(
+            listOf(
+                "MutKt leaves out the test task's JVM argument -Djava.system.class.loader=a.Loader",
+                "MutKt leaves out the test task's JVM argument -javaagent:/cache/coroutines-javaagent.jar",
+                "MutKt leaves out the test task's JVM argument -javaagent:/cache/jacocoagent.jar=destfile=out",
+            ),
+            project.task().leftOutLines(),
+        )
+    }
+
+    @Test
     fun `reads the JVM settings of the Test task that testTask names`() {
         val project = project("java")
         project.tasks.register("dbTest", GradleTest::class.java) { dbTest ->

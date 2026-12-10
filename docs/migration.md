@@ -28,7 +28,7 @@ No setting was removed or renamed. What can change in an existing build, with th
 - An explicit `timeoutMs` shorter than the tests fails the task after the report is written when every mutant would be capped.
 - Include patterns of the Test task's `filter` that match no test class fail the task unless `failOnNoMatchingTests = false`.
 - A module without test classes is skipped: `No test classes, nothing to analyse`, no report, no threshold.
-- A `-Djava.system.class.loader` on the Test task fails the task.
+- A `-Djava.system.class.loader` on the Test task is not forwarded: the test JVMs use their own system class loader. The IntelliJ Platform's `coroutines-javaagent.jar` agent is not forwarded either.
 
 ### API (published modules)
 

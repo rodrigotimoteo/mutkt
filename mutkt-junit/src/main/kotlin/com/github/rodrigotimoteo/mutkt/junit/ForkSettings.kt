@@ -59,7 +59,7 @@ public data class ForkSettings(
         require(prepareMillis > 0) { "prepareMillis must be positive: $prepareMillis" }
         require(jvmArgs.none { it.startsWith("-D$SYSTEM_LOADER=") }) {
             "The test JVM arguments set $SYSTEM_LOADER, but MutKt's test JVMs need their own system class loader; " +
-                "remove -D$SYSTEM_LOADER from the test task to run MutKt"
+                "leave -D$SYSTEM_LOADER out of ForkSettings.jvmArgs"
         }
         val startupEntries = listOf(projectClassDir, testClassDir) + classpath + codeSources.keys + codeSources.values
         val broken = startupEntries.map(Any::toString).filter(::hasLineBreak)

@@ -79,14 +79,17 @@ private val MutKtTask.infoLog get() = { line: String -> logger.info(line) }.take
 private fun MutKtTask.logStaging(
     projectClasses: Staged,
     tests: Staged,
-) = logger.info(
-    "MutKt test JVMs load the main classes of {} from {} and the test classes of {} from {}, each copy where the " +
-        "test runtime classpath has those classes (first when it has none); the other entries keep their order",
-    classesDirs.files,
-    projectClasses.dir,
-    testClassesDirs.files,
-    tests.dir,
-)
+) {
+    leftOutLines().forEach(logger::info)
+    logger.info(
+        "MutKt test JVMs load the main classes of {} from {} and the test classes of {} from {}, each copy where " +
+            "the test runtime classpath has those classes (first when it has none); the other entries keep their order",
+        classesDirs.files,
+        projectClasses.dir,
+        testClassesDirs.files,
+        tests.dir,
+    )
+}
 
 private fun Staged.classBytes(name: String): ByteArray? =
     dir.resolve("${name.replace('.', '/')}.class").takeIf(Files::exists)?.let(Files::readAllBytes)

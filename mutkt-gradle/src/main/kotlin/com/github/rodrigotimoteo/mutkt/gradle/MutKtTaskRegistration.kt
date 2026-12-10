@@ -140,9 +140,7 @@ private fun Project.withoutTestTasks(declared: Collection<*>): List<Any> {
 
 // The test task's JVM settings, read lazily.
 private fun MutKtTask.readTestSettings(test: Provider<Test>) {
-    // Coverage agents would record the mutant runs and rewrite their data files; other agents, such as a
-    // mocking library's, stay because the tests may not run without them.
-    testJvmArgs.set(test.map { withTestWorkerHeap(it.allJvmArgs).filterNot(::isCoverageAgent) })
+    readTestJvmArgs(test)
     testWorkingDir.set(test.map { it.workingDir.absolutePath })
     testEnvironment.set(
         test.map { tests ->
@@ -204,17 +202,6 @@ internal fun taskEnvironment(
     daemon: (String) -> String?,
 ): Map<String, String> =
     environment.mapValues { (_, value) -> "$value" }.filter { (name, value) -> daemon(name) != value }
-
-// JaCoCo's jacocoagent.jar, Kover's kover-jvm-agent and the IntelliJ coverage agent Kover used.
-private val COVERAGE_AGENT = Regex("jacoco|kover|intellij-coverage", RegexOption.IGNORE_CASE)
-
-// The jar path ends at the ".jar" that the options' '=' or the argument's end follows; a directory may hold '='.
-private val AGENT_JAR = Regex("""^-javaagent:(.*?\.jar)(?:=|$)""", RegexOption.IGNORE_CASE)
-
-private fun isCoverageAgent(arg: String): Boolean {
-    val jar = AGENT_JAR.find(arg)?.groupValues?.get(1) ?: return false
-    return COVERAGE_AGENT.containsMatchIn(jar.substringAfterLast('/').substringAfterLast('\\'))
-}
 
 private fun currentJavaRuntime(): String =
     "${System.getProperty("java.vendor")} ${System.getProperty("java.runtime.version")}"
