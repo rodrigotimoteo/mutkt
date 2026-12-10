@@ -53,7 +53,8 @@ internal class BaselineRun(
                 throw BaselineFailedException("$BASELINE_FAILED: ${it.message}", null, it)
             }
         val problem = problem(plain, deadline) ?: return plain.ranTests()
-        throw BaselineFailedException("$BASELINE_FAILED: $problem", failureTraces(plain))
+        val traces = failureTraces(plain)
+        throw BaselineFailedException("$BASELINE_FAILED: $problem${kaptPointer(problem, traces)}", traces)
     }
 
     private fun attempt(instrumented: Instrumented?): Result<Baseline> =
@@ -126,9 +127,22 @@ private fun frames(trace: String?): String =
 
 private fun Outcome.Killed.line() = by + cause?.let { ": $it" }.orEmpty()
 
+// kapt in a test fails the baseline whatever the test does (ADR 0014), and only its own message says so.
+private fun kaptPointer(
+    problem: String,
+    traces: String?,
+): String = if (KAPT_MARK in problem || traces?.contains(KAPT_MARK) == true) "\n$KAPT_POINTER" else ""
+
 private val WAIT_NOTICE_EVERY = 1.minutes
 
 private const val BASELINE_FAILED = "The tests fail on the original classes, so no mutant was scored"
+
+private const val KAPT_MARK = "[kapt]"
+
+private const val KAPT_POINTER =
+    "kapt in a test cannot run under MutKt: " +
+        "https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md" +
+        "#why-do-tests-pass-with-the-test-task-but-fail-in-mutkt"
 
 private const val MAX_LISTED_FAILURES = 20
 
