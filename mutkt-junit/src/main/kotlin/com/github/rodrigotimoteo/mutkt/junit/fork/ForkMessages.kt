@@ -6,7 +6,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import java.nio.file.Path
 
-internal const val PROTOCOL_VERSION: Int = 20
+internal const val PROTOCOL_VERSION: Int = 21
 
 internal sealed interface ForkRequest {
     /**
@@ -85,7 +85,8 @@ internal sealed interface ForkReply {
      * A baseline on probed classes carries their [coverage]; a baseline carries the first failure of each failing test
      * class in [failures], and their stack traces by test class in [traces], which travel only with failures; [skipped]
      * names the launcher extensions a baseline and the JDBC drivers a run could not load; a baseline counts the tests
-     * a failed assumption cut short, by test class, in [aborted] (a run carries them in its outcome).
+     * a failed assumption cut short, by test class, in [aborted] (a run carries them in its outcome); [dirty]: an
+     * earlier run's class loader was still reachable when this run began.
      */
     data class Result(
         val outcome: Outcome,
@@ -96,6 +97,7 @@ internal sealed interface ForkReply {
         val traces: Map<String, String> = emptyMap(),
         val skipped: List<String> = emptyList(),
         val aborted: Map<String, Int> = emptyMap(),
+        val dirty: Boolean = false,
     ) : ForkReply
 }
 
@@ -106,12 +108,13 @@ internal data class ProbedClasses(
 
 /**
  * True when a reused child may have failed this way from what earlier runs left behind: a leak, a class that cannot be
- * found because a JVM-wide cache holds an earlier run's closed loader, or a failed discovery. A mutant can cause the
- * latter two too, so a fresh child decides. A timeout is not retried here: the use case reruns every TIMEOUT on a new
- * child, longer.
+ * found because a JVM-wide cache holds an earlier run's closed loader, a failed discovery, or any kill while an earlier
+ * run's classes were still reachable ([ForkReply.Result.dirty]). A mutant can cause all but the leak too, so a fresh
+ * child decides. A survivor stands. A timeout is not retried here: the use case reruns every TIMEOUT on a new child,
+ * longer.
  */
 internal fun ForkReply.Result.mayBeLeftover(): Boolean =
-    (outcome is Outcome.Killed && (outcome.missingClass || outcome.discoveryFailure != null)) ||
+    (outcome is Outcome.Killed && (dirty || outcome.missingClass || outcome.discoveryFailure != null)) ||
         outcome == Outcome.LoadError(OUT_OF_MEMORY)
 
 /** False when the child is not worth reusing: it timed out, or it is reused and its result is rerun on a fresh one. */

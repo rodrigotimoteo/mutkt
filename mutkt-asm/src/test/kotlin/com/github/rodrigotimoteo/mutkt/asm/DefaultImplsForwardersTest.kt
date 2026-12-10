@@ -20,6 +20,14 @@ class DefaultImplsForwardersTest {
                         override fun plain(): Boolean = false
                     }
             }
+            interface Sub : Recovery {
+                fun own(): Boolean = false
+            }
+            interface Leaf : Sub
+            interface Gen<T> {
+                fun pick(a: T, n: Int, b: T): T = if (n > 0) a else b
+            }
+            interface IntGen : Gen<Int>
             class Direct : Recovery
             class Calling : Recovery {
                 override fun plain(): Boolean {
@@ -45,6 +53,20 @@ class DefaultImplsForwardersTest {
     @Test
     fun `only the default bodies in the interface keep their sites`() {
         assertEquals(setOf("shouldRecover", "plain"), sitesIn("Recovery\$DefaultImpls"))
+    }
+
+    // Sub$DefaultImpls.plain only calls Recovery$DefaultImpls.plain and has no line: a report could only name line 1.
+    @Test
+    fun `an interface forwards the default bodies it inherits without sites of its own`() {
+        assertEquals(setOf("own"), sitesIn("Sub\$DefaultImpls"))
+        assertEquals(emptySet<String>(), sitesIn("Leaf\$DefaultImpls"))
+    }
+
+    // kotlinc casts the receiver, boxes the Int arguments and casts the result around the call to Gen$DefaultImpls.
+    @Test
+    fun `a generic default inherited with a concrete type argument has no sites in the sub-interface`() {
+        assertEquals(setOf("pick"), sitesIn("Gen\$DefaultImpls"))
+        assertEquals(emptySet<String>(), sitesIn("IntGen\$DefaultImpls"))
     }
 
     @Test

@@ -44,8 +44,9 @@ private const val TMPDIR = "java.io.tmpdir"
  * [baseline] and [runIsolated] run on a new child, which then takes an idle one's place in the pool.
  * A child whose memory is past its limits after a run (a run's class loader stays reachable while a library thread or
  * static holds it) is replaced too. With Robolectric on the classpath no child is reused (see [hasRobolectric]).
- * A reused child that runs out of memory, cannot find a class (a leak, a stale loader), fails discovery or fails on
- * its own ([ForkReply.Failed]) is discarded and that mutant runs again on a fresh child, whose outcome counts.
+ * A reused child that runs out of memory, cannot find a class (a leak, a stale loader), fails discovery, fails on its
+ * own ([ForkReply.Failed]) or kills while an earlier run's loader is reachable ([ForkReply.Result.dirty]) is discarded,
+ * and that mutant runs again on a fresh child, whose outcome counts.
  * [MAX_START_FAILURES] failed starts or [MAX_STALLS] runs with no Started within the preparation limit, each in a row,
  * stop the analysis ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared
  * by all children
@@ -293,8 +294,5 @@ public class ForkedTestExecutor(
         kotestProperties(dependencies, settings.testClassDir, settings.jvmArgs)
     }
 
-    private val classpath by lazy {
-        val engine = engineClasspathFor(settings.engineClasspath, settings.classpath)
-        engine + reflectClasspathFor(engine, settings.classpath)
-    }
+    private val classpath by lazy { childClasspathFor(settings.engineClasspath, settings.classpath) }
 }

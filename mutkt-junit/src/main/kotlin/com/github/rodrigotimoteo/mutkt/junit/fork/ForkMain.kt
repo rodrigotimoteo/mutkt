@@ -161,6 +161,8 @@ internal fun runForkLoop(
                 val deadline = request.timeoutMillis.milliseconds
                 val started = { writeReply(output, ForkReply.Started) }
                 val skipped = CopyOnWriteArrayList<String>()
+                // Before the run adds its own loader, and before Started: the collection is not on the deadline.
+                val dirty = executor.earlierLoaders.anyReachable()
                 exposeMutant(ClassFile(request.mutant.className, request.bytes))
                 val result =
                     try {
@@ -169,7 +171,8 @@ internal fun runForkLoop(
                         exposeMutant(null)
                     }
                 val elapsed = result.elapsed.inWholeMilliseconds
-                writeReply(output, ForkReply.Result(result.outcome, elapsed, retire(), skipped = skipped))
+                val reply = ForkReply.Result(result.outcome, elapsed, retire(), skipped = skipped, dirty = dirty)
+                writeReply(output, reply)
             }
             is ForkRequest.Baseline -> {
                 val started = { writeReply(output, ForkReply.Started) }

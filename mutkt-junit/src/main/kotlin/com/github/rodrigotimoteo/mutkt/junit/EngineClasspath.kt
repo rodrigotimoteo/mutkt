@@ -38,6 +38,14 @@ internal fun engineClasspathFor(
     return engine.filterNot { entry -> platformMarkers.any(entry::holds) } + platform
 }
 
+internal fun childClasspathFor(
+    engineClasspath: List<Path>,
+    project: List<Path>,
+): List<Path> {
+    val engine = engineClasspathFor(engineClasspath, project)
+    return engine + reflectClasspathFor(engine, project)
+}
+
 private const val REFLECT_MARKER = "kotlin/reflect/jvm/internal/ReflectionFactoryImpl.class"
 private const val STDLIB_MARKER = "kotlin/Unit.class"
 
