@@ -12,7 +12,6 @@ validation:
 # Contributor and release notes stay on GitHub, out of the user site.
 exclude_docs: |
   adr/
-  rc-evidence/
   agent-brief-template.md
   rc-checklist.md
   parity.md
