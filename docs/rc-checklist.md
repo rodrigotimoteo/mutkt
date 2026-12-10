@@ -1,6 +1,6 @@
 # Release candidate checklist
 
-Every item must be green before a release candidate tag is pushed. Run it on the commit that will be tagged. How the tag publishes is in [release.md](release.md); evidence of the first public candidate is in [rc-evidence/](rc-evidence/).
+Every item must be green before a release candidate tag is pushed. Run it on the commit that will be tagged. How the tag publishes is in [release.md](release.md).
 
 ## Repository checks
 
@@ -21,7 +21,7 @@ Every item must be green before a release candidate tag is pushed. Run it on the
 | License | Apache 2.0 `LICENSE` at the root, the same license in every POM (`mutkt.publishing`), linked from the README. Source files carry no per-file header |
 | `SECURITY.md` current | Reporting channel, supported versions and the measures CI actually runs |
 | Publication contents | `tools/release/dry-run.sh <version>` (an unsigned publication without a key, then a signed one); CI `Publish dry run` |
-| Consumer rehearsal | A clean external project, fresh dependency cache, only the documented repositories, a fixture whose killed and surviving mutants were predicted by hand: the `mutkt` run matches the prediction (see [rc-evidence/](rc-evidence/)) |
+| Consumer rehearsal | A clean external project, fresh dependency cache, only the documented repositories, a fixture whose killed and surviving mutants were predicted by hand: the `mutkt` run matches the prediction |
 | Docs | Links and anchors resolve; settings, defaults and messages match the code; `UserDocsTest` and the other doc tests pass |
 | Reviewer pass over the diff since the last release | `reviewer` agent; findings fixed or recorded |
 | CHANGELOG | `[Unreleased]` moved under the new version with its date ([release.md](release.md), step 1); `tools/release/notes.sh <version>` prints it; `tools/release/changelog-check.sh` passes |
@@ -48,4 +48,4 @@ One-time repository settings; the publish job reads the secrets and does nothing
 | `v*` tag protection | Settings, Rules: a ruleset that blocks deleting or moving `v*` tags |
 | Private vulnerability reporting enabled (the channel `SECURITY.md` names) | Settings, Code security |
 | Tag pushed on a commit that passed CI; the release run approved | `release.yml` run: Central, Plugin Portal, GitHub release |
-| Public consumer verification | The rehearsal repeated after publication, with the release run link, coordinates, build output and report summaries kept in `docs/rc-evidence/` |
+| Public consumer verification | The rehearsal repeated after publication, with the release run link, coordinates, build output and report summaries recorded in the release PR |
