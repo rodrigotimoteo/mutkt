@@ -10,7 +10,7 @@ In `build.gradle.kts` of a project that applies `kotlin("jvm")`, `java` or an An
 
 ```kotlin
 plugins {
-    id("io.github.rodrigotimoteo.mutkt") version "<version>"
+    id("io.github.rodrigotimoteo.mutkt") version "0.6.1"
 }
 ```
 
