@@ -90,7 +90,7 @@ Hints
 Next: add tests for Parser.kt (1 survivor), Pricing.kt (1 survivor)
 ```
 
-Score = (KILLED + TIMEOUT) / (all mutants − ERROR). A survivor is a change to your code that no test noticed: add or tighten a test, or, if the change cannot alter behavior, suppress it (see [faq.md](faq.md#equivalent-mutants)).
+Score = (KILLED + TIMEOUT) / (all mutants − ERROR). A survivor is a change to your code that no test noticed: add or tighten a test, or, if the change cannot alter behavior, suppress it (see [faq.md](faq.md#equivalent-mutants)). [Survivors](survivors.md) walks through real ones.
 
 ## Reports
 

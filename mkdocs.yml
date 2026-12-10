@@ -25,6 +25,7 @@ nav:
   - Getting started: getting-started.md
   - Android: ANDROID.md
   - Kotlin Multiplatform: kmp.md
+  - Survivors: survivors.md
   - Gradle DSL: dsl.md
   - Operators: operators.md
   - FAQ: faq.md
