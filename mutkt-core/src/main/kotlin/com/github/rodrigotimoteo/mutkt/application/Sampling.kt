@@ -7,7 +7,8 @@ import kotlin.time.TimeSource
 
 /**
  * Keeps the ceil(size * [ratio]) mutants with the lowest id hash, in the given order. The choice depends on the ids
- * alone, so the same code gives the same sample and a mutant stays in or out while the others change.
+ * alone, so the same mutants give the same sample, and raising [ratio] only adds mutants. Adding a mutant can push a
+ * kept one out, because the cut is by rank.
  */
 internal fun List<Mutant>.sample(ratio: Double?): Limited {
     if (ratio == null || ratio >= 1.0) return Limited(this, 0)
