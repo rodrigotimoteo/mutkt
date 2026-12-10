@@ -173,6 +173,10 @@ public abstract class MutKtTask : DefaultTask() {
     @get:Input
     public abstract val testJvmArgs: ListProperty<String>
 
+    /** The `test` task's JVM arguments the test JVMs leave out, which `--info` lists. */
+    @get:Internal
+    public abstract val testJvmArgsLeftOut: ListProperty<String>
+
     /** Working directory of the `test` task. */
     @get:Input
     public abstract val testWorkingDir: Property<String>

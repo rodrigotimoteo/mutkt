@@ -28,6 +28,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Fixed
 
+- The IntelliJ Platform Gradle plugin's `-Djava.system.class.loader` and `-javaagent:…/coroutines-javaagent.jar` on the `test` task no longer fail the task: the test JVMs use their own system class loader and leave both out ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
 - A test that runs a Gradle build in its own JVM (`GradleRunner.withDebug(true)`) no longer fails the baseline with `KotlinReflectionNotSupportedError` ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
 - The baseline on the original classes starts in a new test JVM, so a test that can pass only once per JVM no longer fails the task ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#coverage-and-test-selection-per-mutant)).
 - A return-value mutant inside `synchronized`, `withLock` or `use` is reported on the line of the `return` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#where-inlined-code-is-reported)).
