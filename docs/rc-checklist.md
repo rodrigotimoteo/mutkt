@@ -49,3 +49,4 @@ One-time repository settings; the publish job reads the secrets and does nothing
 | Private vulnerability reporting enabled (the channel `SECURITY.md` names) | Settings, Code security |
 | Tag pushed on a commit that passed CI; the release run approved | `release.yml` run: Central, Plugin Portal, GitHub release |
 | Public consumer verification | The rehearsal repeated after publication, with the release run link, coordinates, build output and report summaries recorded in the release PR |
+| Close GitHub issue #298 (testballon report) once 0.7.0 is released; it stays open until then. | GitHub issues |
