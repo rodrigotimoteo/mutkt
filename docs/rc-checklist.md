@@ -17,7 +17,7 @@ Every item must be green before a release candidate tag is pushed. Run it on the
 | Operator docs match the registry | `OperatorDocTest` in `mutkt-asm` (the tables and examples of [operators.md](operators.md)); `UserDocsTest` in `mutkt-gradle` (plugin ids and task names in the docs, the DSL table) |
 | End-to-end suite | `tools/e2e/run.sh` on the release commit (local only, see [tools/e2e/README.md](../tools/e2e/README.md)); every repo passes, or the expectation changes in the same PR with the reason |
 | File size limits (main ≤ 300 lines, tests ≤ 400) | Script below |
-| No TODO/FIXME without an issue | `git grep -n -I -E "TODO|FIXME" | grep -v -E "(ROD|MUTKT)-[0-9]+"` |
+| No TODO/FIXME without an issue | `git grep -n -I -E "(//|/\*|^\s*\*|#)\s*(TODO|FIXME)\b" | grep -v -E "(ROD|MUTKT)-[0-9]+"` |
 | License | Apache 2.0 `LICENSE` at the root, the same license in every POM (`mutkt.publishing`), linked from the README. Source files carry no per-file header |
 | `SECURITY.md` current | Reporting channel, supported versions and the measures CI actually runs |
 | Publication contents | `tools/release/dry-run.sh <version>` (an unsigned publication without a key, then a signed one); CI `Publish dry run` |
