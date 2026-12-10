@@ -242,6 +242,7 @@ public class JUnitTestExecutor(
             withContextLoader(loader) {
                 if (coverage == null) launcher.execute(plan, listener) else launcher.execute(plan, listener, coverage)
             }
+            coverage?.keepSelectable { unselectable(launcher, it, filters, loader) }
             testsStarted += listener.started
             if (listener.aborted > 0) request.aborted[selected.type.name] = listener.aborted
             listener.killedBy?.let {

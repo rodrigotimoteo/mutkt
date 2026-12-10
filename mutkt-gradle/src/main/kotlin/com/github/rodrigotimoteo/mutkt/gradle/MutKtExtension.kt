@@ -7,6 +7,23 @@ import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Nested
 
+private val KOTLIN_OPERATORS =
+    setOf(
+        "negate-conditionals",
+        "arithmetic",
+        "conditionals-boundary",
+        "null-returns",
+        "return-vals",
+        "empty-returns",
+        "true-returns",
+        "false-returns",
+        "sealed-when",
+        "null-safety",
+        "data-class-copy",
+        "when-switch",
+        "stdlib-swap",
+    )
+
 /** The `mutkt { }` DSL. Defaults are documented in docs/dsl.md. */
 public abstract class MutKtExtension {
     /** Class globs to mutate; empty means all. */
@@ -23,6 +40,12 @@ public abstract class MutKtExtension {
 
     /** Operator ids to enable; empty means the default operators (see docs/operators.md). */
     public abstract val operators: SetProperty<String>
+
+    /**
+     * The default operators plus the Kotlin-specific opt-in operators (docs/operators.md), to add with
+     * `operators.addAll(kotlinOperators)`. A non-empty `operators` runs exactly its ids, so the defaults are in it.
+     */
+    public val kotlinOperators: Set<String> get() = KOTLIN_OPERATORS
 
     /**
      * Loggers whose calls only log, added to the defaults (slf4j, android.util.Log, Timber, kotlin-logging,
