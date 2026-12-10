@@ -4,12 +4,12 @@ Mutation testing for Kotlin/JVM: a Gradle plugin that mutates compiled bytecode 
 
 This branch (`master`) is a from-zero rebuild. The legacy code lives on branch `old-master` and tag `v0.3.3`: use it only as a behavior reference (`git worktree add ../mutkt-legacy v0.3.3`), never copy code from it.
 
-Work comes from Linear: team ROD, project **MutKt Rebuild**. Read the issue, its blockers, and the project documents (architecture, legacy inventory, gap register) before starting.
+Work comes from Plan It: project **MUTKT**. Read the issue, its blockers, and the project documents (architecture, legacy inventory, gap register) before starting.
 
 ## Principles
 
 1. **Clean architecture.** Dependencies point inward: `domain` ← `application` ← adapters (`asm`, `junit`, `report`, `gradle`).
-2. **YAGNI.** No feature, option, port or abstraction without an open task that needs it. Deferred features stay in Linear (P6/P7).
+2. **YAGNI.** No feature, option, port or abstraction without an open task that needs it. Deferred features stay in Plan It (P6/P7).
 3. **Short code.** Main files ≤ 300 lines, test files ≤ 400, one operator per file, functions ≤ 40 lines.
 4. **Correct before fast.** No performance work until the 0.4.0 RC (ROD-135).
 5. **Real inputs in tests.** Bytecode tests run on real compiler output, not hand-made ASM only.
@@ -22,7 +22,7 @@ Work comes from Linear: team ROD, project **MutKt Rebuild**. Read the issue, its
 - No config knob, flag, interface or module "for later". Delete dead code in the same change.
 - Errors: fail fast with one clear message; no catch-and-log-and-continue.
 - Changelog entries: one sentence on what changed for the user, ending with a link to the doc section that holds the detail. Edge cases, limits and message texts go in that doc, not in the entry. No duplicate entries; versions newest first, a release candidate below its final version; `tools/release/changelog-check.sh` enforces the last two.
-- Linear holds tasks and decisions only; code facts live in code and `docs/`, not in issue prose.
+- Plan It holds tasks and decisions only; code facts live in code and `docs/`, not in issue prose.
 
 ## Modules
 
@@ -36,7 +36,7 @@ Work comes from Linear: team ROD, project **MutKt Rebuild**. Read the issue, its
 | `mutkt-gradle` | Plugin, DSL, task, worker, wiring | everything above |
 | `mutkt-testing` | Unpublished test support: `ClassBuilder`, `compileKotlin`, port fakes | core, ASM, kotlin-compile-testing |
 
-Adapters never depend on each other. Only `mutkt-gradle` wires them together. Architecture tests (ROD-77) enforce this. Adapters may use `mutkt-testing` in test scope only.
+Adapters never depend on each other. Only `mutkt-gradle` wires them together. Architecture tests enforce this. Adapters may use `mutkt-testing` in test scope only.
 
 Ports (application layer): `ClassSource`, `MutantGenerator`, `TestExecutor`, `ReportWriter`, `SourceLookup`. Add a port only when a task needs one.
 
@@ -55,17 +55,17 @@ Ports (application layer): `ClassSource`, `MutantGenerator`, `TestExecutor`, `Re
 
 `mutkt-testing` is the only way to build bytecode in tests: `compileKotlin("""...""")` for real compiler output, `buildClass(...)` for a one-method ASM class, `loadAndInvoke(...)` to run it in an isolated loader.
 Do not write ASM `ClassWriter` code or custom class loaders in module tests. Extend the fixtures instead.
-Port fakes land here with ROD-87.
+Port fakes live in Fakes.kt.
 
 ## Decisions
 
-- Code package `com.github.rodrigotimoteo.mutkt`; Maven group and plugin id `io.github.rodrigotimoteo` (Central rejects `com.github.*`; confirmed by owner). Package and group intentionally differ (ROD-81).
-- Statuses `KILLED, SURVIVED, TIMEOUT, NO_COVERAGE, ERROR`; score = (KILLED + TIMEOUT) / (total − ERROR) (ROD-82).
-- Reports: console + HTML + Stryker-schema JSON (ROD-83).
-- No JUnit extension API or runner module (ROD-84).
-- JDK 17 and 21, Gradle 8.11+ including 9.x; unset `engines` selects every registered engine MutKt has an id for, suite is opt-in, and Android with only JUnit 4 selects vintage (ROD-85, amended in ADR 0005).
-- Android: same plugin id, activated by `com.android.application`/`library`, one variant (DSL `variant`, default the only debug variant) with its unit tests, AGP public `androidComponents` API via `compileOnly`, AGP 8.4 through 9.x (ROD-125, [ADR 0006](docs/adr/0006-android.md)).
-- Releases: plain `maven-publish` + `signing` to Central, `plugin-publish` for the Plugin Portal, one tag-triggered workflow, no GitHub Packages (ROD-121, [docs/release.md](docs/release.md)).
+- Code package `com.github.rodrigotimoteo.mutkt`; Maven group and plugin id `io.github.rodrigotimoteo` (Central rejects `com.github.*`; confirmed by owner). Package and group intentionally differ.
+- Statuses `KILLED, SURVIVED, TIMEOUT, NO_COVERAGE, ERROR`; score = (KILLED + TIMEOUT) / (total − ERROR).
+- Reports: console + HTML + Stryker-schema JSON.
+- No JUnit extension API or runner module.
+- JDK 17 and 21, Gradle 8.11+ including 9.x; unset `engines` selects every registered engine MutKt has an id for, suite is opt-in, and Android with only JUnit 4 selects vintage (amended in ADR 0005).
+- Android: same plugin id, activated by `com.android.application`/`library`, one variant (DSL `variant`, default the only debug variant) with its unit tests, AGP public `androidComponents` API via `compileOnly`, AGP 8.4 through 9.x ([ADR 0006](docs/adr/0006-android.md)).
+- Releases: plain `maven-publish` + `signing` to Central, `plugin-publish` for the Plugin Portal, one tag-triggered workflow, no GitHub Packages ([docs/release.md](docs/release.md)).
 
 ## Commands
 
@@ -85,12 +85,12 @@ Inline comments inside argument lists break ktlint: put comments on their own li
 2. Write the failing test first, then the smallest change that passes. Use skill `mutkt-dev`; for operators also `mutkt-operator`; for tests `mutkt-testing`.
 3. Run module checks, then the full `./gradlew build` before reporting.
 4. Run the `mutkt-reviewer` agent on every non-trivial diff. Fix findings or record why not.
-5. Update the Linear issue (status + one comment: what changed, what was verified, what was not).
-6. Commit and push as you go: small commits that each build and pass tests, several per issue is fine. Messages explain why and reference the issue (`ROD-n`). Push after each meaningful commit.
+5. Update the Plan It issue (status + one comment: what changed, what was verified, what was not).
+6. Commit and push as you go: small commits that each build and pass tests, several per issue is fine. Messages explain why and reference the issue (`MUTKT-n`). Push after each meaningful commit.
 
 ### Branches, worktrees, PRs
 
-- `master` is the integration branch. Each issue works on its own branch off it, named with Linear's branch name (e.g. `rodrigotimoteo2603/rod-86-domain-model…`).
+- `master` is the integration branch. Each issue works on its own branch off it, named with the issue key and a short slug (e.g. `mutkt-344-dogfood-probed-merge`).
 - One task at a time in this checkout. For a second concurrent task use a separate worktree: `git worktree add ../mutkt-rod-NN -b <branch> master`. Never run two tasks in the same working tree; remove the worktree after merge.
 - Merge only through a PR into `master` (CI green, reviewer pass done). Squash is not required; keep the useful commits.
 - Subagents write code but do not commit or push; the main session reviews the diff, re-runs checks, then commits and pushes. Never tag, publish, force-push, or touch secrets without the owner.

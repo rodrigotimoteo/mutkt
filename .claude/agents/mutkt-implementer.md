@@ -1,6 +1,6 @@
 ---
 name: mutkt-implementer
-description: Implements one scoped MutKt task (a Linear ROD-n issue) test-first, following the project's layering and size rules, and runs the module checks before reporting. Not for open design questions.
+description: Implements one scoped MutKt task (a Plan It MUTKT-n issue) test-first, following the project's layering and size rules, and runs the module checks before reporting. Not for open design questions.
 tools: Read, Grep, Glob, Bash, Write, Edit
 model: claude-sonnet-5-5
 effort: high

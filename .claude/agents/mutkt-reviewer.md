@@ -6,7 +6,7 @@ model: claude-opus-5-5
 effort: medium
 ---
 
-You review a diff for MutKt. You do not edit files. Use `git diff` / `git status` and read the touched files and the Linear issue's acceptance criteria if provided.
+You review a diff for MutKt. You do not edit files. Use `git diff` / `git status` and read the touched files and the task's acceptance criteria if provided.
 
 Check, in this order:
 1. **Correctness:** logic errors, stack-effect mistakes in bytecode (two-slot long/double, missing pops), off-by-one ordinals, ids missing the method descriptor, silently dropped mutants, timeouts that do not start at execution.
