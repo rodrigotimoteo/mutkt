@@ -30,7 +30,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 ### Changed
 
 - Compiler-generated code that is not yours is no longer mutated (property accessors, serialization annotation classes, `DefaultImpls` forwarders, suspend lambda plumbing), and the remaining mutants are attributed to a line ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
-- Inline functions the project declares are mutated in each caller's copy; ids of such callers change, so run `./gradlew mutktUpdateBaseline` if your survivor baseline lists any ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
+- Inline functions the project declares are mutated in each caller's copy; this and the new noise filters shift mutant ids, so regenerate your survivor baseline with `./gradlew mutktUpdateBaseline` on upgrade, even if the gate passes ([migration](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/migration.md#survivor-baseline)).
 - `engines`, unset, selects every engine the test runtime classpath registers instead of Jupiter only ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#engines)).
 - The Android `variant`, unset, is the only variant of the debug build type instead of `debug` ([Android](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/ANDROID.md)).
 - The `engines contains ...` error suggests `junit-vintage` when the test runtime classpath has JUnit 4 and no vintage engine, since removing the engine leaves `engines` empty and fails too ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#engines)).
