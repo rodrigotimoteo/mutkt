@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.io.path.writeText
@@ -26,7 +27,7 @@ class ForkDirsTest {
 
     // What a JVM that is gone leaves: its lock file, which nobody holds.
     private fun abandoned(number: Int): Path =
-        Files.createDirectory(tmp.resolve("mutkt-fork-${deadPid()}-$number")).also {
+        Files.createDirectory(tmp.resolve("mutkt-${deadPid()}-$number")).also {
             Files.createFile(it.resolve("owner.lock"))
         }
 
@@ -35,8 +36,8 @@ class ForkDirsTest {
     @Test
     fun `a staging directory is named after its owner and goes away with its content`() {
         val dir = createForkDir(tmp)
-        assertTrue(dir.path.name.startsWith("mutkt-fork-${ProcessHandle.current().pid()}-"), dir.path.name)
-        Files.createDirectory(dir.path.resolve("tmp-1")).resolve("native.so").writeText("x")
+        assertTrue(dir.path.name.startsWith("mutkt-${ProcessHandle.current().pid()}-"), dir.path.name)
+        Files.createDirectory(dir.path.resolve("1")).resolve("native.so").writeText("x")
 
         dir.delete()
         dir.delete()
@@ -45,18 +46,40 @@ class ForkDirsTest {
     }
 
     @Test
+    fun `a staging directory is open to its owner only`() {
+        val permissions = Files.getPosixFilePermissions(createForkDir(tmp).path)
+
+        assertEquals("rwx------", PosixFilePermissions.toString(permissions))
+    }
+
+    @Test
     fun `abandoned directories are deleted with their content, own ones and others are kept`() {
         val gone = abandoned(1)
         gone.resolve("startup.properties").writeText("x")
-        Files.createDirectory(gone.resolve("tmp-1")).resolve("native.so").writeText("x")
+        Files.createDirectory(gone.resolve("1")).resolve("native.so").writeText("x")
         val live = createForkDir(tmp).path
         val other = Files.createDirectory(tmp.resolve("mutkt-forked-by-someone"))
         // No lock file: nothing proves that its owner is gone.
-        val unlocked = Files.createDirectory(tmp.resolve("mutkt-fork-${deadPid()}-2"))
+        val unlocked = Files.createDirectory(tmp.resolve("mutkt-${deadPid()}-2"))
 
         deleteAbandonedForkDirs(live)
 
         assertEquals(setOf(live, other, unlocked), tmp.listDirectoryEntries().toSet())
+    }
+
+    // Anyone may have an owner.lock in a directory that happens to start with mutkt-.
+    @Test
+    fun `only directories named as MutKt names them are swept`() {
+        val kept =
+            listOf("mutkt-cache", "mutkt-12", "mutkt-cache-12-a", "mutkt-fork-cache").map {
+                Files.createDirectory(tmp.resolve(it)).also { dir -> Files.createFile(dir.resolve("owner.lock")) }
+            }
+        val earlier = Files.createDirectory(tmp.resolve("mutkt-fork-${deadPid()}-123"))
+        Files.createFile(earlier.resolve("owner.lock"))
+
+        val own = sweep()
+
+        assertEquals(kept.plusElement(own).toSet(), tmp.listDirectoryEntries().toSet())
     }
 
     // Another container sharing the directory: its pids name no process here.
@@ -73,7 +96,7 @@ class ForkDirsTest {
                 .start()
         try {
             val owned = awaitLockedDir(owner)
-            val renamed = Files.move(owned, tmp.resolve("mutkt-fork-${deadPid()}-1"))
+            val renamed = Files.move(owned, tmp.resolve("mutkt-${deadPid()}-1"))
 
             val first = sweep()
 
@@ -91,7 +114,7 @@ class ForkDirsTest {
     private fun awaitLockedDir(owner: Process): Path {
         val limit = System.nanoTime() + 30.seconds.inWholeNanoseconds
         while (owner.isAlive && System.nanoTime() < limit) {
-            val dirs = tmp.listDirectoryEntries("mutkt-fork-${owner.pid()}-*")
+            val dirs = tmp.listDirectoryEntries("mutkt-${owner.pid()}-*")
             dirs.firstOrNull { Files.exists(it.resolve("owner.lock")) }?.let { return it }
             Thread.sleep(20)
         }
@@ -150,8 +173,8 @@ class ForkDirsTest {
         val target = Files.createDirectory(tmp.resolve("elsewhere"))
         Files.createFile(target.resolve("owner.lock"))
         target.resolve("precious.txt").writeText("x")
-        val link = Files.createSymbolicLink(tmp.resolve("mutkt-fork-${deadPid()}-1"), target)
-        val file = Files.createFile(tmp.resolve("mutkt-fork-${deadPid()}-2"))
+        val link = Files.createSymbolicLink(tmp.resolve("mutkt-${deadPid()}-1"), target)
+        val file = Files.createFile(tmp.resolve("mutkt-${deadPid()}-2"))
 
         val own = sweep()
 
