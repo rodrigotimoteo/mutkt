@@ -19,6 +19,14 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - A baseline that fails with `Resources$NotFoundException` on Android lists the resource APKs and says whether a Test task was in the task graph ([Android](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/ANDROID.md#troubleshooting)).
 - A guide to what to do with a survivor: read it, fix the test, mark it equivalent or baseline it, with four examples from public projects ([survivors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/survivors.md)).
 
+- `since` (`mutkt { since = "origin/master" }` or `-Pmutkt.since=origin/master`): mutate only the classes whose source file changed against a git ref, plus uncommitted changes, so a pull request job costs what the pull request touches. The summary counts the classes left out (`Classes not changed since origin/master: 41`), a task with `since` is never up to date, and a missing git, a project outside a repository or an unknown ref fails with one message. Results of mutants that did not run stay in the history ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
+
+- New opt-in operators ([docs/operators.md](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md)):
+  - `logical-connectives`: swaps `&&` and `||` between two adjacent conditions of a compiled condition, by negating the first jump and sending it to the other exit. Only two operands joined by straight-line code are sites; nested conditions, ternary operands, range tests and operands with stores are not. A survivor shows no test makes one operand decide alone.
+  - `precondition-removal`: removes an inlined `require`, `check`, `requireNotNull` or `checkNotNull`: the condition always passes, and the `NotNull` forms still produce their value (null included). A survivor shows no test passes the input the precondition rejects. Hand-written `throw` and `error(...)` are not sites.
+
+- Progress while the mutants run: a plain line about every 15 seconds or 5% of the mutants, `MutKt: 340/1331 mutants (25%) | killed 250 survived 60 timeout 4 no coverage 20 | elapsed 4m12s, about 12m left`, and with `--info` one line per finished class, `Parser 23 mutants, 91% (2 survived)` ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
+
 ### Changed
 
 - Compiler-generated code that is not yours is no longer mutated (property accessors, serialization annotation classes, `DefaultImpls` forwarders, suspend lambda plumbing), and the remaining mutants are attributed to a line ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
@@ -29,6 +37,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - The score line says `N log-only sites skipped, not scored` ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#score-line)).
 - A run whose target classes all yield no mutant warns and points to the unmutated list instead of ending with `Mutants: 0` alone ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#class-globs)).
 - A survivor's `statusReason` names what the mutant changed and says `no test in FooTest failed` instead of `FooTest still passed`; consumers that match the text must change ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#statusreason)).
+
+- The console summary groups survivors by source file, the file with the most first, one line per survivor with its covering test classes (`line 42  negate-conditionals  ifeq -> ifne  covered by ParserTest`), lists at most 10 files and ends with `Next: add tests for` the three files with the most survivors. It was grouped by method. The `statusReason` wording is clearer: `Killed by <test> (assertion failed)` or `(threw an exception)` (was `(assertion)`, `(exception)`), `No test ran this code: add a test that calls it` and `No test ran the branch or call this mutant changes; other code on this line did run` (was `No test reached ...`).
+
+- Kotlin Multiplatform: `mutkt` mutates the JVM target of a build that applies `org.jetbrains.kotlin.multiplatform` (KGP 2.1.10 or later) and runs that target's `<target>Test` task against the mutants. The common source sets compiled into the target are mutated and their survivors show source. Until now MutKt registered no task on such a build and printed nothing. With several JVM targets, `mutkt { target = "desktop" }` picks one; a build with several and no `target`, or with no JVM target (native, JS and wasm are not supported), fails with the names of its targets. KGP must be declared in the same `plugins { }` block as MutKt or in a parent project's ([Kotlin Multiplatform](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/kmp.md), [ADR 0007](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0007-kmp.md)).
 
 ### Fixed
 
@@ -151,24 +163,6 @@ Release:
 - A test that compares a boxed thread id by identity (`assertSame(Long.valueOf(id), threadId)`) can fail in a mutant run: each run starts its own worker thread, so a child JVM that has served many runs gives the next test thread an id above 127, outside the cached `Long` range. Use `assertEquals` or `excludeTests` ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md)).
 - Tests that share a fixed file path (a storage directory under `/tmp`), port or database fail each other when `threads` is above 1, which can show as kills the tests did not earn. Use `threads = 1`, or a location per JVM under `java.io.tmpdir`, which each child JVM has its own of ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md)).
 - A test that passes its code to a library which skips it leaves that code NO_COVERAGE: Roborazzi's `captureRoboImage { }` composes its content only in a record, verify or compare run, and its Gradle plugin sets those system properties only for its own tasks. Set a `roborazzi.test.compare` system property on the Test task `testTask` names ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md)).
-
-## [0.6.1-rc.1] - 2026-12-02
-
-### Added
-
-- `since` (`mutkt { since = "origin/master" }` or `-Pmutkt.since=origin/master`): mutate only the classes whose source file changed against a git ref, plus uncommitted changes, so a pull request job costs what the pull request touches. The summary counts the classes left out (`Classes not changed since origin/master: 41`), a task with `since` is never up to date, and a missing git, a project outside a repository or an unknown ref fails with one message. Results of mutants that did not run stay in the history ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
-
-- New opt-in operators ([docs/operators.md](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md)):
-  - `logical-connectives`: swaps `&&` and `||` between two adjacent conditions of a compiled condition, by negating the first jump and sending it to the other exit. Only two operands joined by straight-line code are sites; nested conditions, ternary operands, range tests and operands with stores are not. A survivor shows no test makes one operand decide alone.
-  - `precondition-removal`: removes an inlined `require`, `check`, `requireNotNull` or `checkNotNull`: the condition always passes, and the `NotNull` forms still produce their value (null included). A survivor shows no test passes the input the precondition rejects. Hand-written `throw` and `error(...)` are not sites.
-
-- Progress while the mutants run: a plain line about every 15 seconds or 5% of the mutants, `MutKt: 340/1331 mutants (25%) | killed 250 survived 60 timeout 4 no coverage 20 | elapsed 4m12s, about 12m left`, and with `--info` one line per finished class, `Parser 23 mutants, 91% (2 survived)` ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
-
-### Changed
-
-- The console summary groups survivors by source file, the file with the most first, one line per survivor with its covering test classes (`line 42  negate-conditionals  ifeq -> ifne  covered by ParserTest`), lists at most 10 files and ends with `Next: add tests for` the three files with the most survivors. It was grouped by method. The `statusReason` wording is clearer: `Killed by <test> (assertion failed)` or `(threw an exception)` (was `(assertion)`, `(exception)`), `No test ran this code: add a test that calls it` and `No test ran the branch or call this mutant changes; other code on this line did run` (was `No test reached ...`).
-
-- Kotlin Multiplatform: `mutkt` mutates the JVM target of a build that applies `org.jetbrains.kotlin.multiplatform` (KGP 2.1.10 or later) and runs that target's `<target>Test` task against the mutants. The common source sets compiled into the target are mutated and their survivors show source. Until now MutKt registered no task on such a build and printed nothing. With several JVM targets, `mutkt { target = "desktop" }` picks one; a build with several and no `target`, or with no JVM target (native, JS and wasm are not supported), fails with the names of its targets. KGP must be declared in the same `plugins { }` block as MutKt or in a parent project's ([Kotlin Multiplatform](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/kmp.md), [ADR 0007](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0007-kmp.md)).
 
 ## [0.6.0] - 2026-11-30
 
