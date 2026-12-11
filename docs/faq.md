@@ -204,6 +204,10 @@ MutKt recomputes the stack frames of every class it mutates, which needs the sup
 
 ASM also caps the work of computing one method's frames. A method with very many local variables and branches, as generated code can have, passes the cap although the JVM runs it: the build log shows `Skipped <class>: Too many operations` (or `Too many allocated bytes`), and the class is skipped the same way. `excludedClasses` ([dsl](dsl.md#class-globs)) leaves it out without the message.
 
+## Why was a mutant skipped as too large?
+
+The JVM limits a method to 65535 bytes of code and a class to 65535 constant pool entries. A mutation that adds bytes to a method or class already at a limit cannot be written: the build log shows `Skipped a <operator> mutant of <class>: Method too large: …` (or `Class too large: …`), and that mutant is in no report and not scored. The other mutants of the class still run.
+
 ## Android: "MutKt cannot load the Android Gradle plugin's classes"
 
 MutKt compiles against AGP but does not ship it, so its class loader must see the one your build uses. That holds when AGP is declared in the same `plugins { }` block as MutKt or in a parent project's, for example both in the root with `apply false` ([ANDROID.md](ANDROID.md)). AGP declared only in a module below the one that declares MutKt fails with this message.
