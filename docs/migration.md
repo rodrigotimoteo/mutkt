@@ -1,5 +1,31 @@
 # Migration
 
+## Upgrading from 0.6.1 to 0.7.0
+
+No setting was removed or renamed. What can change in an existing build, with the details in the [changelog](https://github.com/rodrigotimoteo/mutkt/blob/master/CHANGELOG.md):
+
+### Survivor baseline
+
+- Mutant ids number the sites of an operator after the filters ran, so a filter that is new in 0.7.0 shifts the ordinals of the later sites of a method. Project inline functions are also mutated in each caller's copy, so the ids of those callers change. A `mutkt-baseline.json` from 0.6.1 can report old survivors as new under `failOnNewSurvivors`: regenerate it with `./gradlew mutktUpdateBaseline` (see [dsl.md](dsl.md#survivor-baseline) and [operators.md](operators.md#inline-functions-of-the-project)).
+- A SURVIVED mutant whose tests an assumption (`assumeTrue`) cut short is not kept in the result history, so it runs again on the next run (see [dsl.md](dsl.md#result-history)).
+
+### Different tests run
+
+- `engines`, unset, selects every engine the test runtime classpath registers (that MutKt has an id for) instead of Jupiter only; the suite engine stays opt-in (see [dsl.md](dsl.md#engines)). The Test task's `includeEngines` and `excludeEngines` were never read and matter now: set `engines` instead.
+- The Android `variant`, unset, is now the only variant of the debug build type instead of `debug`, so a build with flavors runs `fossDebug`, say, and one with several debug variants must name one (see [ANDROID.md](ANDROID.md)).
+- The test JVMs' class loader chain below the platform loader is made of `URLClassLoader`s over the test classpath, and a test that runs kapt itself fails in the baseline: leave it out with `excludeTests` (see [FAQ](faq.md#why-do-tests-pass-with-the-test-task-but-fail-in-mutkt) and [ADR 0014](adr/0014-child-system-class-loader.md)).
+
+### Scores can move
+
+- A mutant that makes test discovery fail is KILLED by the test class being discovered instead of ERROR, so a score can rise.
+- A mutant that ends the test JVM with an `OutOfMemoryError` is ERROR instead of a kill, so it leaves the score.
+- Compiler-generated code and log-only code are no longer mutated, so there are fewer mutants and the survivors in them are gone (see [operators.md](operators.md#noise-filters)).
+
+### Report wording
+
+- A survivor's `statusReason` now reads like `no test in FooTest failed` instead of `FooTest still passed`, and the keys of `files` in the JSON and HTML reports are the source path under its source directory instead of one built from the package; consumers that match either must change (see [dsl.md](dsl.md#statusreason) and [dsl.md](dsl.md#json-report)).
+- A mutant that calls `System.exit` is still KILLED with `killedBy` `JVM exit 7` (the exit code); the `OutOfMemoryError` label is gone (see [FAQ](faq.md#what-counts-as-killed)).
+
 ## Upgrading from 0.6.0 to 0.6.1
 
 No setting was removed or renamed. What can change in an existing build, with the details in the [changelog](https://github.com/rodrigotimoteo/mutkt/blob/master/CHANGELOG.md):
