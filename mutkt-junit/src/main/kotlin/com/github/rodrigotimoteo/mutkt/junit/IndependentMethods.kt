@@ -16,7 +16,16 @@ private const val PLATFORM_PROPERTIES = "junit-platform.properties"
 internal fun methodsIndependent(
     type: Class<*>,
     loader: ClassLoader,
-): Boolean = !sharedOrOrderedByDefault(loader) && type.withNested().none { it.annotations.any(::sharesOrOrders) }
+): Boolean = !sharedOrOrderedByDefault(loader) && type.withNested().none { it.declaresSharingOrOrder(mutableSetOf()) }
+
+// Jupiter finds both annotations on superclasses, interfaces and annotations of annotations too. [seen] ends the
+// cycles of annotations that annotate themselves, such as @Retention.
+private fun Class<*>.declaresSharingOrOrder(seen: MutableSet<Class<*>>): Boolean =
+    seen.add(this) &&
+        (
+            annotations.any { sharesOrOrders(it) || it.annotationClass.java.declaresSharingOrOrder(seen) } ||
+                (listOfNotNull(superclass) + interfaces).any { it.declaresSharingOrOrder(seen) }
+        )
 
 // Annotations are matched by name: the project's Jupiter is loaded apart from this module's.
 private fun sharesOrOrders(annotation: Annotation): Boolean =
