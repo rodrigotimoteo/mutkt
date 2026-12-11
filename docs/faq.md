@@ -36,7 +36,7 @@ Some mutants run every selected test instead:
 
 - one whose code was reached outside any test class (while JUnit discovered the tests, for instance);
 - one in a `lazy { }` of an object, a companion object or a top-level property (it runs once, under whichever test class reads it first);
-- one in a class that cannot be instrumented (an interface compiled for Java 7 or older, a method near the JVM size limit).
+- one in a class that cannot be instrumented (an interface compiled for Java 7 or older, a method near the JVM size limit or past ASM's frame computation limit).
 
 Such a mutant is still NO_COVERAGE, without a run, when no test and no engine start entered its class in the baseline, or, for such a `lazy`, when the baseline never ran its body.
 
@@ -201,6 +201,8 @@ JDBC drivers are one such JDK static that MutKt handles: `java.sql.DriverManager
 ## Why was a class skipped?
 
 MutKt recomputes the stack frames of every class it mutates, which needs the supertypes of the types its branches join. It finds them in the test runtime classpath, the main compile classpath (so `compileOnly` types resolve) and the JDK running Gradle. A type missing from all of them, such as a JDK class newer than the Gradle JVM, makes MutKt skip that class: the build log shows `Skipped <class>: cannot resolve <type> to compute stack frames`, and the class has no mutants in the reports. Every other class is still analysed. Running Gradle on the same JDK as the tests avoids this.
+
+ASM also caps the work of computing one method's frames. A method with very many local variables and branches, as generated code can have, passes the cap although the JVM runs it: the build log shows `Skipped <class>: Too many operations` (or `Too many allocated bytes`), and the class is skipped the same way. `excludedClasses` ([dsl](dsl.md#class-globs)) leaves it out without the message.
 
 ## Android: "MutKt cannot load the Android Gradle plugin's classes"
 
