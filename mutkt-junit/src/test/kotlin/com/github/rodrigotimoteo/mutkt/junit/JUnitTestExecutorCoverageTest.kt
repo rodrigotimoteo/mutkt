@@ -101,6 +101,35 @@ class JUnitTestExecutorCoverageTest {
         assertEquals(listOf(TestId("ATest") to setOf(ADD)), baseline(coverageFixture(test)).coverage!!.hits())
     }
 
+    private fun assertPerClass(declarations: String) {
+        val coverage = baseline(coverageFixture(declarations)).coverage!!
+        assertEquals(listOf(TestId("ATest") to setOf(ADD)), coverage.hits())
+    }
+
+    @Test
+    fun `a shared instance declared on an interface covers the class per class only`() =
+        assertPerClass(
+            "@TestInstance(TestInstance.Lifecycle.PER_CLASS) interface Shared\n" +
+                "class ATest : Shared { @Test fun adds() { Calc().add(2, 3) } }",
+        )
+
+    @Test
+    fun `a method order declared on a superclass's interface covers the class per class only`() =
+        assertPerClass(
+            "@TestMethodOrder(MethodOrderer.OrderAnnotation::class) interface Ordered\n" +
+                "open class Base : Ordered\n" +
+                "class ATest : Base() { @Test fun adds() { Calc().add(2, 3) } }",
+        )
+
+    @Test
+    fun `a shared instance declared by a meta-annotation covers the class per class only`() =
+        assertPerClass(
+            "@TestInstance(TestInstance.Lifecycle.PER_CLASS) annotation class Shared\n" +
+                "@Shared annotation class Integration\n" +
+                "@Integration open class Base\n" +
+                "class ATest : Base() { @Test fun adds() { Calc().add(2, 3) } }",
+        )
+
     @Test
     fun `one instance per class by default covers every class per class only`(
         @TempDir resources: Path,

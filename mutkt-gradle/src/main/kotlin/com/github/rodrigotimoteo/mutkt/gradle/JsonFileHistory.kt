@@ -16,10 +16,11 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 
 /**
  * The result history as a JSON [file], next to the digests of the files the run hashed; a file that cannot be read
- * fails the run rather than being dropped.
+ * fails the run rather than being dropped, one that cannot be written only goes to [warn].
  */
 internal class JsonFileHistory(
     private val file: File,
+    private val warn: (String) -> Unit,
 ) : ResultHistory {
     private val stored by lazy { load() }
 
@@ -28,8 +29,21 @@ internal class JsonFileHistory(
 
     override fun read(): History? = stored.first
 
-    // Written aside and moved in one step, so a build stopped mid-write leaves the previous history.
+    // The one failure that is not fatal: the history is a cache written after the mutants ran, so failing here would
+    // lose their reports over what only costs the next run time.
     override fun write(history: History) {
+        try {
+            replace(history)
+        } catch (e: IOException) {
+            warn(
+                "MutKt could not write the result history ${file.path} (${e.toString().lines().first()}): " +
+                    "the next run cannot reuse the results of this one",
+            )
+        }
+    }
+
+    // Written aside and moved in one step, so a build stopped mid-write leaves the previous history.
+    private fun replace(history: History) {
         val dir =
             file.absoluteFile.parentFile
                 .toPath()
@@ -43,8 +57,13 @@ internal class JsonFileHistory(
                     DIGEST to it.digest,
                 )
             }
-        Files.writeString(next, JsonOutput.toJson(history.toJson() + (FILES to files)))
-        Files.move(next, file.toPath(), REPLACE_EXISTING, ATOMIC_MOVE)
+        try {
+            Files.writeString(next, JsonOutput.toJson(history.toJson() + (FILES to files)))
+            Files.move(next, file.toPath(), REPLACE_EXISTING, ATOMIC_MOVE)
+        } finally {
+            // Gone after the move; a failed one must not pile files up next to the history.
+            Files.deleteIfExists(next)
+        }
     }
 
     private fun load(): Pair<History?, Map<String, StampedDigest>> {

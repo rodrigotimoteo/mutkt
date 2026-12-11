@@ -52,6 +52,26 @@ class MutKtHistoryTest {
     }
 
     @OnGradleVersions
+    fun `a history that cannot be written warns and keeps the reports`(version: String) {
+        val project = TestKitProject(dir, version)
+        project.setUp("mutkt { historyFile = file('locked/history.json') }")
+        // Gradle creates a missing directory itself, so the write is made to fail inside an existing one.
+        val locked = dir.resolve("locked").apply { mkdirs() }
+        assertTrue(locked.setWritable(false))
+
+        val result =
+            try {
+                project.build()
+            } finally {
+                locked.setWritable(true)
+            }
+
+        assertEquals(TaskOutcome.SUCCESS, result.task(":mutkt")?.outcome, result.output)
+        assertTrue("could not write the result history" in result.output, result.output)
+        assertTrue(project.mutants() > 0, project.report.readText())
+    }
+
+    @OnGradleVersions
     fun `a corrupt history fails the run with one clear message`(version: String) {
         val project = TestKitProject(dir, version)
         project.setUp()
