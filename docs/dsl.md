@@ -439,13 +439,15 @@ A SURVIVED result with [tests skipped by a failed assumption](faq.md) is not sto
 - A file that cannot be read fails the task with `The MutKt survivor baseline <path> is corrupt (<detail>): fix it or run ./gradlew mutktUpdateBaseline`.
 - The file holds the survivors of that run only, so running the update with a narrower `targetClasses` drops the others.
 
-**What is accepted.** An entry is a mutant id and a SHA-256 of its method's bytecode without line numbers, local variable names and frames, and a survivor is accepted only when both match. Unchanged code and edits that only move lines (comments, blank lines) keep every entry.
+**What is accepted.** An entry is a mutant id and a SHA-256 of its method's bytecode without line numbers, local variable names and frames, and a survivor is accepted only when both match. Within one MutKt version, unchanged code and edits that only move lines (comments, blank lines) keep every entry.
 
 **What makes survivors new.**
 
 - Any other change to a method's code makes all of its survivors new, because the id numbers the sites of an operator within the method: a new site earlier in it takes the ordinal of an accepted survivor, so matching the id alone would accept a different mutant. A new survivor whose id was accepted reads `(accepted before its method changed: review it)`.
 - A change that alters the bytecode without a source edit does the same: a Kotlin or Java compiler upgrade, an ASM upgrade in MutKt that reads the code differently, or an edit to an `inline` function, whose body is copied into each caller. Review those survivors and run `mutktUpdateBaseline` again.
 - Renaming a method or class, or adding a lambda before another (kotlinc numbers them), changes ids, so those survivors are new too.
+
+**Upgrading MutKt.** Ids number the sites left after filtering, so a version that filters or finds sites differently shifts them while the method's SHA-256 stays the same. Old survivors can then be reported as new, and a different mutant that took an accepted id is accepted, so the gate can pass wrongly. Regenerate the baseline on every upgrade, even if the gate passes: make the gate pass on the old version first, then upgrade, run `./gradlew mutktUpdateBaseline` and review the diff of `mutkt-baseline.json`.
 
 Design in [ADR 0013](adr/0013-survivor-baseline.md).
 
