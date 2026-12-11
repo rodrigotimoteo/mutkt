@@ -10,11 +10,13 @@ plugins { id 'io.github.rodrigotimoteo.mutkt' }
 mutkt { targetClasses.add 'com.example.**' }
 ```
 
-Requires the Java, Kotlin JVM or Android plugin. A test fails when the table below drifts from the extension.
+Every `mutkt { }` setting and what the task does with it. Requires the Java, Kotlin JVM, Kotlin Multiplatform or Android plugin. A test fails when the table below drifts from the extension.
 
 On this page: [Settings](#settings), [Class selection](#class-globs), [Test selection](#engines), [Timeouts](#timeouts), [Running](#running), [Changed classes only](#changed-classes-only), [Replaying mutants](#replaying-mutants), [Result history](#result-history), [Survivor baseline](#survivor-baseline), [SARIF](#sarif-and-github-annotations), [Markdown](#markdown-for-pull-request-comments).
 
 ## Settings
+
+**Since 0.7.0** (not in 0.6.1): `kotlinOperators`, `logFunctions`, `samplePercent`, `timeBudgetMinutes`, `since`, `target`, the `-Pmutkt.mutants` property, `mutation-report.md` and the progress lines. Two defaults changed: unset `engines` was `junit-jupiter` and unset `variant` was `debug` ([migration](migration.md#upgrading-from-061-to-070)).
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
@@ -260,7 +262,7 @@ Before any mutant is scored, a nonempty run executes the selected tests once aga
 
 The baseline runs on classes instrumented to record which test classes, and which Jupiter test methods, reach each mutant. A mutant then runs only those tests, in baseline order, and one that none reaches is NO_COVERAGE without a run (the FAQ lists the mutants that run every test class instead, see [Which tests run against a mutant?](faq.md#which-tests-run-against-a-mutant)).
 
-- A class that reached the mutant outside its methods, in a `@BeforeAll` for instance, runs whole, and so does a class of another engine or one whose methods may depend on each other (see [ADR 0010](adr/0010-per-test-coverage.md)).
+- A class that reached the mutant outside its methods, in a `@BeforeAll` for instance, runs whole, and so does a class of another engine or one whose methods may depend on each other (see [ADR 0010](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0010-per-test-coverage.md)).
 - If the instrumented classes fail the tests, the baseline runs again on the original classes, and only that run decides whether the task fails.
 - When that run passes, the test classes that failed on the instrumented classes are left out of the run with a warning that lists them with their first stack frames. A mutant only they reached is ERROR (`reached only by test classes left out after failing in the baseline: <classes>`), and the others keep their coverage.
 - When the failures name no test class or every test class failed, the warning is `The baseline on probed classes failed (<cause>); running every mutant against the whole suite`.
@@ -290,26 +292,11 @@ The task writes all five (none for a module without test classes) and the direct
 
 #### JSON report
 
-- **Statuses** map to `Killed`, `Survived`, `Timeout`, `NoCoverage` and `RuntimeError` (ERROR, with its cause as `statusReason`).
-- **`coveredBy`** lists the test classes that reached each mutant (empty for NO_COVERAGE, absent when it ran every test class), each defined under `testFiles` so the viewer can show them. `testFiles` lists only the test classes that covered at least one mutant: a test class that ran but reached no mutant is not in it, so it is not evidence that the class did not run.
-- **`config`** counts each status in `config.killed`, `config.timedOut`, `config.survived`, `config.noCoverage` and `config.error`, so the kills and the timeouts the score counts alike are seen apart. `config.omittedByCap` (a cap omission), `config.sampledOut` (a sample), `config.timeBudgetMs` and `config.notEvaluated` (a time budget, the mutants it left unstarted), `config.logOnlySkipped` (sites skipped as log-only), `config.skipped` (an object of the sites each noise rule left out, `{"SAM wrappers": 16, "forwarders": 4}`, log-only included as `log-only`, see [Skipped-site counts](operators.md#skipped-site-counts)) and `config.reused` (see [Result history](#result-history)) appear only when above zero. A report also says which run made it, so findings can be tied to a build: `config.mutktVersion` and `config.gitCommit` (the commit the plugin jar was built from, absent for a build outside a git checkout), `config.engines`, `config.variant` (Android), `config.sampleRatio` (a fraction; whenever `samplePercent` is set, even if nothing was dropped), `config.targetClasses` and `config.unmatchedTargetClasses` (the `targetClasses` globs that matched no class, which the build log only warns about). With sampling, `config.sampledOutByFile` maps each source file to the number of its mutants left out, so a file with no mutants in the report is told from one that has no mutable code: a file whose mutants were all sampled out is in `sampledOutByFile` and has no entry in `files`, unless one of its classes has no sites, which `files` lists with an empty `mutants` list. The console summary and the Markdown report open with a `Run: MutKt 0.7.0 (commit abc123def456); engines junit-jupiter; variant debug` line and name the unmatched globs, `targetClasses matched no class: com.example.*`.
-- **`config.timeoutMs`** is the per-mutant deadline's upper bound the run used (600000 when an unset `timeoutMs` grew to its 10 minutes at most, never the 60000 floor) and `config.timeoutSource` says whether it is `default` (`timeoutMs` unset) or `configured` (set, even to 60000). It is a bound, not the deadline a mutant ran under: that one comes from the baseline (4 times the covering tests' time + 4 s, so a few seconds for a fast suite) and is named in each TIMEOUT's `statusReason`. The deadline-cap values are in [Timeouts](#timeouts).
-- **Position.** Bytecode has no columns, so a mutant spans the text of its line (at least one column). Mutants of one operator on one line end their `description` with `(n of m on this line)`, numbered by class, method name and descriptor, then by the site's position in the method's bytecode (a mutant without a line number is not numbered). The report leaves out the optional `replacement` field: the viewer shows it in place of the mutant's span, which is the whole line. A mutant without line numbers, without a source file or with a line past the end of the file is placed on the first or last line.
-- **Files.** The keys of `files` and `config.sampledOutByFile` are the path of the source under its source directory, which for a Kotlin file need not match the package (`com/acme/wifi-aware/Mesh.kt` for package `com.acme.wifiaware`); the deepest source directory holding the file counts. A file that is not found (see [Console summary](#console-summary)), or whose path another source directory also holds a file at, is keyed by the package directory and its name. A source file whose analysed classes have no mutant (only `throw` bodies, or every method excluded) is still listed, with its source and no mutants, so it reads apart from a file outside `targetClasses`. A class that no file of the project holds (one kotlinc regenerated for an inline function, `Caller$f$$inlined$map$1`, a class declared in an inline function, or one without a `SourceFile`) is not listed.
+Status names, `config` fields, positions and file keys are in the [JSON schema](json-schema.md).
 
 #### statusReason
 
-| Status | `statusReason` |
-|---|---|
-| SURVIVED | What the mutant changed, in source terms where the bytecode allows, the covering test classes that ran with no failure (`no test in demo.RangeTest failed`, at most three named, or `no test that ran failed` when the whole suite ran), then its operator's hint. A test skipped by a failed assumption (`assumeTrue`) is no kill; when a covering class had such tests, in the baseline or against this mutant, the reason adds `2 tests skipped (assumption failed)`. `@Disabled` tests are not counted |
-| NO_COVERAGE | `No test called this property getter (the declaration line ran, the getter did not)` for a mutant in a `get*`, `is*` or `componentN` method without arguments on a line where a test reached another mutant; otherwise `No test ran this code: add a test that calls it`, or `No test ran the branch or call this mutant changes; other code on this line did run` when a test reached another mutant on its line. When coverage is unknown (the baseline on probed classes failed, or its coverage could not be read) and tests were skipped by a failed assumption, adds `; 2 tests skipped (assumption failed) might have reached it` |
-| KILLED | `Killed by <test> (assertion failed)` or `(threw an exception)`: whether that test failed with an `AssertionError` or any other throwable; the first failing test is also `killedBy`. A kill by a test class that failed discovery reads `Discovering <test class> failed: ...` instead, up to 4096 characters (`Reused: discovering ...` when reused from the history; see the [FAQ](faq.md)) |
-| TIMEOUT | Both deadlines and where the first came from (see [TIMEOUT confirmation](#timeout-confirmation)) |
-| ERROR | The cause |
-
-A survivor's reason reads, for example: `` The boundary of the `<` / `>=` test moved to `<=` / `>`: equal values take the other branch; no test in demo.RangeTest failed. Hint: no test checks the value exactly at the boundary. `` A comparison is named in both forms, its own and its negation, since bytecode cannot tell which one the source wrote: the compiled jump tests the negation of an `if` or `while` condition but the condition itself for a `||` operand or a `do-while`. A mutant has no `replacement`: bytecode knows the line, not the column, so the viewer would place the text over the whole line; the change is in `statusReason` and `description` instead. The `(2 of 3 on this line)` suffix of a `description` counts the mutants of the report, so a site the noise filters or sampling left out is not counted. A return replaced inside a lambda starts its reason with `in a lambda body,`.
-
-A killed mutant's `killedBy` is the first test to fail in run order, possibly one of another class. The `statusReason` then adds `; also covered by demo.CalcTest` when the mutated class's own test class (`FooTest`, `FooTests` or `FooSpec` for `Foo`, its nested classes or the facade `FooKt`, in any package) reached the mutant but the killing test is not in it.
+The text per status is in the [JSON schema](json-schema.md#statusreason).
 
 ### Console summary
 
@@ -424,7 +411,7 @@ A SURVIVED result with [tests skipped by a failed assumption](faq.md) is not sto
 
 **The file.** It is the task's local state, not an output: it never makes the task out of date, a build cache never restores it and `clean` deletes it. A file the task cannot parse fails it with `The MutKt result history <path> is corrupt (<detail>): delete it and run again`; one of another format version is ignored. A history that cannot be written does not fail the run: the reports are written as usual and the task warns `MutKt could not write the result history <path> (<cause>): the next run cannot reuse the results of this one`. Delete the file to force a full run. To keep it on CI, see [getting-started.md](getting-started.md#keep-results-between-ci-runs).
 
-**Limits.** Design and limits are in [ADR 0011](adr/0011-result-history.md). In short:
+**Limits.** Design and limits are in [ADR 0011](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0011-result-history.md). In short:
 
 - Reach comes from the baseline, so a mutant that would send a test into a class the baseline never reached can keep a stale result after that class alone changes.
 - A test class that calls helper code in another test class with tests of its own is not keyed on that class.
@@ -450,7 +437,7 @@ A SURVIVED result with [tests skipped by a failed assumption](faq.md) is not sto
 
 **Upgrading MutKt.** Ids number the sites left after filtering, so a version that filters or finds sites differently shifts them while the method's SHA-256 stays the same. Old survivors can then be reported as new, and a different mutant that took an accepted id is accepted, so the gate can pass wrongly. Regenerate the baseline on every upgrade, even if the gate passes: make the gate pass on the old version first, then upgrade, run `./gradlew mutktUpdateBaseline` and review the diff of `mutkt-baseline.json`.
 
-Design in [ADR 0013](adr/0013-survivor-baseline.md).
+Design in [ADR 0013](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0013-survivor-baseline.md).
 
 ### SARIF and GitHub annotations
 

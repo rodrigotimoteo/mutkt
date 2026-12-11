@@ -2,7 +2,21 @@
 
 Mutation testing for Kotlin/JVM and Android. Add the Gradle plugin, run your existing JUnit tests against mutated bytecode, get a mutation score. No test changes.
 
-Supported: JDK 17 and 21, Gradle 8.11 or later (including 9.x), and Android unit tests on AGP 8.4 through 9.x. Instrumented Android tests are not supported.
+Supported: JDK 17 and 21, Gradle 8.11 or later (including 9.x), Android unit tests on AGP 8.4 through 9.x, and (since 0.7.0) the JVM target of Kotlin Multiplatform projects. Instrumented Android tests are not supported.
+
+These pages describe 0.6.1, the latest release, and the changes of 0.7.0, which is not released yet and is marked as such ([versions](versions.md)).
+
+## Why MutKt
+
+Kotlin compiles much more bytecode than you wrote, and a tool that sees only bytecode mutates all of it. MutKt recognises the generated shapes and leaves them out, so a survivor points at code you wrote.
+
+| Skipped | Examples |
+|---|---|
+| Compiler-generated members and checks | data class members, enum `values`/`valueOf`, `assert` guards, the suspend state machine, `when` dispatch on strings and enums, SAM wrappers, delegation and `@JvmOverloads` forwarders |
+| Compiler plugin and generated sources | kotlinx.serialization, Parcelize, Compose bookkeeping, classes from `build/generated` (KSP, kapt, protobuf) |
+| Log-only code (0.7.0) | message lambdas and guards around slf4j, `android.util.Log`, Timber, kotlin-logging and `java.util.logging` calls |
+
+[Noise filters](operators.md#noise-filters) lists every rule and what is still mutated. From 0.7.0 the summary counts what was skipped (`Skipped as noise: ...`, [skipped-site counts](operators.md#skipped-site-counts)).
 
 ## Quick start
 
@@ -18,16 +32,15 @@ plugins {
 ./gradlew mutkt
 ```
 
-The task runs your tests once on the original classes, then once per mutant, and prints the score and the surviving mutants in the build log ([a sample report](getting-started.md#run)). Reports land in `build/reports/mutkt/`: `mutation-report.html` (one offline page), `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0, for GitHub code scanning), `mutation-report.md` (a short page for a pull request comment) and `mutkt.txt` (the printed summary).
+The task runs your tests once on the original classes, then against each mutant, and prints the score and the surviving mutants in the build log ([a sample report](getting-started.md#run)). Reports land in `build/reports/mutkt/` ([reading the results](results.md)).
 
-## Next
+## Where to go
 
-- [Getting started](getting-started.md): setup, reading the report, CI
-- [Android](ANDROID.md): variants, Robolectric, troubleshooting
-- [Gradle DSL](dsl.md): every `mutkt { }` property
-- [Operators](operators.md): what gets mutated
-- [Survivors](survivors.md): what to do with a survivor, with real examples
-- [FAQ](faq.md): statuses, timeouts, flaky tests, troubleshooting
-- [Benchmark, 0.6.1](benchmark-0.6.1.md): 111 public projects, 31,584 mutants
-- [Migration](migration.md): 0.6.0 to 0.6.1, and from 0.3.x
-- [API reference](https://rodrigotimoteo.github.io/mutkt/api/)
+| You want to | Page |
+|---|---|
+| Set it up | [JVM](getting-started.md), [Android](ANDROID.md), [Kotlin Multiplatform](kmp.md) |
+| Understand a result | [Mutants](mutants.md), [statuses and score](statuses.md), [survivors](survivors.md) |
+| Run it on pull requests | [CI and pull requests](ci.md) |
+| Look up a setting or operator | [Gradle DSL](dsl.md), [operators](operators.md), [API reference](https://rodrigotimoteo.github.io/mutkt/api/) |
+| Fix a failure | [Troubleshooting](troubleshooting.md), [errors and exit codes](errors.md), [FAQ](faq.md) |
+| Upgrade | [Migration](migration.md), [changelog](changelog.md) |

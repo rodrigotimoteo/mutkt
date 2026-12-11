@@ -4,6 +4,8 @@ Operators run when `operators` is empty (the default) are marked default-on; the
 
 ## Kotlin preset
 
+**Since 0.7.0**, as are the `logical-connectives`, `precondition-removal`, `constants` and `delay-zero` operators, [log-only code](#log-only-code) and [skipped-site counts](#skipped-site-counts).
+
 `operators.addAll(kotlinOperators)` runs the eight default-on operators plus `sealed-when`, `null-safety`, `data-class-copy`, `when-switch` and `stdlib-swap`, the operators that look at what Kotlin compiles to (`when`, null checks, `copy`, stdlib calls). The set includes the defaults because a non-empty `operators` runs exactly its ids, so the line is additive:
 
 ```kotlin
