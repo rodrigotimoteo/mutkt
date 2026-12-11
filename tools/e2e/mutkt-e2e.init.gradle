@@ -59,15 +59,17 @@ if (entry.apply == 'init-script') {
 }
 
 // Variants of the unit-test-enabled debug build type, collected from AGP's public beforeVariants hook. Every
-// beforeVariants runs before any onVariants, where MutKt reads its variant, so the choice is made lazily.
+// variant is only known during configuration, so the choice is made lazily.
 def debugVariants = [:].withDefault { [] }
 def picked = [:]
 def pickVariant = { project ->
+    // Some AGP versions run onVariants between beforeVariants calls, so the first answer must stick or MutKt
+    // registers its tasks twice.
+    if (picked[project.path]) return picked[project.path]
     def found = debugVariants[project.path].sort()
     if (!found) return 'debug'
-    // The provider is read many times: one line per module.
-    if (picked.put(project.path, found[0]) == null) println "e2e: variant ${found[0]}"
-    found[0]
+    println "e2e: variant ${found[0]}"
+    picked[project.path] = found[0]
 }
 
 def configure = { mutkt, project ->
