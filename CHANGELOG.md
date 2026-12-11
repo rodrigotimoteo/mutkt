@@ -44,6 +44,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Fixed
 
+- A Gradle older than 8.11, or an Android module on an Android Gradle plugin older than 8.4, fails the build with one message that names the found and the required version ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#configuration)).
 - A result history that cannot be written is now a warning instead of a failure that lost the reports of the finished run ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#result-history)).
 - A class with a method too complex for ASM to compute its stack frames is skipped instead of ending the run with `LimitExceededException` ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-was-a-class-skipped)).
 - A test that resolves a path through a project's NIO file system provider (jimfs: `Path.of(URI)`) no longer fails the baseline with `FileSystemNotFoundException: Provider "jimfs" not installed` ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
