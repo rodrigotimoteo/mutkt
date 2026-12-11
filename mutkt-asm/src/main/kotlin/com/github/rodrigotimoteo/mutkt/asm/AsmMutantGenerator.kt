@@ -5,6 +5,8 @@ import com.github.rodrigotimoteo.mutkt.application.port.MutantGenerator
 import com.github.rodrigotimoteo.mutkt.asm.filters.LogOnlyFilter
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantId
+import org.objectweb.asm.ClassTooLargeException
+import org.objectweb.asm.MethodTooLargeException
 
 private class Planned(
     val mutant: Mutant,
@@ -34,6 +36,7 @@ private class Plan(
  * [discover] applies every site eagerly (fail-fast, and it drops mutants that change nothing), so a broken
  * operator fails the run before any test executes. A class whose frames need a type that neither [classpath] nor
  * the JDK running the generator knows yields no mutants; [onSkip] receives one message naming the class and type.
+ * A mutant that would exceed a class file size limit is left out, with one message to [onSkip].
  */
 public class AsmMutantGenerator internal constructor(
     private val operators: List<Operator>,
@@ -152,8 +155,30 @@ public class AsmMutantGenerator internal constructor(
         val unchanged by lazy { HierarchyClassWriter(hierarchy).also { parse(bytes).accept(it) }.toByteArray() }
         return operators.flatMap { op ->
             discover(bytes, op, suppressions, hierarchy, templates, logs, skips)
-                .filterNot { mutate(bytes, op, it, hierarchy, templates, logs).contentEquals(unchanged) }
-                .map { Planned(mutantOf(op, it), op, it, bytes) }
+                .filter {
+                    unlessTooLarge(it, op) {
+                        !mutate(bytes, op, it, hierarchy, templates, logs).contentEquals(unchanged)
+                    }
+                }.map { Planned(mutantOf(op, it), op, it, bytes) }
+        }
+    }
+
+    // A mutation can push its method or constant pool past the class file limits; only that mutant is lost.
+    private fun unlessTooLarge(
+        found: Found,
+        op: Operator,
+        changes: () -> Boolean,
+    ): Boolean {
+        fun skip(e: Exception): Boolean {
+            onSkip("Skipped a ${op.id.value} mutant of ${found.className.replace('/', '.')}: ${e.message}")
+            return false
+        }
+        return try {
+            changes()
+        } catch (e: MethodTooLargeException) {
+            skip(e)
+        } catch (e: ClassTooLargeException) {
+            skip(e)
         }
     }
 

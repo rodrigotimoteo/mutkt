@@ -201,6 +201,10 @@ JDBC drivers are one such JDK static that MutKt handles: `java.sql.DriverManager
 
 MutKt recomputes the stack frames of every class it mutates, which needs the supertypes of the types its branches join. It finds them in the test runtime classpath, the main compile classpath (so `compileOnly` types resolve) and the JDK running Gradle. A type missing from all of them, such as a JDK class newer than the Gradle JVM, makes MutKt skip that class: the build log shows `Skipped <class>: cannot resolve <type> to compute stack frames`, and the class has no mutants in the reports. Every other class is still analysed. Running Gradle on the same JDK as the tests avoids this.
 
+## Why was a mutant skipped as too large?
+
+The JVM limits a method to 65535 bytes of code and a class to 65535 constant pool entries. A mutation that adds bytes to a method or class already at a limit cannot be written: the build log shows `Skipped a <operator> mutant of <class>: Method too large: …` (or `Class too large: …`), and that mutant is in no report and not scored. The other mutants of the class still run.
+
 ## Android: "MutKt cannot load the Android Gradle plugin's classes"
 
 MutKt compiles against AGP but does not ship it, so its class loader must see the one your build uses. That holds when AGP is declared in the same `plugins { }` block as MutKt or in a parent project's, for example both in the root with `apply false` ([ANDROID.md](ANDROID.md)). AGP declared only in a module below the one that declares MutKt fails with this message.
