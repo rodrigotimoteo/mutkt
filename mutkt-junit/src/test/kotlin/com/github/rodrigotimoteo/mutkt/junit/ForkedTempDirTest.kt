@@ -9,6 +9,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.io.TempDir
+import java.net.StandardProtocolFamily
+import java.net.UnixDomainSocketAddress
+import java.nio.channels.ServerSocketChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID
@@ -54,6 +57,18 @@ class ForkedTempDirTest {
         assertFalse(Files.exists(tmp))
         assertTrue(Files.notExists(tmp.parent) || tmp.parent.listDirectoryEntries().isEmpty())
         assertEquals(emptyList<Path>(), leftInSystemTmp())
+    }
+
+    // macOS allows 103 bytes for a unix socket path, and its default tmpdir already takes 49 of them.
+    @Test
+    fun `a unix socket fits under a child's tmpdir`() {
+        val pool = executor()
+        assertEquals(Outcome.Survived, pool.run(mutantOf(), mutantBytes(CALC), 60.seconds))
+        val tmp = childTmp()
+        ServerSocketChannel.open(StandardProtocolFamily.UNIX).use {
+            it.bind(UnixDomainSocketAddress.of(tmp.resolve("demo1.sock.socket")))
+        }
+        assertTrue(systemTmp.relativize(tmp).toString().length <= 24, tmp.toString())
     }
 
     @Test

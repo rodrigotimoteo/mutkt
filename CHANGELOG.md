@@ -69,6 +69,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - A `NO_COVERAGE` mutant in a property getter whose declaration line ran says that no test called the getter ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-is-code-a-passing-test-calls-no_coverage)).
 - A survivor of tests that a failed assumption cut short says so instead of passing silently ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-is-code-a-passing-test-calls-no_coverage)).
 - An Android build with isolated projects no longer fails reading other projects' tasks ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#does-mutkt-work-with-isolated-projects)).
+- A test that creates a unix socket under `java.io.tmpdir` no longer fails on macOS with `Unix domain path too long` ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
 - Killed builds no longer fill `/tmp` with test JVM staging directories ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
 - A test class present in two class directories with identical bytes is staged once instead of failing the run ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
 - A custom URL protocol registered through `java.protocol.handler.pkgs` works in the test JVM ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).

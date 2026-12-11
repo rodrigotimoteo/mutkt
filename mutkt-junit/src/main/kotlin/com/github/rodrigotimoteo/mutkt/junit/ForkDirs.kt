@@ -5,21 +5,28 @@ package com.github.rodrigotimoteo.mutkt.junit
 import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.channels.OverlappingFileLockException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.attribute.UserPrincipal
+import java.util.concurrent.ThreadLocalRandom
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 
-private const val PREFIX = "mutkt-fork-"
+// Short names: the children's java.io.tmpdir is below, and macOS limits a unix socket path to about 104 bytes.
+private const val PREFIX = "mutkt-"
+private const val SUFFIXES = 1_679_616
+private const val RADIX = 36
 private const val LOCK = "owner.lock"
 
-private fun systemTmp(): Path = Path.of(System.getProperty("java.io.tmpdir"))
+// Also the earlier mutkt-fork-<pid>- names.
+private val STAGING_NAME = Regex("""$PREFIX(fork-)?\d+-.+""")
 
 private fun ownPrefix() = "$PREFIX${ProcessHandle.current().pid()}-"
 
@@ -39,12 +46,27 @@ internal class ForkDir(
 }
 
 /** A new, locked staging directory in [tmp]; none is left behind when it cannot be locked. */
-internal fun createForkDir(tmp: Path = systemTmp()): ForkDir {
-    val dir = Files.createTempDirectory(tmp, ownPrefix())
+internal fun createForkDir(tmp: Path = Path.of(System.getProperty("java.io.tmpdir"))): ForkDir {
+    val dir = createShortDirectory(tmp)
     // Without its lock file no sweep would ever delete the directory.
     return runCatching { ForkDir(dir, dir.createLockFile()) }
         .onFailure { failure -> runCatching { dir.deleteRecursively() }.onFailure(failure::addSuppressed) }
         .getOrThrow()
+}
+
+// Not createTempDirectory, whose random suffix has up to 20 digits; the permissions are the ones it sets.
+private fun createShortDirectory(tmp: Path): Path {
+    val posix = "posix" in tmp.fileSystem.supportedFileAttributeViews()
+    val ownerOnly = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
+    while (true) {
+        val suffix = ThreadLocalRandom.current().nextInt(SUFFIXES).toString(RADIX)
+        try {
+            val dir = tmp.resolve(ownPrefix() + suffix)
+            return if (posix) Files.createDirectory(dir, ownerOnly) else Files.createDirectory(dir)
+        } catch (_: FileAlreadyExistsException) {
+            // Taken: draw again.
+        }
+    }
 }
 
 // Locked under another name first: a sweep must never see the lock file before its owner holds it.
@@ -76,7 +98,7 @@ internal fun deleteAbandonedForkDirs(own: Path) {
         val ownPrefix = ownPrefix()
         own.parent
             .listDirectoryEntries("$PREFIX*")
-            .filterNot { it.name.startsWith(ownPrefix) }
+            .filter { STAGING_NAME.matches(it.name) && !it.name.startsWith(ownPrefix) }
             .forEach { it.deleteIfAbandonedBy(user) }
     }
 }

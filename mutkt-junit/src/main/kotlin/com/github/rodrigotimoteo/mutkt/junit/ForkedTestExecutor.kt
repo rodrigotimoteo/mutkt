@@ -270,9 +270,7 @@ public class ForkedTestExecutor(
                 if (userTmpDir) {
                     null
                 } else {
-                    Files.createDirectory(
-                        startup.value.resolveSibling("tmp-${tmpDirs.incrementAndGet()}"),
-                    )
+                    Files.createDirectory(startup.value.resolveSibling("${tmpDirs.incrementAndGet()}"))
                 }
             val jvmArgs =
                 (if (robolectric) robolectricJvmArgs() else emptyList()) +
