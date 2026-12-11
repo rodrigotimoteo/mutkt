@@ -24,7 +24,10 @@ class ForkedDirtyChildTest {
         executor?.close()
     }
 
-    private fun pool(test: String) = ForkedTestExecutor(forkSettingsFor(dir, test)).also { executor = it }
+    private fun pool(
+        test: String,
+        jvmArgs: List<String> = emptyList(),
+    ) = ForkedTestExecutor(forkSettingsFor(dir, test).copy(jvmArgs = jvmArgs)).also { executor = it }
 
     private fun ForkedTestExecutor.runMutant() = run(mutantOf(), mutantBytes(), 60.seconds)
 
@@ -56,7 +59,7 @@ class ForkedDirtyChildTest {
 
     @Test
     fun `a kill in a reused child that holds no earlier loader is not rerun`() {
-        val pool = pool("class CalcTest { @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } }")
+        val pool = pool("class CalcTest { @Test fun adds() { assertEquals(5, Calc().add(2, 3)) } }", INTERPRETED)
         repeat(3) { assertKilledBy("CalcTest.adds", pool.runMutant()) }
         assertEquals(1, pool.startedChildren)
     }
