@@ -6,7 +6,7 @@ No setting was removed or renamed. What can change in an existing build, with th
 
 ### Survivor baseline
 
-- Mutant ids number the sites of an operator after the filters ran, so a filter that is new in 0.7.0 shifts the ordinals of the later sites of a method (the log-only one excepted: its sites keep their ordinals). Project inline functions are also mutated in each caller's copy, so the ids of those callers change. A `mutkt-baseline.json` from 0.6.1 can report old survivors as new under `failOnNewSurvivors`: regenerate it with `./gradlew mutktUpdateBaseline` (see [dsl.md](dsl.md#survivor-baseline) and [operators.md](operators.md#inline-functions-of-the-project)).
+- Mutant ids number the sites of an operator after the filters ran, so a filter that is new in 0.7.0 shifts the ordinals of the later sites of a method (the log-only one excepted: its sites keep their ordinals). Project inline functions are also mutated in each caller's copy, so the ids of those callers change. A `mutkt-baseline.json` from 0.6.1 can then report old survivors as new under `failOnNewSurvivors`, or accept a different mutant that took an old id, so the gate passes wrongly. Regenerate it on upgrade even if the gate passes: first make the gate pass on 0.6.1, then upgrade, run `./gradlew mutktUpdateBaseline` and review the diff of the file (see [dsl.md](dsl.md#survivor-baseline) and [operators.md](operators.md#inline-functions-of-the-project)).
 - A SURVIVED mutant whose tests an assumption (`assumeTrue`) cut short is not kept in the result history, so it runs again on the next run (see [dsl.md](dsl.md#result-history)).
 
 ### Different tests run
