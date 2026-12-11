@@ -210,7 +210,7 @@ The JVM limits a method to 65535 bytes of code and a class to 65535 constant poo
 
 ## Android: "MutKt cannot load the Android Gradle plugin's classes"
 
-MutKt compiles against AGP but does not ship it, so its class loader must see the one your build uses. That holds when AGP is declared in the same `plugins { }` block as MutKt or in a parent project's, for example both in the root with `apply false` ([ANDROID.md](ANDROID.md)). AGP declared only in a module below the one that declares MutKt fails with this message.
+MutKt compiles against AGP but does not ship it, so its class loader must see the one your build uses. That holds when AGP is declared in the same `plugins { }` block as MutKt or in a parent project's, for example both in the root with `apply false` ([ANDROID.md](ANDROID.md)). AGP declared only in a module below the one that declares MutKt fails with this message, as does MutKt added from an init script to a module whose own `plugins { }` block declares AGP: apply MutKt in that block, or declare AGP in the root with `apply false`.
 
 ## Android: "variant 'release' has no unit tests"
 

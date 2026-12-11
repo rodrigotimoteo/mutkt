@@ -29,6 +29,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Changed
 
+- The error for Android Gradle plugin classes MutKt cannot see says to apply MutKt in the same `plugins { }` block as the plugin, or to declare the plugin in a parent project ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#android-mutkt-cannot-load-the-android-gradle-plugins-classes)).
 - Compiler-generated code that is not yours is no longer mutated (property accessors, serialization annotation classes, `DefaultImpls` forwarders, suspend lambda plumbing), and the remaining mutants are attributed to a line ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
 - Inline functions the project declares are mutated in each caller's copy; this and the new noise filters shift mutant ids, so regenerate your survivor baseline with `./gradlew mutktUpdateBaseline` on upgrade, even if the gate passes ([migration](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/migration.md#survivor-baseline)).
 - `engines`, unset, selects every engine the test runtime classpath registers instead of Jupiter only ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#engines)).
