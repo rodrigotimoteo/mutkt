@@ -24,6 +24,15 @@ class EngineClasspathTest {
             }
         }
 
+    private fun versioned(
+        name: String,
+        version: String,
+        vararg entries: String,
+    ): Path {
+        val manifest = mapOf("Implementation-Version" to version)
+        return writeJar(dir.resolve(name), emptyMap(), manifest, entries.associateWith { "" })
+    }
+
     private fun bundled(suffix: String = "bundled") =
         listOf(
             jar("launcher-$suffix.jar", "org/junit/platform/launcher/core/LauncherFactory.class"),
@@ -52,20 +61,62 @@ class EngineClasspathTest {
         assertEquals(engine, engineClasspathFor(engine, project))
     }
 
+    private fun platform(version: String) =
+        listOf(
+            versioned("engine-$version.jar", version, "org/junit/platform/engine/TestEngine.class"),
+            versioned("commons-$version.jar", version, "org/junit/platform/commons/JUnitException.class"),
+            versioned("opentest4j-$version.jar", "1.3.0", "org/opentest4j/AssertionFailedError.class"),
+        )
+
+    private val bundledLauncher by lazy {
+        versioned("launcher.jar", "1.10.2", "org/junit/platform/launcher/core/LauncherFactory.class")
+    }
+
+    @Test
+    fun `a project without the launcher but with a newer platform runs it under the bundled launcher`() {
+        val engine = own + listOf(bundledLauncher) + platform("1.10.2")
+        val project = platform("1.11.4")
+        // opentest4j is not newer (1.3.0 both), so the bundled one stays.
+        val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(engine.last())
+        assertEquals(expected, engineClasspathFor(engine, project))
+    }
+
+    @Test
+    fun `a project without the launcher on another major platform keeps the bundled one`() {
+        val engine = own + listOf(bundledLauncher) + platform("1.10.2")
+        assertEquals(engine, engineClasspathFor(engine, platform("6.0.1")))
+    }
+
+    @Test
+    fun `a project without the launcher and unversioned jars keeps the bundled platform`() {
+        val engine = own + listOf(bundledLauncher) + platform("1.10.2")
+        assertEquals(engine, engineClasspathFor(engine, bundled("project").drop(1)))
+        val unversionedBundled = own + bundled()
+        assertEquals(unversionedBundled, engineClasspathFor(unversionedBundled, platform("1.11.4")))
+    }
+
+    @Test
+    fun `a project without the launcher and an older opentest4j keeps the bundled opentest4j`() {
+        val engine = own + listOf(bundledLauncher) + platform("1.10.2")
+        val project =
+            platform("1.11.4").take(2) +
+                versioned("opentest4j-old.jar", "1.2.0", "org/opentest4j/AssertionFailedError.class")
+        val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(engine.last())
+        assertEquals(expected, engineClasspathFor(engine, project))
+    }
+
+    @Test
+    fun `a project without the launcher and an equal or older platform keeps the bundled one`() {
+        val engine = own + listOf(bundledLauncher) + platform("1.10.2")
+        assertEquals(engine, engineClasspathFor(engine, platform("1.10.2")))
+        assertEquals(engine, engineClasspathFor(engine, platform("1.9.3")))
+    }
+
     @Test
     fun `a platform piece the project lacks still comes from the bundled jars`() {
         val bundled = bundled()
         val project = bundled("project").take(3)
         assertEquals(own + project + listOf(bundled[3]), engineClasspathFor(own + bundled, project))
-    }
-
-    private fun versioned(
-        name: String,
-        version: String,
-        vararg entries: String,
-    ): Path {
-        val manifest = mapOf("Implementation-Version" to version)
-        return writeJar(dir.resolve(name), emptyMap(), manifest, entries.associateWith { "" })
     }
 
     private val reflectMarker = "kotlin/reflect/jvm/internal/ReflectionFactoryImpl.class"
