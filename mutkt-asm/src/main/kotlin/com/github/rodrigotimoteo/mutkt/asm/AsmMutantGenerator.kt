@@ -18,7 +18,6 @@ private class Plan(
     val byId: Map<MutantId, Planned>,
     val hierarchy: Hierarchy,
     val templates: InlineTemplates,
-    val logs: LogOnlyFilter,
     val skips: SkippedSites,
 )
 
@@ -91,21 +90,14 @@ public class AsmMutantGenerator internal constructor(
             "Duplicate mutant ids (duplicate class names or operator ids): " +
                 planned.groupBy { it.mutant.id }.filterValues { it.size > 1 }.keys
         }
-        plan = Plan(byId, hierarchy, templates, logs, skips)
+        plan = Plan(byId, hierarchy, templates, skips)
         return planned.map { it.mutant }
     }
 
     override fun materialize(mutant: Mutant): ByteArray {
         val current = checkNotNull(plan) { "discover must run before materialize" }
         val planned = requireNotNull(current.byId[mutant.id]) { "Unknown mutant ${mutant.id}" }
-        return mutate(
-            planned.original,
-            planned.operator,
-            planned.found,
-            current.hierarchy,
-            current.templates,
-            current.logs,
-        )
+        return mutate(planned.original, planned.operator, planned.found, current.hierarchy, current.templates)
     }
 
     override val skipped: Map<String, Int> get() = plan?.skips?.byRule().orEmpty()
@@ -164,7 +156,7 @@ public class AsmMutantGenerator internal constructor(
         val unchanged by lazy { HierarchyClassWriter(hierarchy).also { parse(bytes).accept(it) }.toByteArray() }
         return operators.flatMap { op ->
             discover(bytes, op, suppressions, hierarchy, templates, logs, skips)
-                .filterNot { mutate(bytes, op, it, hierarchy, templates, logs).contentEquals(unchanged) }
+                .filterNot { mutate(bytes, op, it, hierarchy, templates).contentEquals(unchanged) }
                 .map { Planned(mutantOf(op, it), op, it, bytes) }
         }
     }
