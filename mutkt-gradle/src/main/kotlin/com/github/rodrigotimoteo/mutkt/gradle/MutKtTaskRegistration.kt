@@ -6,6 +6,7 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskCollection
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.junitplatform.JUnitPlatformOptions
 import java.nio.file.Paths
 
 /** Registers the MutKt tasks for a project with the java plugin, reading the JVM settings of its `testTask`. */
@@ -86,8 +87,12 @@ private fun <T : MutKtTask> Project.configureMutkt(
     task.operators.set(extension.operators)
     task.logFunctions.set(extension.logFunctions)
     task.engines.set(extension.engines)
-    task.includeTags.set(extension.includeTags)
+    // The Test task's tags narrow the extension's, so the mutants run the tests the Test task would.
+    task.includeTags.set(
+        extension.includeTags.zip(test.map { it.platformTags(JUnitPlatformOptions::getIncludeTags) }, ::narrowTags),
+    )
     task.excludeTags.set(extension.excludeTags)
+    task.excludeTags.addAll(test.map { it.platformTags(JUnitPlatformOptions::getExcludeTags) })
     task.includeTests.set(extension.includeTests)
     task.excludeTests.set(extension.excludeTests)
     task.failBelowScore.set(extension.failBelowScore)
