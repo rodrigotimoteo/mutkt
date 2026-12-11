@@ -105,6 +105,7 @@ Tags, test class globs and engines apply to every test run, so a mutant whose on
 
 `engines` names the JUnit Platform engines the child JVMs run. Unset, it is every engine the test runtime classpath registers (`META-INF/services/org.junit.platform.engine.TestEngine`) that MutKt has an id for: `junit-jupiter`, `junit-vintage`, `kotest`, `spek2`, `spock`, `jqwik`, `cucumber`. The suite engine (`junit-platform-suite`) is not selected on its own, since it runs the classes the other engines already found: name it to run suites. An engine MutKt has no id for is not selected either, so set `engines` when it is the only one.
 
+- **The Test task's engines.** `includeEngines` and `excludeEngines` of `useJUnitPlatform { }` are not read, so an engine the `test` task leaves out still runs against the mutants (and in the baseline, where its failures fail the task). Set `engines` to the ones to run instead: `mutkt { engines = setOf("junit-jupiter") }`.
 - **No engine.** Unset on a classpath that registers none, the task fails before the baseline: with `junit-jupiter-api` it names the artifact to add (`testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")`, at the version of the API); with JUnit 4 only, an Android build selects `junit-vintage`, which MutKt supplies, and any other build fails pointing to `engines = setOf("junit-vintage")`.
 - **Specs no engine runs.** A test class that only an engine outside the selection discovers (a Kotest, Spek or Spock spec, or a JUnit 4 test under Jupiter alone) is named in one warning, `MutKt runs no test of 2 kotest classes (...) because engines selects junit-jupiter`, since its mutants would score NO_COVERAGE. The warning gives the `engines = setOf(...)` line that runs them. Classes that `includeTests`, `excludeTests` or the Test task's patterns leave out are not named. With `engines` unset, Jupiter tests on a classpath that has `junit-jupiter-api` and another engine but no Jupiter engine raise a warning that names `junit-jupiter-engine`.
 
@@ -439,13 +440,15 @@ A SURVIVED result with [tests skipped by a failed assumption](faq.md) is not sto
 - A file that cannot be read fails the task with `The MutKt survivor baseline <path> is corrupt (<detail>): fix it or run ./gradlew mutktUpdateBaseline`.
 - The file holds the survivors of that run only, so running the update with a narrower `targetClasses` drops the others.
 
-**What is accepted.** An entry is a mutant id and a SHA-256 of its method's bytecode without line numbers, local variable names and frames, and a survivor is accepted only when both match. Unchanged code and edits that only move lines (comments, blank lines) keep every entry.
+**What is accepted.** An entry is a mutant id and a SHA-256 of its method's bytecode without line numbers, local variable names and frames, and a survivor is accepted only when both match. Within one MutKt version, unchanged code and edits that only move lines (comments, blank lines) keep every entry.
 
 **What makes survivors new.**
 
 - Any other change to a method's code makes all of its survivors new, because the id numbers the sites of an operator within the method: a new site earlier in it takes the ordinal of an accepted survivor, so matching the id alone would accept a different mutant. A new survivor whose id was accepted reads `(accepted before its method changed: review it)`.
 - A change that alters the bytecode without a source edit does the same: a Kotlin or Java compiler upgrade, an ASM upgrade in MutKt that reads the code differently, or an edit to an `inline` function, whose body is copied into each caller. Review those survivors and run `mutktUpdateBaseline` again.
 - Renaming a method or class, or adding a lambda before another (kotlinc numbers them), changes ids, so those survivors are new too.
+
+**Upgrading MutKt.** Ids number the sites left after filtering, so a version that filters or finds sites differently shifts them while the method's SHA-256 stays the same. Old survivors can then be reported as new, and a different mutant that took an accepted id is accepted, so the gate can pass wrongly. Regenerate the baseline on every upgrade, even if the gate passes: make the gate pass on the old version first, then upgrade, run `./gradlew mutktUpdateBaseline` and review the diff of `mutkt-baseline.json`.
 
 Design in [ADR 0013](adr/0013-survivor-baseline.md).
 

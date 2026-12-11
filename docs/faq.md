@@ -36,7 +36,7 @@ Some mutants run every selected test instead:
 
 - one whose code was reached outside any test class (while JUnit discovered the tests, for instance);
 - one in a `lazy { }` of an object, a companion object or a top-level property (it runs once, under whichever test class reads it first);
-- one in a class that cannot be instrumented (an interface compiled for Java 7 or older, a method near the JVM size limit).
+- one in a class that cannot be instrumented (an interface compiled for Java 7 or older, a method near the JVM size limit or past ASM's frame computation limit).
 
 Such a mutant is still NO_COVERAGE, without a run, when no test and no engine start entered its class in the baseline, or, for such a `lazy`, when the baseline never ran its body.
 
@@ -141,6 +141,7 @@ MutKt runs the tests in its own child JVMs, not through the `test` task (or the 
 **Differences to check:**
 
 - **Not copied.** `forkEvery`: a child runs every selected test class of a run in the same JVM, and the baseline runs the whole selected suite in one JVM, so classes that pass only because the task restarts its JVM every N classes can fail. `maxParallelForks`: `threads` sets how many children run at once, one per worker thread, each serving one mutant at a time; a child is reused for the next mutant (Robolectric gets a fresh one per run); tests that share a fixed path, port or database fail each other ([flaky tests](#what-about-flaky-tests)). A variable the task removes from its `environment` stays set in the children, which inherit the Gradle daemon's. `--tests`: only the task's `filter { }` patterns and its `include`/`exclude` class-file patterns select tests, then `includeTests` and `excludeTests` ([dsl.md](dsl.md#test-classes)); leave other classes out with `excludeTests`.
+- **Engines.** The task's `includeEngines` and `excludeEngines` are not read: with `engines` unset, MutKt runs every engine on the test runtime classpath that it has an id for ([dsl.md](dsl.md#engines)), also one the task leaves out. Set the ones to run: `mutkt { engines = setOf("junit-jupiter") }`.
 - **Heap.** A `test` task that sets no heap (`maxHeapSize`, or `-Xmx` in `jvmArgs`) runs with Gradle's default of 512 MB, which `allJvmArgs` leaves out; the children get the same `-Xmx512m`. Each child has its own heap, so `threads` children use up to `threads` times that: lower `threads` on a small machine.
 - **Other Test tasks.** When `test` does not run the tests itself but depends on other Test tasks that do (one per database, each with its own system properties and JDBC driver), the children get none of those settings and the baseline fails. Set `testTask` to one of them: `mutkt { testTask = "testH2" }` ([dsl.md](dsl.md#test-task)).
 - **Task dependencies.** `mutkt` runs the tasks the Test task depends on (its `dependsOn` and the producers of its inputs), so a file a task generates for the tests, or a local repository a task publishes to, is there before the baseline. Test tasks it depends on directly do not run, and the finalizers (`finalizedBy`) of the tasks that do run run too. A file the tests read that no such task produces (one written by a `doFirst` of the Test task itself) is missing in the children: move that work to a task of its own and make the Test task depend on it.
@@ -200,6 +201,8 @@ JDBC drivers are one such JDK static that MutKt handles: `java.sql.DriverManager
 ## Why was a class skipped?
 
 MutKt recomputes the stack frames of every class it mutates, which needs the supertypes of the types its branches join. It finds them in the test runtime classpath, the main compile classpath (so `compileOnly` types resolve) and the JDK running Gradle. A type missing from all of them, such as a JDK class newer than the Gradle JVM, makes MutKt skip that class: the build log shows `Skipped <class>: cannot resolve <type> to compute stack frames`, and the class has no mutants in the reports. Every other class is still analysed. Running Gradle on the same JDK as the tests avoids this.
+
+ASM also caps the work of computing one method's frames. A method with very many local variables and branches, as generated code can have, passes the cap although the JVM runs it: the build log shows `Skipped <class>: Too many operations` (or `Too many allocated bytes`), and the class is skipped the same way. `excludedClasses` ([dsl](dsl.md#class-globs)) leaves it out without the message.
 
 ## Why was a mutant skipped as too large?
 

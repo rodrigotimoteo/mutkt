@@ -6,6 +6,7 @@ import com.github.rodrigotimoteo.mutkt.asm.filters.LogOnlyFilter
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantId
 import org.objectweb.asm.ClassTooLargeException
+import org.objectweb.asm.LimitExceededException
 import org.objectweb.asm.MethodTooLargeException
 
 private class Planned(
@@ -35,7 +36,8 @@ private class Plan(
  *
  * [discover] applies every site eagerly (fail-fast, and it drops mutants that change nothing), so a broken
  * operator fails the run before any test executes. A class whose frames need a type that neither [classpath] nor
- * the JDK running the generator knows yields no mutants; [onSkip] receives one message naming the class and type.
+ * the JDK running the generator knows, or more computation than ASM allows a method, yields no mutants; [onSkip]
+ * receives one message naming the class and the reason.
  * A mutant that would exceed a class file size limit is left out, with one message to [onSkip].
  */
 public class AsmMutantGenerator internal constructor(
@@ -124,7 +126,8 @@ public class AsmMutantGenerator internal constructor(
     }
 
     // Frames are recomputed for the whole class, so one type missing from the hierarchy (on no classpath given, or
-    // a JDK type newer than this JVM) rules out every mutant of it; the rest of the run goes on.
+    // a JDK type newer than this JVM) or one method past ASM's budget rules out every mutant of it; the rest of the
+    // run goes on.
     @Suppress("LongParameterList")
     private fun plannedOrSkipped(
         target: ClassFile,
@@ -137,9 +140,18 @@ public class AsmMutantGenerator internal constructor(
         try {
             plannedFor(target.bytes, hierarchy, templates, suppressions, logs, skips)
         } catch (e: UnresolvedTypeException) {
-            onSkip("Skipped ${target.name}: ${e.message}")
-            emptyList()
+            skipped(target, e)
+        } catch (e: LimitExceededException) {
+            skipped(target, e)
         }
+
+    private fun skipped(
+        target: ClassFile,
+        cause: Exception,
+    ): List<Planned> {
+        onSkip("Skipped ${target.name}: ${cause.message}")
+        return emptyList()
+    }
 
     // A mutant whose class equals the plain rewrite of the original changed nothing (equal-bytes operators
     // are dropped); comparing with the raw input would never match because the rewrite recomputes frames.
