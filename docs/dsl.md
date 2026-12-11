@@ -421,7 +421,7 @@ A SURVIVED result with [tests skipped by a failed assumption](faq.md) is not sto
 
 **Reporting.** The summary counts the reused results, `Mutants: 16 (12 reused)`, and the JSON report has `config.reused`; a reused result counts in the score like a fresh one. ERROR and NO_COVERAGE are never reused.
 
-**The file.** It is the task's local state, not an output: it never makes the task out of date, a build cache never restores it and `clean` deletes it. A file the task cannot parse fails it with `The MutKt result history <path> is corrupt (<detail>): delete it and run again`; one of another format version is ignored. Delete the file to force a full run. To keep it on CI, see [getting-started.md](getting-started.md#keep-results-between-ci-runs).
+**The file.** It is the task's local state, not an output: it never makes the task out of date, a build cache never restores it and `clean` deletes it. A file the task cannot parse fails it with `The MutKt result history <path> is corrupt (<detail>): delete it and run again`; one of another format version is ignored. A history that cannot be written does not fail the run: the reports are written as usual and the task warns `MutKt could not write the result history <path> (<cause>): the next run cannot reuse the results of this one`. Delete the file to force a full run. To keep it on CI, see [getting-started.md](getting-started.md#keep-results-between-ci-runs).
 
 **Limits.** Design and limits are in [ADR 0011](adr/0011-result-history.md). In short:
 
