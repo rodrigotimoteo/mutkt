@@ -13,6 +13,8 @@ internal const val MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
 public class MutKtPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val mutkt = project.extensions.create("mutkt", MutKtExtension::class.java)
+        // The extension alone, so the script's mutkt { } block still evaluates.
+        if (!project.hasSupportedGradle()) return
         // No convention: an unset timeoutMs is a default that follows the tests, an explicit 60000 a hard bound.
         mutkt.reports.console.convention(true)
         mutkt.testTask.convention("test")
@@ -33,7 +35,8 @@ public class MutKtPlugin : Plugin<Project> {
 
         ANDROID_PLUGINS.forEach { id ->
             project.pluginManager.withPlugin(id) {
-                project.activate("the Android Gradle plugin") { wireAndroid(mutkt) }
+                // An older AGP lacks types the variant callbacks use, so nothing is wired on it.
+                project.activate("the Android Gradle plugin") { if (hasSupportedAgp()) wireAndroid(mutkt) }
             }
         }
         project.pluginManager.withPlugin(MULTIPLATFORM_PLUGIN) {
