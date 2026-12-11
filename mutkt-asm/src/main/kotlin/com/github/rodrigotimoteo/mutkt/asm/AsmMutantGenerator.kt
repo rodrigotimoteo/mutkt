@@ -21,6 +21,7 @@ private class Plan(
     val hierarchy: Hierarchy,
     val templates: InlineTemplates,
     val skips: SkippedSites,
+    val skippedClasses: List<String>,
 )
 
 /**
@@ -33,10 +34,11 @@ private class Plan(
  * Sites that only serve logging are dropped (see [LogOnlyFilter]); [logFunctions] adds to the default list of loggers.
  * [skipped] counts the sites the noise filters and skip rules dropped, by rule.
  *
- * [discover] applies every site eagerly (fail-fast, and it drops mutants that change nothing), so a broken
- * operator fails the run before any test executes. A class whose frames need a type that neither [classpath] nor
- * the JDK running the generator knows, or more computation than ASM allows a method, yields no mutants; [onSkip]
- * receives one message naming the class and the reason.
+ * [discover] applies every site eagerly (it drops mutants that change nothing), so a broken operator fails the run
+ * before any test executes. A class whose frames need a type that neither [classpath] nor
+ * the JDK running the generator knows, more computation than ASM allows a method, or a shape ASM itself cannot read
+ * yields no mutants; [onSkip] receives one message naming the class and the reason (with the top stack frame for
+ * an exception ASM threw), and [skippedClasses] lists them. When every target is skipped [discover] fails.
  * A mutant that would exceed a class file size limit is left out, with one message to [onSkip].
  */
 public class AsmMutantGenerator internal constructor(
@@ -63,6 +65,9 @@ public class AsmMutantGenerator internal constructor(
     @Volatile
     private var plan: Plan? = null
 
+    /** The classes [discover] skipped, by name; valid after [discover]. */
+    public val skippedClasses: List<String> get() = plan?.skippedClasses.orEmpty()
+
     override fun discover(
         classes: List<ClassFile>,
         targets: List<ClassFile>,
@@ -77,23 +82,21 @@ public class AsmMutantGenerator internal constructor(
             )
         val logs = LogOnlyFilter(logFunctions)
         val skips = SkippedSites()
-        val planned =
-            targets.sortedBy { it.name }.flatMap {
-                plannedOrSkipped(
-                    it,
-                    hierarchy,
-                    templates,
-                    suppressions,
-                    logs,
-                    skips,
-                )
+        val results =
+            targets.sortedBy { it.name }.map {
+                it.name to plannedOrSkipped(it, hierarchy, templates, suppressions, logs, skips)
             }
+        val skippedClasses = results.filter { it.second == null }.map { it.first }
+        check(targets.isEmpty() || skippedClasses.size < targets.size) {
+            "Every target class was skipped, so there is nothing to mutate; the warnings above give the reason for each"
+        }
+        val planned = results.flatMap { it.second.orEmpty() }
         val byId = planned.associateBy { it.mutant.id }
         require(byId.size == planned.size) {
             "Duplicate mutant ids (duplicate class names or operator ids): " +
                 planned.groupBy { it.mutant.id }.filterValues { it.size > 1 }.keys
         }
-        plan = Plan(byId, hierarchy, templates, skips)
+        plan = Plan(byId, hierarchy, templates, skips, skippedClasses)
         return planned.map { it.mutant }
     }
 
@@ -118,9 +121,10 @@ public class AsmMutantGenerator internal constructor(
     }
 
     // Frames are recomputed for the whole class, so one type missing from the hierarchy (on no classpath given, or
-    // a JDK type newer than this JVM) or one method past ASM's budget rules out every mutant of it; the rest of the
-    // run goes on.
-    @Suppress("LongParameterList")
+    // a JDK type newer than this JVM), one method past ASM's budget or a shape ASM cannot read rules out every mutant
+    // of it; the rest of the run goes on. A failure of another kind is skipped only when the plain rewrite of the
+    // unmutated class fails too; otherwise MutKt code (a corrupt SMAP, a broken operator) caused it and the run ends.
+    @Suppress("LongParameterList", "TooGenericExceptionCaught")
     private fun plannedOrSkipped(
         target: ClassFile,
         hierarchy: Hierarchy,
@@ -128,22 +132,41 @@ public class AsmMutantGenerator internal constructor(
         suppressions: Suppressions,
         logs: LogOnlyFilter,
         skips: SkippedSites,
-    ): List<Planned> =
+    ): List<Planned>? =
         try {
             plannedFor(target.bytes, hierarchy, templates, suppressions, logs, skips)
         } catch (e: UnresolvedTypeException) {
-            skipped(target, e)
+            skipped(target, e.message)
         } catch (e: LimitExceededException) {
-            skipped(target, e)
+            skipped(target, e.message)
+        } catch (e: IndexOutOfBoundsException) {
+            skipped(target, unreadable(e, target.bytes, hierarchy))
+        } catch (e: IllegalArgumentException) {
+            skipped(target, unreadable(e, target.bytes, hierarchy))
         }
 
     private fun skipped(
         target: ClassFile,
-        cause: Exception,
-    ): List<Planned> {
-        onSkip("Skipped ${target.name}: ${cause.message}")
-        return emptyList()
+        reason: String?,
+    ): List<Planned>? {
+        onSkip("Skipped ${target.name}: $reason")
+        return null
     }
+
+    // The top frame of the plain rewrite's failure tells where ASM gave up.
+    private fun unreadable(
+        cause: RuntimeException,
+        bytes: ByteArray,
+        hierarchy: Hierarchy,
+    ): String {
+        val plain = runCatching { rewritten(bytes, hierarchy) }.exceptionOrNull() ?: throw cause
+        return "${plain.javaClass.simpleName}: ${plain.message} (at ${plain.stackTrace.firstOrNull()})"
+    }
+
+    private fun rewritten(
+        bytes: ByteArray,
+        hierarchy: Hierarchy,
+    ) = HierarchyClassWriter(hierarchy).also { parse(bytes).accept(it) }.toByteArray()
 
     // A mutant whose class equals the plain rewrite of the original changed nothing (equal-bytes operators
     // are dropped); comparing with the raw input would never match because the rewrite recomputes frames.
@@ -156,7 +179,7 @@ public class AsmMutantGenerator internal constructor(
         logs: LogOnlyFilter,
         skips: SkippedSites,
     ): List<Planned> {
-        val unchanged by lazy { HierarchyClassWriter(hierarchy).also { parse(bytes).accept(it) }.toByteArray() }
+        val unchanged by lazy { rewritten(bytes, hierarchy) }
         return operators.flatMap { op ->
             discover(bytes, op, suppressions, hierarchy, templates, logs, skips)
                 .filter {
