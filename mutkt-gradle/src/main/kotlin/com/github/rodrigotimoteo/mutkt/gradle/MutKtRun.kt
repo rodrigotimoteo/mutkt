@@ -122,6 +122,7 @@ private class ReportTexts {
         ran,
         errors,
         report.cappedBelowTests(),
+        report.nothingReachedWarning(),
         json.toString(),
         html.toString(),
         sarif.toString(),
