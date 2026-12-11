@@ -32,10 +32,22 @@ internal fun survivorsOf(
     }
 }
 
-/** The baseline in [file]; a missing file accepts nothing, one that cannot be read fails the run. */
-internal fun readSurvivorBaseline(file: File): SurvivorBaseline {
+/**
+ * The baseline in [file]; a missing file accepts nothing, one that cannot be read or was not written by MutKt
+ * [version] fails the run.
+ */
+internal fun readSurvivorBaseline(
+    file: File,
+    version: String = pluginVersion(),
+): SurvivorBaseline {
     if (!file.exists()) return SurvivorBaseline(emptySet())
-    return try {
+    val baseline = parse(file)
+    if (baseline.writtenBy != version) throw otherVersion(file, baseline.writtenBy, version)
+    return baseline
+}
+
+private fun parse(file: File): SurvivorBaseline =
+    try {
         val tree = JsonSlurper().parseText(file.readText())
         require(tree is Map<*, *>) { "not a JSON object" }
         survivorBaselineFromJson(tree)
@@ -45,16 +57,19 @@ internal fun readSurvivorBaseline(file: File): SurvivorBaseline {
         // Also JsonSlurper's answer to an empty file.
         throw corrupt(file, e)
     }
-}
 
-/** Replaces [file] with a baseline that accepts [survivors]. */
+/** Replaces [file] with a baseline of MutKt [version] that accepts [survivors]. */
 internal fun writeSurvivorBaseline(
     file: File,
     survivors: List<Survivor>,
+    version: String = pluginVersion(),
 ) {
     file.absoluteFile.parentFile.mkdirs()
-    file.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(SurvivorBaseline(survivors.toSet()).toJson())) + "\n")
+    val tree = SurvivorBaseline(survivors.toSet(), version).toJson()
+    file.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(tree)) + "\n")
 }
+
+private fun pluginVersion(): String = checkNotNull(BuildInfo.read().version) { "The MutKt plugin jar has no version" }
 
 /** Why the run fails: the [found] survivors [baseline] does not accept, null when it accepts them all. */
 internal fun newSurvivorsFailure(
@@ -81,6 +96,19 @@ private fun corrupt(
         "fix it or run ./gradlew mutktUpdateBaseline",
     cause,
 )
+
+private fun otherVersion(
+    file: File,
+    writtenBy: String?,
+    version: String,
+): GradleException {
+    val by = writtenBy?.let { "MutKt $it" } ?: "a MutKt that did not record its version"
+    return GradleException(
+        "The MutKt survivor baseline ${file.path} was written by $by, not by MutKt $version: mutant ids can differ " +
+            "between versions, so it could accept another mutant. " +
+            "Run ./gradlew mutktUpdateBaseline and review its diff",
+    )
+}
 
 private const val MAX_LISTED = 10
 private const val RECOVERY = "Kill them, or accept them with ./gradlew mutktUpdateBaseline"

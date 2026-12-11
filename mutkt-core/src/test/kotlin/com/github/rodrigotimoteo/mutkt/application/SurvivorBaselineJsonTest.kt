@@ -7,11 +7,15 @@ import org.junit.jupiter.api.Test
 
 class SurvivorBaselineJsonTest {
     private val baseline =
-        SurvivorBaseline(setOf(Survivor("negate:a.Foo#run()I:1", "m1"), Survivor("negate:a.Foo#run()I:0", "m0")))
+        SurvivorBaseline(
+            setOf(Survivor("negate:a.Foo#run()I:1", "m1"), Survivor("negate:a.Foo#run()I:0", "m0")),
+            writtenBy = "1.2.3",
+        )
 
     private val tree =
         mapOf(
             "version" to 1,
+            "mutkt" to "1.2.3",
             "survivors" to
                 listOf(
                     mapOf("id" to "negate:a.Foo#run()I:0", "method" to "m0"),
@@ -28,6 +32,10 @@ class SurvivorBaselineJsonTest {
         assertEquals(baseline, survivorBaselineFromJson(tree))
         assertEquals(baseline, survivorBaselineFromJson(tree + ("version" to 1.0)))
     }
+
+    @Test
+    fun `reads a file that does not say which MutKt wrote it`() =
+        assertEquals(baseline.copy(writtenBy = null), survivorBaselineFromJson(tree - "mutkt"))
 
     @Test
     fun `fails on another format version or any other shape`() {

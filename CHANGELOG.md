@@ -29,6 +29,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Changed
 
+- With `failOnNewSurvivors`, a survivor baseline written by another MutKt version, including every one from 0.6.1 or earlier, now fails `mutkt` until you run `mutktUpdateBaseline` ([survivor baseline](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#survivor-baseline)).
 - Compiler-generated code that is not yours is no longer mutated (property accessors, serialization annotation classes, `DefaultImpls` forwarders, suspend lambda plumbing), and the remaining mutants are attributed to a line ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
 - Inline functions the project declares are mutated in each caller's copy; ids of such callers change, so run `./gradlew mutktUpdateBaseline` if your survivor baseline lists any ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
 - `engines`, unset, selects every engine the test runtime classpath registers instead of Jupiter only ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#engines)).

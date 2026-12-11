@@ -436,6 +436,7 @@ A SURVIVED result with [tests skipped by a failed assumption](faq.md) is not sto
 - Both tasks write `build/reports/mutkt`, so the reports show whichever ran last, and `./gradlew mutktUpdateBaseline mutkt` runs the update first.
 - With `failOnNewSurvivors = true`, `mutkt` reads the file (it is an input of the task only then) and, after writing the reports, fails on survivors the file does not accept: `2 survivors are not in the MutKt survivor baseline <path>:`, their ids (at most 10) and `Kill them, or accept them with ./gradlew mutktUpdateBaseline`.
 - A missing file accepts nothing. `failBelowScore` still applies on its own, and when both fail the message names both.
+- The file records the MutKt version that wrote it. With `failOnNewSurvivors`, a file from another version, or one that records none (0.6.1 and earlier wrote none), fails `mutkt` before any test runs: `The MutKt survivor baseline <path> was written by <version>, not by MutKt <version>: mutant ids can differ between versions, so it could accept another mutant. Run ./gradlew mutktUpdateBaseline and review its diff`. So every MutKt upgrade or downgrade needs one update.
 - A file that cannot be read fails the task with `The MutKt survivor baseline <path> is corrupt (<detail>): fix it or run ./gradlew mutktUpdateBaseline`.
 - The file holds the survivors of that run only, so running the update with a narrower `targetClasses` drops the others.
 
