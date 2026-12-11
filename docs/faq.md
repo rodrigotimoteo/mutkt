@@ -109,6 +109,8 @@ In the callers. kotlinc copies an `inline fun` into each call site, so MutKt ski
 
 Coverage records the code that runs, not the code a test mentions. A test that hands its code to a library, such as a lambda or composable passed to a screenshot or snapshot capture, reaches it only if the library calls it. Tests that call the code directly (a Compose rule's `setContent`, for instance) are not affected.
 
+**Every mutant NO_COVERAGE.** When tests ran in the baseline but none reached any mutant, the task still writes the report and the score is 0%, and it warns `No test reached any of the N mutants, so all are NO_COVERAGE and the score is 0%`. The usual cause is a module whose only tests are a template's `ExampleUnitTest` (`assertEquals(4, 2 + 2)`) or whose real tests live in another module; `targetClasses` that name other code than the tests call, or a test selection that leaves the useful classes out, give the same result. A run in which no test runs at all fails instead ([No test ran in the baseline](dsl.md#baseline)).
+
 **Roborazzi.** `captureRoboImage { }` returns before composing its content unless a record, verify or compare run is active, so a component test through it passes without running the component. Its mutants are NO_COVERAGE, with the test class absent from their `coveredBy` (and from the JSON report's `testFiles`). Roborazzi's Gradle plugin sets `roborazzi.test.record`, `roborazzi.test.verify` and `roborazzi.test.compare` only for a run of its own tasks, so the `mutkt` task does not get them. Set one on the Test task that `testTask` names:
 
 ```kotlin

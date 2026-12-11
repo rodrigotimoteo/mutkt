@@ -60,6 +60,18 @@ class MutKtReplayTest {
     private fun replay(vararg ids: String) = listOf("-Pmutkt.mutants=${ids.joinToString(",")}")
 
     @Test
+    fun `a replay is not warned about unreached mutants, a full run is`() {
+        val project = TestKitProject(dir)
+        val unrelated = "package demo;\nclass IdleTest { @org.junit.jupiter.api.Test void idle() { } }"
+        project.setUp("", mapOf("demo/Range.java" to range), mapOf("demo/IdleTest.java" to unrelated))
+
+        val full = project.build(arguments = listOf("--warn"))
+        assertTrue("No test reached any of the 6 mutants" in full.output, full.output)
+        val replayed = project.build(arguments = replay(upper) + "--warn")
+        assertTrue("No test reached" !in replayed.output, replayed.output)
+    }
+
+    @Test
     fun `a survivor's id replays only that mutant, which a stronger test kills`() {
         val project = TestKitProject(dir)
         val dsl = "mutkt { failBelowScore = 100; samplePercent = 99; maxMutantsPerClass = 1 }"
