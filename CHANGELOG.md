@@ -44,6 +44,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Fixed
 
+- A class with a method too complex for ASM to compute its stack frames is skipped instead of ending the run with `LimitExceededException` ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-was-a-class-skipped)).
 - A test that resolves a path through a project's NIO file system provider (jimfs: `Path.of(URI)`) no longer fails the baseline with `FileSystemNotFoundException: Provider "jimfs" not installed` ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
 - The IntelliJ Platform Gradle plugin's `-Djava.system.class.loader` and `-javaagent:…/coroutines-javaagent.jar` on the `test` task no longer fail the task: the test JVMs use their own system class loader and leave both out ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
 - A reused test JVM no longer reports a false kill when a test sees what an earlier run left in the heap: such a kill runs once more on a fresh JVM and that result counts ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-counts-as-killed)).
