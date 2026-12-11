@@ -23,6 +23,8 @@ Every item must be green before a release candidate tag is pushed. Run it on the
 | Publication contents | `tools/release/dry-run.sh <version>` (an unsigned publication without a key, then a signed one); CI `Publish dry run` |
 | Consumer rehearsal | A clean external project, fresh dependency cache, only the documented repositories, a fixture whose killed and surviving mutants were predicted by hand: the `mutkt` run matches the prediction |
 | Docs | Links and anchors resolve; settings, defaults and messages match the code; `UserDocsTest` and the other doc tests pass |
+| Performance vs the last release | The [benchmark](benchmark.md) repos run on the release commit and on the last release tag, same machine and settings: wall time and mutant counts compared with [benchmark-0.6.1.md](benchmark-0.6.1.md); a slowdown is explained or fixed, a count that moved is traced to a rule |
+| Released CHANGELOG sections unchanged since their tag | For each version since the last release, the section equals the one at its tag: `git diff v<last>..HEAD -- CHANGELOG.md` shows changes only under `[Unreleased]` and the new version's heading |
 | Reviewer pass over the diff since the last release | `reviewer` agent; findings fixed or recorded |
 | CHANGELOG | `[Unreleased]` moved under the new version with its date ([release.md](release.md), step 1); `tools/release/notes.sh <version>` prints it; `tools/release/changelog-check.sh` passes |
 
