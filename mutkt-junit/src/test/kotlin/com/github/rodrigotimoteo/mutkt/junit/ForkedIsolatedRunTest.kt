@@ -53,7 +53,8 @@ class ForkedIsolatedRunTest {
 
     @Test
     fun `an isolated run takes a new child, so what a mutant left in its JVM does not fail the original classes`() {
-        val pool = ForkedTestExecutor(forkSettingsFor(dir, CLAIM_TEST, calc = RELEASING)).also { executor = it }
+        val settings = forkSettingsFor(dir, CLAIM_TEST, calc = RELEASING).copy(jvmArgs = INTERPRETED)
+        val pool = ForkedTestExecutor(settings).also { executor = it }
         val original = mutantBytes(RELEASING)
         assertKilledBy("ClaimTest.releases", pool.run(mutantOf(), mutantBytes(SKIPPING), LONG, tests))
         assertEquals(Outcome.Survived, pool.runIsolated(mutantOf(), original, LONG, tests))
