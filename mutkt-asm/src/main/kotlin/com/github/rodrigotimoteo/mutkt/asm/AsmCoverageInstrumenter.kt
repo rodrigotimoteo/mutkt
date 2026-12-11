@@ -7,6 +7,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.Probe
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantId
 import org.objectweb.asm.ClassTooLargeException
+import org.objectweb.asm.LimitExceededException
 import org.objectweb.asm.MethodTooLargeException
 import org.objectweb.asm.Opcodes.ACC_ANNOTATION
 import org.objectweb.asm.Opcodes.V1_8
@@ -25,10 +26,10 @@ import org.objectweb.asm.tree.MethodNode
  *
  * Classes without code, annotation interfaces (reflection reads an annotation's methods as its members), interfaces
  * older than Java 8 (which cannot hold the private accessor) and classes whose probes would push a method or the class
- * over a JVM size limit (or whose frames need a type [classpath] does not know) stay uninstrumented and are listed as
- * unprobed, as is a class without mutants that fails to rewrite. Mutants in a `lazy { }` created while a class
- * initialises are listed as run-once: that body runs once per JVM, so a hit names only the first test class that read
- * the property and tells only whether the baseline ran it.
+ * over a JVM size limit (or whose frames need a type [classpath] does not know, or more computation than ASM allows)
+ * stay uninstrumented and are listed as unprobed, as is a class without mutants that fails to rewrite. Mutants in a
+ * `lazy { }` created while a class initialises are listed as run-once: that body runs once per JVM, so a hit names
+ * only the first test class that read the property and tells only whether the baseline ran it.
  */
 public class AsmCoverageInstrumenter(
     private val registry: String,
@@ -123,7 +124,10 @@ public class AsmCoverageInstrumenter(
     }
 
     private fun Exception.isProbeLimit() =
-        this is MethodTooLargeException || this is ClassTooLargeException || this is UnresolvedTypeException
+        this is MethodTooLargeException ||
+            this is ClassTooLargeException ||
+            this is LimitExceededException ||
+            this is UnresolvedTypeException
 
     private fun operatorOf(mutant: Mutant): Operator =
         requireNotNull(Operators.all.firstOrNull { it.id == mutant.operator }) {
