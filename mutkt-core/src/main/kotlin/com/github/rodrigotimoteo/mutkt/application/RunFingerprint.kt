@@ -10,7 +10,7 @@ import kotlin.time.Duration
  * [java] names the runtime's vendor and full version (java.vendor + java.runtime.version), not just the major.
  * [includeTests] and [excludeTests] are the test class globs, [testNameFilter] the Test task's filter, and
  * [testClassIncludes] and [testClassExcludes] its class-file patterns, [logFunctions] the extra loggers whose sites are
- * skipped (they move the ordinals of the sites that stay).
+ * skipped.
  */
 public data class RunFingerprint(
     val pluginVersion: String,

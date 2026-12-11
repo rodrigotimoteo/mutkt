@@ -239,7 +239,7 @@ Shows delays whose length no test depends on. Equivalent when the wait only pace
 
 ## Noise filters
 
-Filters and skip rules recognise compiler-generated code only; user code is never filtered, except the log-only code below, which the user's own logger calls define. Site filters (`mutkt-asm/.../asm/filters`) run inside site enumeration, so discovery and mutation see the same list and an ordinal is an index into the filtered sites; skip rules (`SkipRules.kt`) leave a method or class without any site. Operators know about neither. Most rules work on the bytecode shape and need no debug info; the exceptions are noted. "Since" is the first release with the rule.
+Filters and skip rules recognise compiler-generated code only; user code is never filtered, except the log-only code below, which the user's own logger calls define. Site filters (`mutkt-asm/.../asm/filters`) run inside site enumeration, so discovery, mutation and coverage probes see the same list and an ordinal is an index into the filtered sites ([log-only](#log-only-code) sites are the exception: they are dropped but keep their ordinals, so a mutant id does not depend on `logFunctions`); skip rules (`SkipRules.kt`) leave a method or class without any site. Operators know about neither. Most rules work on the bytecode shape and need no debug info; the exceptions are noted. "Since" is the first release with the rule.
 
 ### Site filters
 
