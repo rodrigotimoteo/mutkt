@@ -69,6 +69,7 @@ public class JUnitTestExecutor(
     private val testNames =
         testNameSet.filter { testFilter.acceptsClass(it) && testNameFilter.mayIncludeClass(it) }.sorted()
     private val filters = discoveryFilters(engines, includeTags, excludeTags, testNameFilter)
+    private val isBroken = brokenHelpers(engines, classes)
 
     private val classpath = classpath.toList()
     private val codeSources = codeSources.toMap()
@@ -116,7 +117,7 @@ public class JUnitTestExecutor(
         return launch(request, deadline, onExecuting).let { TimedOutcome(it.outcome, it.elapsed) }
     }
 
-    // [onSkipped] gets each launcher extension and JDBC driver that cannot load.
+    // [onSkipped] gets each launcher extension and JDBC driver that cannot load, and the classes left unselected.
     internal fun baseline(
         deadline: Duration,
         instrumented: Instrumented?,
@@ -201,9 +202,7 @@ public class JUnitTestExecutor(
         val types =
             try {
                 request.linked?.let { link(loader.loadClass(it)) }
-                selected.mapNotNull { (name, methods) ->
-                    loader.loadClass(name).takeIf(::isRunnableRoot)?.let { Selected(it, methods) }
-                }
+                selectRoots(selected, loader, isBroken, request.onSkipped)
             } catch (e: LinkageError) {
                 return Executed(Outcome.LoadError(e.toString()))
             }
@@ -261,7 +260,7 @@ public class JUnitTestExecutor(
     // [linked] is the mutated class, linked before the tests run; null when nothing is replaced. [tests] are the tests
     // to run, in order (all when null); the probes of [probed] are read, and only when it is not null. [everyClass]
     // goes on past a failing test class; [failures] collects the first failure of each, read on timeout too, and
-    // [traces] their stack traces by test class. [onSkipped] gets launcher extensions, [onDriverFailed] JDBC drivers.
+    // [traces] their stack traces by test class. [onSkipped] extensions, classes; [onDriverFailed] drivers.
     private data class Request(
         val label: String,
         val loaded: Map<String, ByteArray>,

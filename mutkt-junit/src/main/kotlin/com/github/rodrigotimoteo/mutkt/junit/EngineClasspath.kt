@@ -69,7 +69,7 @@ private fun Path.implementationVersion(): String? =
         null
     }
 
-private const val VINTAGE_ENGINE = "junit-vintage"
+internal const val VINTAGE_ENGINE = "junit-vintage"
 internal const val VINTAGE_ENGINE_CLASS = "org.junit.vintage.engine.VintageTestEngine"
 private val VINTAGE_MARKER = VINTAGE_ENGINE_CLASS.replace('.', '/') + ".class"
 

@@ -51,7 +51,7 @@ private const val TMPDIR = "java.io.tmpdir"
  * stop the analysis ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared
  * by all children
  * and only a run that gets past preparation resets it; failed starts do not.
- * The first child's launch, and the launcher extensions and JDBC drivers a run could not load, go to [log] (see
+ * The first child's launch, and the launcher extensions, JDBC drivers and test classes a run skipped, go to [log] (see
  * [describeLaunch]); a null [log], when the build does not log at info level, skips describing them.
  */
 public class ForkedTestExecutor(
