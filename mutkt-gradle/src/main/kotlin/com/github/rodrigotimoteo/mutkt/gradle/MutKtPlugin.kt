@@ -62,8 +62,8 @@ public class MutKtPlugin : Plugin<Project> {
         wire()
     } catch (missing: NoClassDefFoundError) {
         throw GradleException(
-            "MutKt cannot load $plugin's classes: declare $plugin in the same plugins { } block as MutKt or in a " +
-                "parent project's (for example in the root with apply false)",
+            "MutKt cannot load $plugin's classes: apply MutKt in the same plugins { } block as $plugin, or declare " +
+                "$plugin in a parent project's block (for example in the root with apply false)",
             missing,
         )
     }
