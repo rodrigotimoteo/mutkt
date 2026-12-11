@@ -70,6 +70,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - Killed builds no longer fill `/tmp` with test JVM staging directories ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
 - A test class present in two class directories with identical bytes is staged once instead of failing the run ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
 - A custom URL protocol registered through `java.protocol.handler.pkgs` works in the test JVM ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
+- A test class that gets `@TestInstance(PER_CLASS)` or `@TestMethodOrder` from an interface or a meta-annotation no longer has its methods run one at a time, which could report a false kill ([ADR 0010](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0010-per-test-coverage.md#amendment-method-level-selection-rod-254)).
 
 ## [0.6.1] - 2026-12-02
 
