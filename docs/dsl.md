@@ -34,8 +34,8 @@ On this page: [Settings](#settings), [Class selection](#class-globs), [Test sele
 | `failBelowScore` | Int | unset (no gate) | Minimum score in percent (0..100); the build fails below it (see [Score gate](#score-gate)) |
 | `failOnNewSurvivors` | Boolean | false | Fail the build on survivors that the committed `mutkt-baseline.json` does not accept (see [Survivor baseline](#survivor-baseline)) |
 | `engines` | Set<String> | every engine the test runtime classpath registers, except `junit-platform-suite` | JUnit Platform engine ids to run (`junit-jupiter`, `junit-vintage`, `kotest`...; see [Engines](#engines)) |
-| `includeTags` | Set<String> | empty | Only run tests matching one of these JUnit tag expressions (`fast`, `a & b`) |
-| `excludeTags` | Set<String> | empty | Skip tests matching one of these JUnit tag expressions (`slow`, `!fast`) |
+| `includeTags` | Set<String> | empty | Only run tests matching one of these JUnit tag expressions (`fast`, `a & b`), narrowed by the Test task's `includeTags` (see [Test selection](#engines)) |
+| `excludeTags` | Set<String> | empty | Skip tests matching one of these JUnit tag expressions (`slow`, `!fast`), added to the Test task's `excludeTags` (see [Test selection](#engines)) |
 | `includeTests` | List<String> | empty (all) | Test class globs to run, as in `targetClasses` (see [Test classes](#test-classes)); they narrow what the `test` task's `filter` selects |
 | `excludeTests` | List<String> | empty | Test class globs never run; they win over `includeTests` |
 | `historyFile` | RegularFile | `build/mutkt/history.json` | Where results are kept between runs; a mutant whose code, covering tests and reached classes did not change keeps its result without running (see [Result history](#result-history)) |
@@ -102,6 +102,8 @@ With an Android plugin, `excludedClasses` starts with these globs, so classes th
 ## Test selection
 
 Tags, test class globs and engines apply to every test run, so a mutant whose only killing tests are excluded survives, and one with no test left to run reports no coverage.
+
+**The Test task's tags.** `includeTags` and `excludeTags` of `useJUnitPlatform { }` on the `test` task (`testTask`) are read and combined with the ones above, so the mutants run the tests the Test task runs. `excludeTags` are united. `includeTags` are narrowed: with include tags on both sides a test must match one expression of each, so `fast` in the Test task and `unit` in `mutkt` select the tests tagged both. A Test task on JUnit 4 (`useJUnit()`) has none.
 
 ### Engines
 
