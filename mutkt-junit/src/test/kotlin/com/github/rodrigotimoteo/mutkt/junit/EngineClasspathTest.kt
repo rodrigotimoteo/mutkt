@@ -41,6 +41,8 @@ class EngineClasspathTest {
             jar("opentest4j-$suffix.jar", "org/opentest4j/AssertionFailedError.class"),
         )
 
+    private val jupiterOnly = listOf("junit-jupiter")
+
     private val own by lazy { listOf(jar("mutkt.jar", "mutkt/ForkedTestExecutor.class")) }
 
     private val vintage by lazy {
@@ -50,7 +52,7 @@ class EngineClasspathTest {
     @Test
     fun `the project's platform jars replace the bundled ones, placed last`() {
         val project = bundled("project")
-        val result = engineClasspathFor(own + bundled(), project + jar("app.jar", "App.class"))
+        val result = engineClasspathFor(own + bundled(), project + jar("app.jar", "App.class"), jupiterOnly)
         assertEquals(own + project, result)
     }
 
@@ -58,15 +60,24 @@ class EngineClasspathTest {
     fun `a project without the launcher keeps the bundled platform, even with its own engine`() {
         val engine = own + bundled()
         val project = listOf(bundled("project")[1], jar("jupiter.jar", "org/junit/jupiter/api/Test.class"))
-        assertEquals(engine, engineClasspathFor(engine, project))
+        assertEquals(engine, engineClasspathFor(engine, project, jupiterOnly))
     }
 
-    private fun platform(version: String) =
-        listOf(
-            versioned("engine-$version.jar", version, "org/junit/platform/engine/TestEngine.class"),
-            versioned("commons-$version.jar", version, "org/junit/platform/commons/JUnitException.class"),
-            versioned("opentest4j-$version.jar", "1.3.0", "org/opentest4j/AssertionFailedError.class"),
-        )
+    private fun platform(
+        version: String,
+        classFilter: Boolean = true,
+    ) = listOf(
+        versioned("engine-$version.jar", version, "org/junit/platform/engine/TestEngine.class"),
+        versioned(
+            "commons-$version.jar",
+            version,
+            *listOfNotNull(
+                "org/junit/platform/commons/JUnitException.class",
+                "org/junit/platform/commons/util/ClassFilter.class".takeIf { classFilter },
+            ).toTypedArray(),
+        ),
+        versioned("opentest4j-$version.jar", "1.3.0", "org/opentest4j/AssertionFailedError.class"),
+    )
 
     private val bundledLauncher by lazy {
         versioned("launcher.jar", "1.10.2", "org/junit/platform/launcher/core/LauncherFactory.class")
@@ -78,21 +89,71 @@ class EngineClasspathTest {
         val project = platform("1.11.4")
         // opentest4j is not newer (1.3.0 both), so the bundled one stays.
         val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(engine.last())
-        assertEquals(expected, engineClasspathFor(engine, project))
+        assertEquals(expected, engineClasspathFor(engine, project, jupiterOnly))
+    }
+
+    private val vintageOnly = listOf("junit-vintage")
+    private val withBundledPlatform by lazy { own + listOf(bundledLauncher) + platform("1.10.2") }
+
+    @Test
+    fun `a commons without ClassFilter keeps the bundled one when the bundled vintage engine runs`() {
+        assertEquals(
+            withBundledPlatform,
+            engineClasspathFor(withBundledPlatform, platform("1.12.0", false), vintageOnly),
+        )
+    }
+
+    @Test
+    fun `a commons with ClassFilter replaces the bundled one for the bundled vintage engine`() {
+        val project = platform("1.11.4")
+        val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(withBundledPlatform.last())
+        assertEquals(expected, engineClasspathFor(withBundledPlatform, project, vintageOnly))
+    }
+
+    @Test
+    fun `a commons without ClassFilter replaces the bundled one when the project supplies the vintage engine`() {
+        val project = platform("1.12.0", false) + listOf(vintage)
+        val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(withBundledPlatform.last())
+        assertEquals(expected, engineClasspathFor(withBundledPlatform, project, vintageOnly))
+    }
+
+    @Test
+    fun `a commons without ClassFilter replaces the bundled one when Jupiter runs`() {
+        val project = platform("1.12.0", false)
+        val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(withBundledPlatform.last())
+        assertEquals(expected, engineClasspathFor(withBundledPlatform, project, jupiterOnly))
+        assertEquals(
+            expected,
+            engineClasspathFor(withBundledPlatform, project, jupiterOnly + vintageOnly),
+        )
+    }
+
+    @Test
+    fun `a commons without ClassFilter replaces the bundled one when another engine runs beside vintage`() {
+        val project = platform("1.12.0", false)
+        val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(withBundledPlatform.last())
+        assertEquals(expected, engineClasspathFor(withBundledPlatform, project, vintageOnly + "kotest"))
+    }
+
+    @Test
+    fun `a commons without ClassFilter replaces the bundled one when the vintage engine is not selected`() {
+        val project = platform("1.12.0", false)
+        val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(withBundledPlatform.last())
+        assertEquals(expected, engineClasspathFor(withBundledPlatform, project, emptyList()))
     }
 
     @Test
     fun `a project without the launcher on another major platform keeps the bundled one`() {
         val engine = own + listOf(bundledLauncher) + platform("1.10.2")
-        assertEquals(engine, engineClasspathFor(engine, platform("6.0.1")))
+        assertEquals(engine, engineClasspathFor(engine, platform("6.0.1"), jupiterOnly))
     }
 
     @Test
     fun `a project without the launcher and unversioned jars keeps the bundled platform`() {
         val engine = own + listOf(bundledLauncher) + platform("1.10.2")
-        assertEquals(engine, engineClasspathFor(engine, bundled("project").drop(1)))
+        assertEquals(engine, engineClasspathFor(engine, bundled("project").drop(1), jupiterOnly))
         val unversionedBundled = own + bundled()
-        assertEquals(unversionedBundled, engineClasspathFor(unversionedBundled, platform("1.11.4")))
+        assertEquals(unversionedBundled, engineClasspathFor(unversionedBundled, platform("1.11.4"), jupiterOnly))
     }
 
     @Test
@@ -102,21 +163,21 @@ class EngineClasspathTest {
             platform("1.11.4").take(2) +
                 versioned("opentest4j-old.jar", "1.2.0", "org/opentest4j/AssertionFailedError.class")
         val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(engine.last())
-        assertEquals(expected, engineClasspathFor(engine, project))
+        assertEquals(expected, engineClasspathFor(engine, project, jupiterOnly))
     }
 
     @Test
     fun `a project without the launcher and an equal or older platform keeps the bundled one`() {
         val engine = own + listOf(bundledLauncher) + platform("1.10.2")
-        assertEquals(engine, engineClasspathFor(engine, platform("1.10.2")))
-        assertEquals(engine, engineClasspathFor(engine, platform("1.9.3")))
+        assertEquals(engine, engineClasspathFor(engine, platform("1.10.2"), jupiterOnly))
+        assertEquals(engine, engineClasspathFor(engine, platform("1.9.3"), jupiterOnly))
     }
 
     @Test
     fun `a platform piece the project lacks still comes from the bundled jars`() {
         val bundled = bundled()
         val project = bundled("project").take(3)
-        assertEquals(own + project + listOf(bundled[3]), engineClasspathFor(own + bundled, project))
+        assertEquals(own + project + listOf(bundled[3]), engineClasspathFor(own + bundled, project, jupiterOnly))
     }
 
     private val reflectMarker = "kotlin/reflect/jvm/internal/ReflectionFactoryImpl.class"
@@ -144,7 +205,8 @@ class EngineClasspathTest {
     @Test
     fun `an unreadable jar fails naming the file`() {
         val corrupt = dir.resolve("broken.jar").also { Files.writeString(it, "not a zip") }
-        val error = assertThrows(IllegalStateException::class.java) { engineClasspathFor(own, listOf(corrupt)) }
+        val error =
+            assertThrows(IllegalStateException::class.java) { engineClasspathFor(own, listOf(corrupt), jupiterOnly) }
         assertTrue(error.message.orEmpty().contains(corrupt.toString()), error.message)
     }
 
@@ -153,13 +215,16 @@ class EngineClasspathTest {
         val launcherDir = Files.createDirectories(dir.resolve("classes/org/junit/platform/launcher/core"))
         Files.createFile(launcherDir.resolve("LauncherFactory.class"))
         val project = dir.resolve("classes")
-        assertEquals(own + listOf(project) + bundled().drop(1), engineClasspathFor(own + bundled(), listOf(project)))
+        assertEquals(
+            own + listOf(project) + bundled().drop(1),
+            engineClasspathFor(own + bundled(), listOf(project), jupiterOnly),
+        )
     }
 
     @Test
     fun `the vintage engine stays off the child's own classpath`() {
         val engine = own + bundled()
-        assertEquals(engine, engineClasspathFor(engine + listOf(vintage), emptyList()))
+        assertEquals(engine, engineClasspathFor(engine + listOf(vintage), emptyList(), jupiterOnly))
     }
 
     @Test
