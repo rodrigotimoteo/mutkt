@@ -29,12 +29,12 @@ private const val OPENTEST4J_MARKER = "org/opentest4j/AssertionFailedError.class
 // has its own version line): Jupiter calls the commons of its own release (5.11 needs 1.11's
 // ReflectionUtils.returnsPrimitiveVoid), and the bundled launcher runs on a newer commons of its line. Another major
 // version (JUnit 6) needs its own launcher. The bundled vintage engine (see projectClasspathFor) calls
-// util.ClassFilter, which commons 1.12 dropped, so such a commons stays out when that engine runs without Jupiter.
+// util.ClassFilter, which commons 1.12 dropped, so such a commons stays out when that engine is the only one selected.
 // Matching by content, not by file name, because jars may be renamed or repackaged.
 internal fun engineClasspathFor(
     engineClasspath: List<Path>,
     project: List<Path>,
-    engines: List<String> = listOf(JUPITER_ENGINE),
+    engines: List<String>,
 ): List<Path> {
     // The vintage engine runs project-side, if at all (see projectClasspathFor).
     val engine = engineClasspath.filterNot { it.holds(VINTAGE_MARKER) }
@@ -43,7 +43,7 @@ internal fun engineClasspathFor(
     val commons = own[COMMONS_MARKER]
     val breaksVintage =
         usesBundledVintage(engines, project) &&
-            JUPITER_ENGINE !in engines &&
+            engines.all { it == VINTAGE_ENGINE } &&
             commons?.holds(CLASS_FILTER_MARKER) == false
     val newerCommons =
         !breaksVintage && commons.isNewerThan(bundled[COMMONS_MARKER]) && commons.sameMajorAs(bundled[COMMONS_MARKER])
