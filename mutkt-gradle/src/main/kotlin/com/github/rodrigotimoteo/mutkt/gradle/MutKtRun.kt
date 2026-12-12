@@ -61,7 +61,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
             ForkedTestExecutor(settings, infoLog).use { executor ->
                 try {
                     RunMutationAnalysis(source, generator, instrumenter, executor, writer, config, history)
-                        .runLogged(logger)
+                        .runLogged(logger) { generator.skippedClasses }
                 } catch (e: TestExecutionStopped) {
                     throw GradleException(e.message.orEmpty(), e)
                 } catch (e: IllegalStateException) {

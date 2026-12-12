@@ -206,6 +206,8 @@ MutKt recomputes the stack frames of every class it mutates, which needs the sup
 
 ASM also caps the work of computing one method's frames. A method with very many local variables and branches, as generated code can have, passes the cap although the JVM runs it: the build log shows `Skipped <class>: Too many operations` (or `Too many allocated bytes`), and the class is skipped the same way. `excludedClasses` ([dsl](dsl.md#class-globs)) leaves it out without the message.
 
+A class whose bytecode ASM itself cannot read, such as a jump past the end of the method, is skipped the same way: the build log shows `Skipped <class>: <exception>: <message> (at <ASM frame>)`. Please report it with the class if you can share it. A failure in MutKt's own code (an unreadable SMAP, a broken operator, duplicate class names) still ends the run. At the end of the run the log lists the skipped classes (the first ten), and a run in which every target class is skipped fails with one message instead of writing empty reports.
+
 ## Why was a mutant skipped as too large?
 
 The JVM limits a method to 65535 bytes of code and a class to 65535 constant pool entries. A mutation that adds bytes to a method or class already at a limit cannot be written: the build log shows `Skipped a <operator> mutant of <class>: Method too large: …` (or `Class too large: …`), and that mutant is in no report and not scored. The other mutants of the class still run.
