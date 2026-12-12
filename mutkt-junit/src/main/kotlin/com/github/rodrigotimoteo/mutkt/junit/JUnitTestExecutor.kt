@@ -12,8 +12,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.junit.fork.EarlierLoaders
-import org.junit.platform.launcher.core.LauncherConfig
-import org.junit.platform.launcher.core.LauncherFactory
+import org.junit.platform.launcher.Launcher
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -221,15 +220,26 @@ public class JUnitTestExecutor(
         return Executed(outcome, coverage?.coverage(), request.failures.toList(), request.traces.toMap(), aborted)
     }
 
+    // A new launcher per run: nothing is cached between runs, and engines must be found via this loader.
     private fun runTests(
         types: List<Selected>,
         executing: () -> Unit,
         coverage: CoverageListener?,
         request: Request,
         loader: ClassLoader,
+    ): Outcome =
+        withLauncher(request.onSkipped, loader) { launcher, current ->
+            runPlans(launcher, types, executing, coverage, request, current)
+        }
+
+    private fun runPlans(
+        launcher: Launcher,
+        types: List<Selected>,
+        executing: () -> Unit,
+        coverage: CoverageListener?,
+        request: Request,
+        loader: ClassLoader,
     ): Outcome {
-        // A new launcher per run: nothing is cached between runs, and engines must be found via this loader.
-        val launcher = withContextLoader(loader) { LauncherFactory.create(launcherConfigOrDefault(request.onSkipped)) }
         // Discovery runs project code (display name generators, orderers): a stall there is not a detection.
         val plans = types.map { discover(launcher, discoveryRequest(it, filters), it.type, loader) }
         executing()
@@ -285,13 +295,3 @@ public class JUnitTestExecutor(
         fun baseline(elapsed: Duration) = Baseline(outcome, elapsed, coverage, failures, traces, aborted)
     }
 }
-
-// A Platform before 1.8 lacks the extension API launcherConfig uses (NoClassDefFoundError, NoSuchMethodError): it
-// registers its extensions itself, failing on one that cannot load, as before. Kept out of LauncherExtensions.kt so
-// that its class failing to link is caught here.
-private fun launcherConfigOrDefault(onSkipped: (String) -> Unit): LauncherConfig =
-    try {
-        launcherConfig(Thread.currentThread().contextClassLoader, onSkipped)
-    } catch (_: LinkageError) {
-        LauncherConfig.builder().enableTestEngineAutoRegistration(true).build()
-    }
