@@ -4,7 +4,7 @@ From install to reading the first report, for a JVM project. [Android](ANDROID.m
 
 ## Requirements
 
-- JDK 17 or 21, Gradle 8.11 or later, including 9.x. The `test` task must run on Java 17 or newer too: a JDK 8 or 11 test toolchain fails `mutkt` with a message naming its version.
+- JDK 17 or 21, Gradle 8.11 or later, including 9.x (older Gradle is unsupported and may work: `mutkt` only warns). The `test` task must run on Java 17 or newer too: a JDK 8 or 11 test toolchain fails `mutkt` with a message naming its version.
 - The `java`, `kotlin("jvm")` or an Android plugin (AGP 8.4 to 9.x, see [Android](#android)); MutKt fails the build without one.
 - Tests on the JUnit Platform. Unset `engines` runs every engine on the test runtime classpath since 0.7.0 (0.6.1 runs `junit-jupiter`); a JVM build with JUnit 4 and no engine needs `engines = setOf("junit-vintage")` ([faq](faq.md#junit-4-cannot-create-launcher-without-at-least-one-testengine)).
 - The configuration cache and isolated projects are supported ([faq](faq.md#does-mutkt-work-with-isolated-projects)).

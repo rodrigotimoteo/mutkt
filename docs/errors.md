@@ -19,7 +19,8 @@ Details: [what counts as killed](faq.md#what-counts-as-killed).
 
 | Message | Fix |
 |---|---|
-| `MutKt requires Gradle 8.11 or later`, `MutKt requires Android Gradle plugin 8.4 or later` (0.7.0) | Upgrade the one the message names; it also says the version it found |
+| `MutKt requires Android Gradle plugin 8.4 or later` (0.7.0) | Upgrade the plugin; the message also says the version it found |
+| Warning `MutKt supports Gradle 8.11 or later and this build runs Gradle <v>` (0.7.0) | Not an error: older Gradle is untested and unsupported but may work. Upgrade if the build fails |
 | `MutKt requires the Java, Kotlin JVM, Kotlin Multiplatform or Android plugin` | Apply one of them (0.6.1 does not list Multiplatform) |
 | `MutKt cannot load the Android Gradle plugin's classes` (or `the Kotlin Gradle plugin's`) | [Declare both plugins in the same or a parent block](faq.md#android-mutkt-cannot-load-the-android-gradle-plugins-classes) |
 | `MutKt variant '<v>' has no unit tests`, `MutKt cannot find variant`, `MutKt found several debug variants` | [Set `variant`](ANDROID.md) to one the message lists |

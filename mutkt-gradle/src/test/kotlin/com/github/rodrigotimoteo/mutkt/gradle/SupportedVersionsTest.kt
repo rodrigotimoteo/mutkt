@@ -10,16 +10,16 @@ import org.junit.jupiter.params.provider.ValueSource
 class SupportedVersionsTest {
     @ParameterizedTest
     @ValueSource(strings = ["8.11-rc-1", "8.11", "8.11.1", "8.14.3", "9.0", "10.0"])
-    fun `Gradle 8_11 and later is supported`(version: String) {
-        assertNull(unsupportedGradle(GradleVersion.version(version)))
+    fun `Gradle 8_11 and later gets no warning`(version: String) {
+        assertNull(oldGradleWarning(GradleVersion.version(version)))
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["7.6.4", "8.9", "8.10.2"])
-    fun `older Gradle is named with the minimum`(version: String) {
+    fun `older Gradle is warned about with the found and the supported version`(version: String) {
         assertEquals(
-            "MutKt requires Gradle 8.11 or later, but this build runs Gradle $version",
-            unsupportedGradle(GradleVersion.version(version)),
+            "MutKt supports Gradle 8.11 or later and this build runs Gradle $version: it may work, but is unsupported",
+            oldGradleWarning(GradleVersion.version(version)),
         )
     }
 

@@ -9,11 +9,13 @@ private const val MIN_GRADLE = "8.11"
 private const val MIN_AGP_MAJOR = 8
 private const val MIN_AGP_MINOR = 4
 
-/** Why MutKt cannot run on Gradle [found], null when it can. */
-internal fun unsupportedGradle(found: GradleVersion): String? =
+/** The warning for an untested Gradle [found], null when it is supported. */
+internal fun oldGradleWarning(found: GradleVersion): String? =
     // The base version, so a release candidate of the minimum counts as the minimum.
-    "MutKt requires Gradle $MIN_GRADLE or later, but this build runs Gradle ${found.version}"
-        .takeIf { found.baseVersion < GradleVersion.version(MIN_GRADLE) }
+    (
+        "MutKt supports Gradle $MIN_GRADLE or later and this build runs Gradle ${found.version}: " +
+            "it may work, but is unsupported"
+    ).takeIf { found.baseVersion < GradleVersion.version(MIN_GRADLE) }
 
 /** Why this AGP is too old for MutKt, null when it is not or a [multiplatform] module takes no Android path. */
 internal fun unsupportedAgp(
@@ -27,11 +29,9 @@ internal fun unsupportedAgp(
             "but this build uses $major.$minor.$micro"
     ).takeIf { !multiplatform && (major < MIN_AGP_MAJOR || (major == MIN_AGP_MAJOR && minor < MIN_AGP_MINOR)) }
 
-/** False on an unsupported Gradle, which then fails the build once the script ran, for the same reason as below. */
-internal fun Project.hasSupportedGradle(): Boolean {
-    val problem = unsupportedGradle(GradleVersion.current()) ?: return true
-    afterEvaluate { throw GradleException(problem) }
-    return false
+/** Older Gradle is only warned about: MutKt ran on 8.2 to 8.7 in practice, it is just not tested there. */
+internal fun Project.warnOnOldGradle() {
+    oldGradleWarning(GradleVersion.current())?.let(logger::warn)
 }
 
 /**
