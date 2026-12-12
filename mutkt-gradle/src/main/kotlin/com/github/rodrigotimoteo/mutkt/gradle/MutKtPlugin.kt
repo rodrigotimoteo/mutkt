@@ -13,8 +13,7 @@ internal const val MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
 public class MutKtPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val mutkt = project.extensions.create("mutkt", MutKtExtension::class.java)
-        // The extension alone, so the script's mutkt { } block still evaluates.
-        if (!project.hasSupportedGradle()) return
+        project.warnOnOldGradle()
         // No convention: an unset timeoutMs is a default that follows the tests, an explicit 60000 a hard bound.
         mutkt.reports.console.convention(true)
         mutkt.testTask.convention("test")
