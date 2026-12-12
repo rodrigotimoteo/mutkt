@@ -61,12 +61,21 @@ class EngineClasspathTest {
         assertEquals(engine, engineClasspathFor(engine, project))
     }
 
-    private fun platform(version: String) =
-        listOf(
-            versioned("engine-$version.jar", version, "org/junit/platform/engine/TestEngine.class"),
-            versioned("commons-$version.jar", version, "org/junit/platform/commons/JUnitException.class"),
-            versioned("opentest4j-$version.jar", "1.3.0", "org/opentest4j/AssertionFailedError.class"),
-        )
+    private fun platform(
+        version: String,
+        classFilter: Boolean = true,
+    ) = listOf(
+        versioned("engine-$version.jar", version, "org/junit/platform/engine/TestEngine.class"),
+        versioned(
+            "commons-$version.jar",
+            version,
+            *listOfNotNull(
+                "org/junit/platform/commons/JUnitException.class",
+                "org/junit/platform/commons/util/ClassFilter.class".takeIf { classFilter },
+            ).toTypedArray(),
+        ),
+        versioned("opentest4j-$version.jar", "1.3.0", "org/opentest4j/AssertionFailedError.class"),
+    )
 
     private val bundledLauncher by lazy {
         versioned("launcher.jar", "1.10.2", "org/junit/platform/launcher/core/LauncherFactory.class")
@@ -79,6 +88,49 @@ class EngineClasspathTest {
         // opentest4j is not newer (1.3.0 both), so the bundled one stays.
         val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(engine.last())
         assertEquals(expected, engineClasspathFor(engine, project))
+    }
+
+    private val vintageOnly = listOf("junit-vintage")
+    private val withBundledPlatform by lazy { own + listOf(bundledLauncher) + platform("1.10.2") }
+
+    @Test
+    fun `a commons without ClassFilter keeps the bundled one when the bundled vintage engine runs`() {
+        assertEquals(
+            withBundledPlatform,
+            engineClasspathFor(withBundledPlatform, platform("1.12.0", false), vintageOnly),
+        )
+    }
+
+    @Test
+    fun `a commons with ClassFilter replaces the bundled one for the bundled vintage engine`() {
+        val project = platform("1.11.4")
+        val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(withBundledPlatform.last())
+        assertEquals(expected, engineClasspathFor(withBundledPlatform, project, vintageOnly))
+    }
+
+    @Test
+    fun `a commons without ClassFilter replaces the bundled one when the project supplies the vintage engine`() {
+        val project = platform("1.12.0", false) + listOf(vintage)
+        val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(withBundledPlatform.last())
+        assertEquals(expected, engineClasspathFor(withBundledPlatform, project, vintageOnly))
+    }
+
+    @Test
+    fun `a commons without ClassFilter replaces the bundled one when Jupiter runs`() {
+        val project = platform("1.12.0", false)
+        val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(withBundledPlatform.last())
+        assertEquals(expected, engineClasspathFor(withBundledPlatform, project, listOf("junit-jupiter")))
+        assertEquals(
+            expected,
+            engineClasspathFor(withBundledPlatform, project, listOf("junit-jupiter", "junit-vintage")),
+        )
+    }
+
+    @Test
+    fun `a commons without ClassFilter replaces the bundled one when the vintage engine is not selected`() {
+        val project = platform("1.12.0", false)
+        val expected = own + listOf(bundledLauncher) + project.take(2) + listOf(withBundledPlatform.last())
+        assertEquals(expected, engineClasspathFor(withBundledPlatform, project, emptyList()))
     }
 
     @Test

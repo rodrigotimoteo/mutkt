@@ -18,8 +18,9 @@ internal val platformClassNames =
     )
 
 private val platformMarkers = platformClassNames.map { it.replace('.', '/') + ".class" }
-private val LAUNCHER = platformMarkers.first()
+internal val LAUNCHER = platformMarkers.first()
 private const val COMMONS_MARKER = "org/junit/platform/commons/JUnitException.class"
+private const val CLASS_FILTER_MARKER = "org/junit/platform/commons/util/ClassFilter.class"
 private const val OPENTEST4J_MARKER = "org/opentest4j/AssertionFailedError.class"
 
 // A project's engines are built against its own Platform, so its jars win when it has the launcher (Gradle 8 projects
@@ -27,18 +28,25 @@ private const val OPENTEST4J_MARKER = "org/opentest4j/AssertionFailedError.class
 // project's engine API and commons still win when newer and of the bundled major version (opentest4j when newer, it
 // has its own version line): Jupiter calls the commons of its own release (5.11 needs 1.11's
 // ReflectionUtils.returnsPrimitiveVoid), and the bundled launcher runs on a newer commons of its line. Another major
-// version (JUnit 6) needs its own launcher. Matching by content, not by file name, because jars may be renamed or
-// repackaged.
+// version (JUnit 6) needs its own launcher. The bundled vintage engine (see projectClasspathFor) calls
+// util.ClassFilter, which commons 1.12 dropped, so such a commons stays out when that engine runs without Jupiter.
+// Matching by content, not by file name, because jars may be renamed or repackaged.
 internal fun engineClasspathFor(
     engineClasspath: List<Path>,
     project: List<Path>,
+    engines: List<String> = listOf(JUPITER_ENGINE),
 ): List<Path> {
     // The vintage engine runs project-side, if at all (see projectClasspathFor).
     val engine = engineClasspath.filterNot { it.holds(VINTAGE_MARKER) }
     val own = platformMarkers.associateWith { marker -> project.firstOrNull { it.holds(marker) } }
     val bundled = platformMarkers.associateWith { marker -> engine.firstOrNull { it.holds(marker) } }
     val commons = own[COMMONS_MARKER]
-    val newerCommons = commons.isNewerThan(bundled[COMMONS_MARKER]) && commons.sameMajorAs(bundled[COMMONS_MARKER])
+    val breaksVintage =
+        usesBundledVintage(engines, project) &&
+            JUPITER_ENGINE !in engines &&
+            commons?.holds(CLASS_FILTER_MARKER) == false
+    val newerCommons =
+        !breaksVintage && commons.isNewerThan(bundled[COMMONS_MARKER]) && commons.sameMajorAs(bundled[COMMONS_MARKER])
     val ownMarkers =
         when {
             own.getValue(LAUNCHER) != null -> platformMarkers
@@ -57,8 +65,9 @@ internal fun engineClasspathFor(
 internal fun childClasspathFor(
     engineClasspath: List<Path>,
     project: List<Path>,
+    engines: List<String>,
 ): List<Path> {
-    val engine = engineClasspathFor(engineClasspath, project)
+    val engine = engineClasspathFor(engineClasspath, project, engines)
     return engine + reflectClasspathFor(engine, project)
 }
 
@@ -99,30 +108,6 @@ private fun Path.implementationVersion(): String? =
     } else {
         null
     }
-
-internal const val VINTAGE_ENGINE = "junit-vintage"
-internal const val VINTAGE_ENGINE_CLASS = "org.junit.vintage.engine.VintageTestEngine"
-private val VINTAGE_MARKER = VINTAGE_ENGINE_CLASS.replace('.', '/') + ".class"
-
-// JUnit 4 builds (Android's included) usually have no Platform engine, so the vintage engine is supplied project-side,
-// where JUnit 4 is. A project's own copy wins: two engines with one id fail discovery. The bundled engine is built for
-// the bundled Platform, which the child runs unless the project has its own launcher (see engineClasspathFor); a newer
-// commons of the same major version of a project without launcher does not break it.
-internal fun projectClasspathFor(
-    engines: List<String>,
-    project: List<Path>,
-    engineClasspath: List<Path>,
-): List<Path> {
-    if (VINTAGE_ENGINE !in engines || project.any { it.holds(VINTAGE_MARKER) }) return project
-    require(project.none { it.holds(LAUNCHER) }) {
-        "The 'junit-vintage' engine is selected but the test runtime classpath has its own JUnit Platform and no " +
-            "vintage engine: add org.junit.vintage:junit-vintage-engine matching your JUnit Platform version to " +
-            "testRuntimeOnly"
-    }
-    val vintage = checkNotNull(engineClasspath.firstOrNull { it.holds(VINTAGE_MARKER) }) { "No $VINTAGE_MARKER" }
-    // A Path is Iterable<Path>, so plus(element) would add its name parts.
-    return project + listOf(vintage)
-}
 
 internal fun Path.holds(resource: String): Boolean =
     when {
