@@ -230,6 +230,10 @@ No. MutKt runs a variant's local unit tests (`src/test`, on the JVM, Robolectric
 
 An Android module starts `excludedClasses` with globs for the classes the build generates (R, BR, BuildConfig, Hilt, Dagger, view and data binding, Compose). The globs go by name, so a class of yours that fits one is skipped too: `**.R`, `**.BR` and `**.BuildConfig` match any class with that simple name, `**.*_*Factory` any class with an underscore that ends in `Factory`, and `**.databinding.*Binding*Impl` such a class in any `databinding` package. `excludedClasses = [...]` replaces the globs; [dsl.md](dsl.md#android-generated-classes) lists them all.
 
+## Gradle dependency locking or verification fails after applying the plugin
+
+A build that locks its dependencies (`dependencyLocking`, `gradle.lockfile`) or verifies them (`gradle/verification-metadata.xml`) rejects the plugin and its artifacts until they are recorded: the build fails with `Resolved 'io.github.rodrigotimoteo:mutkt-core:<version>' which is not part of the dependency lock state` or `Dependency verification failed for configuration 'classpath'`. This is Gradle's check, not MutKt's. Update the lock state (`./gradlew dependencies --write-locks`) and the verification metadata (`./gradlew --write-verification-metadata sha256 help`) once after adding the plugin, and again after each MutKt upgrade.
+
 ## Where are the reports, and why is there no output?
 
 `build/reports/mutkt/` of the project (of each module, on Android too) holds `mutation-report.html`, `mutation-report.json` (Stryker schema), `mutation-report.sarif` (SARIF 2.1.0), `mutation-report.md` (for a pull request comment) and `mutkt.txt`. An up-to-date run prints nothing: the reports from the last run are still there. `reports.console = false` keeps the summary out of the build log; the files are written on every run that gets past the baseline. A run whose baseline fails writes only `baseline-failures.txt` there ([flaky tests](#what-about-flaky-tests)).
