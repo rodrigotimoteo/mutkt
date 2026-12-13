@@ -40,7 +40,7 @@ private const val TMPDIR = "java.io.tmpdir"
  * Runs mutants in a pool of child JVMs (ADR 0008), at most `parallelism` at a time; each child serves one mutant
  * at a time and is reused. A child that times out is killed and replaced, which is what stops an endless loop.
  * A child that dies once the tests started is a kill by the mutant and is replaced (ADR 0002); one that dies
- * before, or cannot start, makes [run] throw with its exit code and last output lines.
+ * before (not for lack of memory), or cannot start, makes [run] throw with its exit code and last output lines.
  * [baseline] and [runIsolated] run on a new child, which then takes an idle one's place in the pool.
  * A child whose memory is past its limits after a run (a run's class loader stays reachable while a library thread or
  * static holds it) is replaced too. With Robolectric on the classpath no child is reused (see [hasRobolectric]).
@@ -274,7 +274,7 @@ public class ForkedTestExecutor(
                 }
             val jvmArgs =
                 (if (robolectric) robolectricJvmArgs() else emptyList()) +
-                    jvmLogArgs(settings.jvmArgs) +
+                    jvmLogArgs(settings.jvmArgs) + REPORT_OUT_OF_MEMORY +
                     kotestArgs +
                     listOfNotNull(tmpDir?.let { "-D$TMPDIR=$it" })
             val first = launchLogged.compareAndSet(false, true)

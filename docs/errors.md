@@ -12,7 +12,12 @@ MutKt defines no exit codes of its own: a failed task fails the build, and Gradl
 | Code 3 after an error in MutKt's own code | ERROR `Forked test JVM failed (exit code 3) while running a mutant: ...` |
 | A signal (code above 128, such as 137) | ERROR `killed by signal <n>` |
 | `OutOfMemoryError` (0.7.0) | ERROR `the test JVM ran out of memory` |
-| `OutOfMemoryError` with `-XX:+ExitOnOutOfMemoryError` | KILLED, `JVM exit 3`: the JVM exits before MutKt sees the error, so remove that flag from the Test task for MutKt runs |
+
+An `OutOfMemoryError` reads the same before or after the tests start (0.7.0); a child that served earlier mutants runs that mutant once more on a fresh one first. A Test task's `-XX:+ExitOnOutOfMemoryError` and `-XX:+CrashOnOutOfMemoryError` are turned off in child JVMs (0.7.0), since either ends the JVM before MutKt sees the error.
+
+`-XX:OnOutOfMemoryError=<cmd>` stays in place: the child runs the command at its first `OutOfMemoryError`, even one a test catches. A command that kills the JVM, such as `kill -9 %p`, reads as ERROR `killed by signal <n>`; remove the flag from the Test task for MutKt runs to get the results above.
+
+Code 117 is the status of a child too short of memory to report it, so a `System.exit(117)` or `halt(117)`, before or after the tests start, also reads as `the test JVM ran out of memory`.
 
 Details: [what counts as killed](faq.md#what-counts-as-killed).
 
