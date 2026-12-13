@@ -75,14 +75,14 @@ public class RunMutationAnalysis(
             RunExtras(
                 config.since?.ref,
                 scope.notChanged,
-                generator.skipped,
+                generator.skippedIn(targets.mapTo(HashSet()) { it.name }),
                 scope.sample,
                 scope.sampledOut,
                 config.describe(classes),
             )
         if (mutants.isEmpty()) {
             if (targets.isNotEmpty()) {
-                onWarning(noMutants(targets.size, filters.includes.isNotEmpty()))
+                onWarning(noMutants(scope, config.since?.ref, filters.includes.isNotEmpty()))
             }
             return extra.report(writer, emptyList(), omitted, null, bound, unmutated)
         }

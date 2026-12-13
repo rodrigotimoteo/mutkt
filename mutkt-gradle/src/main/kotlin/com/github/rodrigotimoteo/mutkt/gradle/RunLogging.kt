@@ -21,6 +21,7 @@ internal fun RunMutationAnalysis.runLogged(
             onMutants = progress::start,
             progress = progress::finished,
         )
+    progress.end()
     skippedClassesLine(skippedClasses())?.let(logger::warn)
     return report
 }

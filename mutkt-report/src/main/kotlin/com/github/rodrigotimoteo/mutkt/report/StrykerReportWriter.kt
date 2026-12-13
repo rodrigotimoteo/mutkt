@@ -16,6 +16,8 @@ public class StrykerReportWriter(
     override fun write(report: MutationReport) {
         val text = renderJson(strykerReport(report, sources))
         json.append(text).append('\n')
-        html.append(htmlPage(text))
+        // The viewer lists every copy of an inline site apart, so the page alone says how the site fared as a whole.
+        val notes = inlineNotes(report.results)
+        html.append(htmlPage(if (notes.isEmpty()) text else renderJson(strykerReport(report, sources, notes))))
     }
 }

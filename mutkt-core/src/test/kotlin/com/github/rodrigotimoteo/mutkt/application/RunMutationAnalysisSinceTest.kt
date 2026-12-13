@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.application
 
+import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import com.github.rodrigotimoteo.mutkt.domain.UnmutatedClass
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -10,21 +11,24 @@ class RunMutationAnalysisSinceTest {
     private val writer = RecordingWriter()
     private val executor = FakeExecutor()
     private val seen = mutableListOf<Pair<String, String>>()
+    private lateinit var generator: FakeGenerator
 
     private fun analysis(
         classes: List<String>,
         changedFiles: Set<String>,
         unplaced: Set<String> = emptySet(),
         history: HistoryReuse? = null,
+        mutants: List<Mutant> = classes.map { mutant(it) } + mutant("a.Bar", ordinal = 1),
     ): RunMutationAnalysis {
         val scope =
             ChangeScope("origin/master") { cls, file ->
                 seen += cls to file
                 file in changedFiles
             }
+        generator = FakeGenerator(mutants, unplaced = unplaced)
         return RunMutationAnalysis(
             FakeClassSource(classes.map(::classFile)),
-            FakeGenerator(classes.map { mutant(it) } + mutant("a.Bar", ordinal = 1), unplaced = unplaced),
+            generator,
             FakeInstrumenter(),
             executor,
             writer,
@@ -49,6 +53,24 @@ class RunMutationAnalysisSinceTest {
         analysis(listOf("a.Foo", "a.Bar"), setOf("Foo.kt")).run()
 
         assertEquals(setOf("a.Foo" to "Foo.kt", "a.Bar" to "Bar.kt"), seen.toSet())
+    }
+
+    @Test
+    fun `skipped sites are counted in the changed classes only`() {
+        analysis(listOf("a.Foo", "a.Bar", "a.Baz"), setOf("Bar.kt")).run()
+
+        assertEquals(listOf(setOf("a.Bar")), generator.counted.toList())
+    }
+
+    @Test
+    fun `the warning for no mutant counts the matched classes and the changed ones apart`() {
+        val warnings = mutableListOf<String>()
+
+        analysis(listOf("a.Foo", "a.Bar", "a.Baz"), setOf("Bar.kt"), mutants = emptyList())
+            .run(onWarning = warnings::add)
+
+        val expected = "The module has 3 classes, but none of the 1 changed since origin/master produced a mutant:"
+        assertEquals(expected, warnings.single().substringBefore(" they are"))
     }
 
     @Test

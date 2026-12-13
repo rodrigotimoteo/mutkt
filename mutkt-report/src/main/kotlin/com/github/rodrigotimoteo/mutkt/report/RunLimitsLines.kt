@@ -30,3 +30,12 @@ internal fun budgetLine(
     return "Time budget of $limit spent: ${report.results.size} of ${report.results.size + budget.notEvaluated} " +
         "mutants evaluated"
 }
+
+// What makes the score one of a part of the mutants.
+internal fun partialLines(report: MutationReport): List<String> =
+    listOfNotNull(
+        report.sample?.let { sampleLine(report, it) },
+        sampledOutLine(report),
+        report.budget?.takeIf { it.notEvaluated > 0 }?.let { budgetLine(report, it) },
+        report.since?.let { "Classes not changed since $it: ${report.notChanged}" },
+    )

@@ -88,6 +88,7 @@ class RunInfoReportTest {
                 .also {
                     MarkdownReportWriter(
                         it,
+                        FakeSourceLookup(emptyMap()),
                     ).write(MutationReport(results, info = info))
                 }.toString()
 

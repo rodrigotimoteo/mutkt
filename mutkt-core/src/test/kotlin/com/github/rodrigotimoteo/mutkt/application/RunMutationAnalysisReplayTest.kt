@@ -19,12 +19,14 @@ class RunMutationAnalysisReplayTest {
             mutant("a.Bar"),
         )
 
+    private val generator = FakeGenerator(found)
+
     private fun run(
         ids: Set<String>,
         filters: ClassFilters = ClassFilters(),
     ) = RunMutationAnalysis(
         FakeClassSource(listOf("a.Foo", "a.Bar", "a.Empty").map(::classFile)),
-        FakeGenerator(found),
+        generator,
         instrumenter,
         executor,
         RecordingWriter(),
@@ -38,6 +40,13 @@ class RunMutationAnalysisReplayTest {
         assertEquals(listOf(found[1]), report.results.map { it.mutant })
         assertEquals(listOf(found[1]), instrumenter.calls.single().second)
         assertEquals(emptyList<UnmutatedClass>(), report.unmutated)
+    }
+
+    @Test
+    fun `skipped sites are counted in the classes of the named mutants only`() {
+        run(setOf("${found[1].id}"))
+
+        assertEquals(listOf(setOf("a.Foo")), generator.counted.toList())
     }
 
     @Test
