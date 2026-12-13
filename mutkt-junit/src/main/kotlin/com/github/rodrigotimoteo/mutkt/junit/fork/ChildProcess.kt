@@ -47,8 +47,9 @@ internal class ChildProcess private constructor(
      * Sends [request]. Silence for [prepareMillis] before the child reports Started throws [PreparationStalled] (a
      * stuck child is not a detection); silence for [timeoutMillis] + [graceMillis] after it is a [Outcome.Timeout] of
      * [timeoutMillis].
-     * A child that dies before Started throws; one that dies after it was killed by the mutant ([Outcome.Killed]),
-     * unless it reported a failure of its own ([ForkReply.Failed]), which throws.
+     * A child that dies before Started throws, unless it ran out of memory ([EXIT_OUT_OF_MEMORY], answered like
+     * [ForkReply.OutOfMemory]); one that dies after it was killed by the mutant ([Outcome.Killed]), unless it reported
+     * a failure of its own ([ForkReply.Failed]), which throws.
      */
     fun exchange(
         request: ForkRequest,
@@ -81,7 +82,9 @@ internal class ChildProcess private constructor(
                 }
             }
         } catch (e: IOException) {
-            throw failure(context, e)
+            val code = awaitExit()
+            if (code != EXIT_OUT_OF_MEMORY) throw failure(context, e, code)
+            ForkReply.OutOfMemory.asResult(context, request)
         } catch (e: ForkProtocolException) {
             throw failure(context, e)
         }

@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- A reused test JVM no longer keeps the last run's classes loaded through its system class loader, which could start a new JVM for later kills without need ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-counts-as-killed)).
+- A Test task with `-XX:+ExitOnOutOfMemoryError` or `-XX:+CrashOnOutOfMemoryError` no longer changes how a mutant that runs out of memory is reported ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
+- A test JVM that runs out of memory before the tests start is reported as out of memory instead of exit code 117 ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
+
 ## [0.7.0-rc.1] - 2026-12-13
 
 ### Added
