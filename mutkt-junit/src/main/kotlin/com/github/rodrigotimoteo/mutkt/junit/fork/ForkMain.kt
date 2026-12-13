@@ -12,7 +12,10 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.FileDescriptor
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.PrintStream
 import java.net.InetAddress
 import java.net.Socket
 import java.nio.file.Files
@@ -38,6 +41,7 @@ private const val MAX_SUMMARY = 1_000
 @Suppress("TooGenericExceptionCaught")
 internal fun main(args: Array<String>) {
     exitWithParent()
+    subclassStandardStreams()
     var frames: DataOutputStream? = null
     val status =
         try {
@@ -80,6 +84,17 @@ private fun exitWithParent() =
             Runtime.getRuntime().halt(EXIT_ORPHANED)
         }
     }
+
+// Under Gradle's test task both are subclasses of PrintStream, and a library can tell the two apart: Rhino's class
+// shutter can hide java.io.PrintStream from scripts.
+private fun subclassStandardStreams() {
+    System.setOut(subclassStream(FileDescriptor.out))
+    System.setErr(subclassStream(FileDescriptor.err))
+}
+
+// Unbuffered, so a partial line is out before the child is killed; in the default charset, as Gradle's test worker.
+private fun subclassStream(descriptor: FileDescriptor): PrintStream =
+    object : PrintStream(FileOutputStream(descriptor)) {}
 
 private fun serve(
     startup: ForkStartup,

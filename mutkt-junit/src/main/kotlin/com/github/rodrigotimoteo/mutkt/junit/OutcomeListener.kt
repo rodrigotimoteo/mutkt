@@ -106,14 +106,16 @@ internal class OutcomeListener(
     }
 }
 
-// The outcome of a run without a failure. The baseline counts its aborted tests apart (an empty [aborted] here), as its
-// outcome only says whether the suite is green.
+// The outcome of a run without a failure. The baseline counts its aborted tests apart (an empty [aborted] here) and
+// passes no [planned], as its outcome only says whether the suite is green. A mutant run that had tests [planned] and
+// started none had them all skipped or disabled.
 internal fun unfailed(
     started: Int,
     aborted: Map<String, Int>,
+    planned: Boolean,
 ): Outcome =
     when {
-        aborted.isNotEmpty() -> Outcome.Aborted(aborted.toMap(), started > 0)
+        aborted.isNotEmpty() || started == 0 && planned -> Outcome.Aborted(aborted.toMap(), started > 0)
         started == 0 -> Outcome.NoTests
         else -> Outcome.Survived
     }

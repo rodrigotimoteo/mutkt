@@ -21,8 +21,13 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - Under `since`, the warning for no mutant counts every class `targetClasses` matched, not only the changed ones ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#class-globs)).
 - `junit-vintage` beside another engine on a JUnit Platform too new for MutKt's vintage engine fails with the dependency to add instead of a linkage error ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#junit-platform-version)).
 - A `since` run that git refuses, such as for dubious ownership, shows git's own message ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
+- `timeBudgetMinutes` also stops TIMEOUT reruns and kill confirmations once spent, counting those mutants as not evaluated ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
+- The progress line keeps coming while no mutant finishes ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
+- A test that fails by a time limit only while other mutants run no longer counts as a kill ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-about-flaky-tests)).
+- A mutant that makes every selected test skip is SURVIVED, or, when the baseline already skipped tests of those classes, stays NO_COVERAGE and names the classes that reach it ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-is-code-a-passing-test-calls-no_coverage)).
+- A probe set by a background thread is far less likely to be lost, which could leave a reached class looking unreached ([coverage](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/coverage.md)).
+- `System.out` and `System.err` in test JVMs are subclasses of `PrintStream`, as under Gradle, so libraries such as Rhino behave as in the `test` task ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
 - A run stopped by `timeBudgetMinutes` ends with a progress line of the final counts ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
-- A mutant that makes its covering test class skip every test (`assumeTrue` in `@BeforeAll`) keeps those classes and says they reach it, instead of "No test ran this code" ([json-schema](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/json-schema.md#statusreason)).
 - A sampled run that reaches no sampled mutant warns that `samplePercent` may have left out every mutant a test reaches ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
 
 ## [0.7.0-rc.1] - 2026-12-13

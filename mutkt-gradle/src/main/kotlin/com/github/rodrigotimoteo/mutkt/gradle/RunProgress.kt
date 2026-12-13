@@ -13,9 +13,9 @@ private val LIVE_INTERVAL = 15.seconds
 private const val PERCENT = 100
 private const val STEP_DIVISOR = 20
 
-// Plain lines, no cursor control, so a CI log stays readable. [live] gets a line about every 15 s or 5% of the
-// mutants and a last one, even when the run ends early; [classDone] one when the last mutant of a class finishes.
-// Called on one thread.
+// Plain lines, no cursor control, so a CI log stays readable. [live] gets a line about every 15 s (also while no
+// mutant finishes) or 5% of the mutants and a last one, even when the run ends early; [classDone] one when the last
+// mutant of a class finishes. Called on one thread.
 internal class RunProgress(
     private val nanoTime: () -> Long,
     private val live: (String) -> Unit,
@@ -50,6 +50,14 @@ internal class RunProgress(
         }
     }
 
+    // Long runs and confirmations finish no mutant for a while: the line is repeated, so the run reads as alive.
+    fun waiting() {
+        val now = nanoTime()
+        if ((now - lastLine).nanoseconds < LIVE_INTERVAL) return
+        lastLine = now
+        live(liveLine((now - started).nanoseconds))
+    }
+
     // A time budget ends the run before the last mutant, so the counts are given once more.
     fun end() {
         if (results.size < total) live(liveLine((nanoTime() - started).nanoseconds, stopped = true))
@@ -72,7 +80,7 @@ internal class RunProgress(
             ).joinToString(" ") { (label, status) -> "$label ${counts[status] ?: 0}" }
         val left =
             when {
-                done == total -> ""
+                done == total || done == 0 -> ""
                 stopped -> ", time budget spent"
                 else -> ", about ${(elapsed / done * (total - done)).approximate()} left"
             }

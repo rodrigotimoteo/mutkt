@@ -55,6 +55,28 @@ class JUnitTestExecutorCoverageTest {
         assertEquals(listOf("ATest" to setOf("Calc"), "BTest" to setOf("Calc"), "CTest" to setOf()), reached)
     }
 
+    // The limit docs/faq.md states: a cache a test filled hides the code from the tests that read it later.
+    @Test
+    fun `code a cache runs once is attributed to the first test only, which alone lets its mutant survive`() {
+        val fixture =
+            coverageFixture(
+                "object Sums { private var sum: Int? = null\n" +
+                    "fun get() = sum ?: Calc().add(2, 3).also { sum = it } }\n" +
+                    "class ATest { @Test fun warms() { Sums.get() } }\n" +
+                    "class BTest { @Test fun checks() { assertEquals(5, Sums.get()) } }",
+            )
+        val executor =
+            JUnitTestExecutor(fixture.project, fixture.tests, runtimeJars()).also { executors += it }
+        val coverage = executor.baseline(deadline, fixture.instrumented).coverage!!
+        assertEquals(listOf("ATest"), coverage.tests.filter { ADD in it.hits }.map { it.test.className })
+
+        val wrong = mutantBytes("class Calc { fun add(a: Int, b: Int) = a - b\nfun sub(a: Int, b: Int) = a - b }")
+        val alone = executor.run(mutantOf(), wrong, deadline, listOf(method("ATest", "warms")))
+        val checked = executor.run(mutantOf(), wrong, deadline, listOf(TestId("BTest")))
+        assertEquals(Outcome.Survived, alone)
+        assertKilledBy("BTest.checks", checked)
+    }
+
     @Test
     fun `a probe reached outside any test method belongs to its class`() {
         val test =

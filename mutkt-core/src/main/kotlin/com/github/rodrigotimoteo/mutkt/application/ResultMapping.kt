@@ -58,6 +58,8 @@ internal fun untested(
         MutantResult(mutant, MutantStatus.ERROR, reason, coveredBy = emptyList())
     }
 
+internal const val SKIPPED_EVERY_TEST: String = "Every test selected for this mutant was skipped or disabled"
+
 private const val LEFT_OUT_ONLY = "reached only by test classes left out after failing in the baseline"
 
 internal fun Selection.covering(): List<String>? = if (whole) null else tests?.map { it.className }?.distinct()
@@ -92,11 +94,15 @@ internal fun Outcome.toResult(
             MutantResult(mutant, MutantStatus.KILLED, discoveryFailure, by, covering, kind)
         Outcome.Survived -> MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = covering)
         Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, timeoutReason, coveredBy = covering)
+        // NoTests is a test class standing in for the mutated class, or a selection without tests: nothing reaches it.
         Outcome.NoTests -> MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList())
         is Outcome.Aborted -> {
-            // Without a started test nothing checked the mutant, but its covering classes still reach it.
-            val status = if (ran) MutantStatus.SURVIVED else MutantStatus.NO_COVERAGE
-            MutantResult(mutant, status, coveredBy = covering, aborted = tests)
+            // Without a started test nothing checked the mutant. The mutant itself skipped them unless the baseline
+            // already cut a covering class short, which leaves the code untested.
+            val skippedByMutant = !ran && !selection.cutShort
+            val status = if (ran || skippedByMutant) MutantStatus.SURVIVED else MutantStatus.NO_COVERAGE
+            val detail = SKIPPED_EVERY_TEST.takeIf { skippedByMutant }
+            MutantResult(mutant, status, detail, coveredBy = covering, aborted = tests)
         }
         is Outcome.LoadError -> MutantResult(mutant, MutantStatus.ERROR, cause(message), coveredBy = covering)
     }
