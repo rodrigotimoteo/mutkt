@@ -4,6 +4,17 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- Survivors in the copies of a project inline function are grouped by site in the console and Markdown reports and only noted on each copy in the HTML report, while the score still counts each copy ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
+- The `MarkdownReportWriter` constructor now also takes a `SourceLookup`, which names the files of survivors ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
+
+### Fixed
+
+- `mutation-report.md` says when its score covers only a part of the mutants (sampling, time budget, `since`), as the console summary does ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
+- The console and Markdown survivor lists name a file by the same path as the HTML and JSON reports ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#console-summary)).
+- `@SuppressMutations` on a project inline function now reaches its copies in callers ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
+
 ## [0.7.0-rc.1] - 2026-12-13
 
 ### Added

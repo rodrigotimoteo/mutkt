@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.report
 
 import com.github.rodrigotimoteo.mutkt.application.port.SourceLookup
+import com.github.rodrigotimoteo.mutkt.domain.MutantId
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
@@ -10,10 +11,14 @@ private const val SCHEMA_VERSION = "2"
 private const val HIGH_THRESHOLD = 80
 private const val LOW_THRESHOLD = 60
 
-/** The report as a mutation-testing-elements document (schema version 2), ready for [renderJson]. */
+/**
+ * The report as a mutation-testing-elements document (schema version 2), ready for [renderJson]; [notes] ends the
+ * statusReason of the mutants it names.
+ */
 internal fun strykerReport(
     report: MutationReport,
     sources: SourceLookup,
+    notes: Map<MutantId, String> = emptyMap(),
 ): Map<String, Any?> =
     buildMap {
         val keys = reportKeys(sources)
@@ -22,7 +27,7 @@ internal fun strykerReport(
         // The schema leaves config free-form; this keeps the status counts, the cap omission, sampling, the time
         // budget, timeoutMs, a capped deadline and the results reused from history visible outside the console summary.
         put("config", config(report, keys))
-        put("files", files(report, sources, keys))
+        put("files", files(report, sources, keys, notes))
         testFiles(report).takeIf { it.isNotEmpty() }?.let { put("testFiles", it) }
     }
 
@@ -76,12 +81,13 @@ private fun files(
     report: MutationReport,
     sources: SourceLookup,
     keys: ReportKeys,
+    notes: Map<MutantId, String>,
 ): Map<String, Any?> {
     val mutated =
         report.results
             .groupBy { keys(it.mutant.className, it.mutant.sourceFile) }
             .mapValues { (_, results) ->
-                results.first().mutant.let { fileEntry(it.className, it.sourceFile, results, sources) }
+                results.first().mutant.let { fileEntry(it.className, it.sourceFile, results, sources, notes) }
             }
     val unmutated =
         report.unmutated
@@ -98,6 +104,7 @@ private fun fileEntry(
     sourceFile: String?,
     results: List<MutantResult>,
     sources: SourceLookup,
+    notes: Map<MutantId, String> = emptyMap(),
 ): Map<String, Any?> {
     val source = sources.sourceText(className, sourceFile).orEmpty()
     val lines = source.split('\n')
@@ -109,7 +116,7 @@ private fun fileEntry(
         "source" to source,
         "mutants" to
             sorted.zip(occurrences(sorted)) { result, occurrence ->
-                mutant(result, lines, occurrence, result.mutant.line in reached)
+                mutant(result, lines, occurrence, result.mutant.line in reached, notes[result.mutant.id])
             },
     )
 }
@@ -143,6 +150,7 @@ private fun mutant(
     lines: List<String>,
     occurrence: String,
     lineReached: Boolean,
+    note: String?,
 ): Map<String, Any?> {
     val mutant = result.mutant
     return buildMap {
@@ -153,7 +161,8 @@ private fun mutant(
         put("status", status(result.status))
         // The viewer shows statusReason with the mutant, so the change and a survivor's hint land there. No
         // "replacement": the viewer puts it in place of the location, here the whole line.
-        statusReason(result, changePhrase(mutant), lineReached)?.let { put("statusReason", it) }
+        val reason = listOfNotNull(statusReason(result, changePhrase(mutant), lineReached), note)
+        if (reason.isNotEmpty()) put("statusReason", reason.joinToString(" "))
         result.killedBy?.let { put("killedBy", listOf(it)) }
         result.coveredBy?.let { put("coveredBy", it) }
     }

@@ -143,7 +143,7 @@ private fun MutKtTask.reportWriter(
             ConsoleReportWriter(texts.summary, lookup, excludedTestClasses(tests)),
             StrykerReportWriter(texts.json, texts.html, lookup),
             SarifReportWriter(texts.sarif, BuildInfo.read().version, paths),
-            MarkdownReportWriter(texts.markdown),
+            MarkdownReportWriter(texts.markdown, lookup),
             GithubAnnotationWriter(texts.annotations, paths),
         )
     return object : ReportWriter {

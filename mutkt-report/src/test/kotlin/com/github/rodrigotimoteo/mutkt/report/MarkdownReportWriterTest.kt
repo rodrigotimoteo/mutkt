@@ -6,19 +6,24 @@ import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
 import com.github.rodrigotimoteo.mutkt.domain.OperatorId
+import com.github.rodrigotimoteo.mutkt.domain.Sample
+import com.github.rodrigotimoteo.mutkt.domain.SampledOutClass
+import com.github.rodrigotimoteo.mutkt.domain.TimeBudget
+import com.github.rodrigotimoteo.mutkt.testing.FakeSourceLookup
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.minutes
 
 class MarkdownReportWriterTest {
     @TempDir
     lateinit var dir: Path
 
     private fun render(report: MutationReport): String =
-        StringBuilder().also { MarkdownReportWriter(it).write(report) }.toString()
+        StringBuilder().also { MarkdownReportWriter(it, FakeSourceLookup()).write(report) }.toString()
 
     private fun survivor(
         file: String,
@@ -59,10 +64,32 @@ class MarkdownReportWriterTest {
             - line 7 · negate-conditionals · `if_icmple -> if_icmpgt` · covered by `demo.MaxTest`, `demo.CalcTest`
             - line 99 · arithmetic · `Line past the end of the source` · covered by the whole suite
 
-            #### `demo.Other` (1 survivor)
+            #### `demo/Other` (1 survivor)
 
             - no line · arithmetic · `No debug info` · covered by the whole suite
             """.trimIndent() + "\n",
+            render(report),
+        )
+    }
+
+    @Test
+    fun `a partial score says what it left out, as the console summary does`() {
+        val report =
+            MutationReport(
+                listOf(survivor("A.kt", 1)),
+                sample = Sample(0.2, 8),
+                budget = TimeBudget(20.minutes, 3),
+                sampledOut = listOf(SampledOutClass("demo.B", "B.kt", 1)),
+                since = "origin/main",
+                notChanged = 41,
+            )
+
+        assertTrue(
+            "Score: **0.0%** (8 mutants left out by sampling)\n\n" +
+                "Sample: 20% of 12 mutants\n\n" +
+                "Classes with every mutant sampled out: 1\n\n" +
+                "Time budget of 20 min spent: 1 of 4 mutants evaluated\n\n" +
+                "Classes not changed since origin/main: 41\n" in render(report),
             render(report),
         )
     }
