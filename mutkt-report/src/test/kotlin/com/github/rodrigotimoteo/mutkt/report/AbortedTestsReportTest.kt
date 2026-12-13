@@ -45,6 +45,22 @@ class AbortedTestsReportTest {
     }
 
     @Test
+    fun `a class that reaches the mutant but was cut short is named, not called absent`() {
+        val cutShort =
+            MutantResult(
+                mutant,
+                MutantStatus.NO_COVERAGE,
+                coveredBy = listOf("a.FooTest"),
+                aborted = mapOf("a.FooTest" to 2),
+            )
+
+        assertEquals(
+            "a.FooTest reaches this code, but no test started against the mutant; 2 tests skipped (assumption failed)",
+            statusReason(cutShort, "d", true),
+        )
+    }
+
+    @Test
     fun `the console counts the baseline's skipped tests and marks the survivors they cover`() {
         val text = console(MutationReport(listOf(survivor(mapOf("a.FooTest" to 2))), baselineAborted = 3))
 

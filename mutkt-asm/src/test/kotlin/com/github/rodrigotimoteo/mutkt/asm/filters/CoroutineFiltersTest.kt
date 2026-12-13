@@ -152,6 +152,33 @@ class CoroutineFiltersTest {
         assertEquals(listOf("ifeq -> ifne", "isub -> iadd"), defaultSites("Owner", "work"))
     }
 
+    // kotlinc's own re-read of a Boolean local compiles to the same bytecode, so neither can be left out.
+    @Test
+    fun `an if that turns a Boolean local into a value is user code, in a launch or flow body too`() {
+        val written =
+            compileKotlin(
+                """
+                import kotlinx.coroutines.flow.flow
+                import kotlinx.coroutines.launch
+                import kotlinx.coroutines.runBlocking
+                import kotlinx.coroutines.yield
+
+                var count = 0
+                suspend fun flag(): Boolean { yield(); return true }
+                suspend fun counted() { val ok = flag(); count += if (ok) 1 else 0 }
+                suspend fun bit(): Int { val on = flag(); val bit = if (on) 1 else 0; return bit }
+                suspend fun same(): String { val on = flag(); return listOf(if (on) true else false).toString() }
+                fun launched() = runBlocking { launch { val ok = flag(); count += if (ok) 1 else 0 } }
+                fun flowed() = flow { val ok = flag(); emit(if (ok) 1 else 0) }
+                """.trimIndent(),
+                inheritClassPath = true,
+            )
+
+        val lines = written.values.flatMap { discover(it, NegateConditionalsOperator) }.mapNotNull { it.line }
+
+        assertEquals(listOf(8, 9, 10, 11, 12), lines.sorted())
+    }
+
     @Test
     fun `ordinals index the filtered sites in discover and mutate`() {
         val site = discover(file, NegateConditionalsOperator).single { it.methodName == "twice" }

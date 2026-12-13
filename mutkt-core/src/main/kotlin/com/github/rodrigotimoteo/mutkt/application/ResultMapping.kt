@@ -13,14 +13,19 @@ private const val OUTPUT_MARKER = ". Last output:"
 internal fun List<Keyed>.withBaselineAborts(baseline: GreenBaseline) =
     map { it.copy(result = it.result.withBaselineAborts(baseline)) }
 
-// A test cut short by a failed assumption checked nothing, so a result it could have changed counts it: a survivor
-// those of its covering classes, an uncovered mutant all, but only without coverage, which otherwise already tells that
-// no test reached it.
+// A test cut short by a failed assumption checked nothing, so a result it could have changed counts it: those of the
+// covering classes, or all when they are unknown. Coverage saying no test reaches a mutant already tells the story.
 internal fun MutantResult.withBaselineAborts(baseline: GreenBaseline): MutantResult {
     val all = baseline.aborted
+    val covering = coveredBy?.let { classes -> all.filterKeys { it in classes } } ?: all
     return when (status) {
-        MutantStatus.SURVIVED -> counting(coveredBy?.let { covering -> all.filterKeys { it in covering } } ?: all)
-        MutantStatus.NO_COVERAGE -> if (baseline.coverage == null) counting(all) else copy(aborted = emptyMap())
+        MutantStatus.SURVIVED -> counting(covering)
+        MutantStatus.NO_COVERAGE ->
+            when {
+                baseline.coverage == null -> counting(all)
+                coveredBy?.isEmpty() == true -> copy(aborted = emptyMap())
+                else -> counting(covering)
+            }
         else -> this
     }
 }
@@ -88,12 +93,11 @@ internal fun Outcome.toResult(
         Outcome.Survived -> MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = covering)
         Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, timeoutReason, coveredBy = covering)
         Outcome.NoTests -> MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList())
-        is Outcome.Aborted ->
-            if (ran) {
-                MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = covering, aborted = tests)
-            } else {
-                MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList(), aborted = tests)
-            }
+        is Outcome.Aborted -> {
+            // Without a started test nothing checked the mutant, but its covering classes still reach it.
+            val status = if (ran) MutantStatus.SURVIVED else MutantStatus.NO_COVERAGE
+            MutantResult(mutant, status, coveredBy = covering, aborted = tests)
+        }
         is Outcome.LoadError -> MutantResult(mutant, MutantStatus.ERROR, cause(message), coveredBy = covering)
     }
 }

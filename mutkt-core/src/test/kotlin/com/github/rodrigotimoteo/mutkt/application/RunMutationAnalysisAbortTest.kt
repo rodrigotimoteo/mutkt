@@ -2,6 +2,9 @@ package com.github.rodrigotimoteo.mutkt.application
 
 import com.github.rodrigotimoteo.mutkt.application.port.Coverage
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
+import com.github.rodrigotimoteo.mutkt.application.port.Probe
+import com.github.rodrigotimoteo.mutkt.application.port.TestCoverage
+import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
@@ -18,7 +21,9 @@ class RunMutationAnalysisAbortTest {
     private fun run(
         outcome: Outcome,
         baselineAborted: Map<String, Int> = emptyMap(),
+        coverage: Coverage? = null,
     ): MutationReport {
+        val probe = Probe(m.className, 0)
         val fingerprint =
             RunFingerprint(
                 "0.5.0",
@@ -39,8 +44,8 @@ class RunMutationAnalysisAbortTest {
         return RunMutationAnalysis(
             FakeClassSource(listOf(classFile(m.className))),
             FakeGenerator(listOf(m)),
-            FakeInstrumenter(),
-            FakeExecutor(baselineAborted = baselineAborted, behavior = { outcome }),
+            FakeInstrumenter(mapOf(m.id to probe)),
+            FakeExecutor(coverage = coverage, baselineAborted = baselineAborted, behavior = { outcome }),
             RecordingWriter(),
             AnalysisConfig(ClassFilters(), TimeoutSetting(7.seconds), 1),
             HistoryReuse(history, fingerprint, FakeClassSource(emptyList()), emptyMap()),
@@ -68,7 +73,18 @@ class RunMutationAnalysisAbortTest {
         val result = run(Outcome.Aborted(mapOf("a.ATest" to 2), ran = false)).results.single()
 
         assertEquals(MutantStatus.NO_COVERAGE to mapOf("a.ATest" to 2), result.status to result.aborted)
-        assertEquals(emptyList<String>(), result.coveredBy)
+        assertEquals(null, result.coveredBy)
+    }
+
+    @Test
+    fun `a covered mutant whose class is cut short before it starts keeps its covering classes and the count`() {
+        val reached = TestCoverage(TestId("a.ATest"), setOf(Probe(m.className, 0)), 1.seconds)
+        val coverage = Coverage(listOf(reached), emptySet())
+
+        val result = run(Outcome.Aborted(mapOf("a.ATest" to 2), ran = false), coverage = coverage).results.single()
+
+        assertEquals(MutantStatus.NO_COVERAGE to mapOf("a.ATest" to 2), result.status to result.aborted)
+        assertEquals(listOf("a.ATest"), result.coveredBy)
     }
 
     private fun kept() =

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- A mutant that makes its covering test class skip every test (`assumeTrue` in `@BeforeAll`) keeps those classes and says they reach it, instead of "No test ran this code" ([json-schema](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/json-schema.md#statusreason)).
+- A sampled run that reaches no sampled mutant warns that `samplePercent` may have left out every mutant a test reaches ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
+
 ## [0.7.0-rc.1] - 2026-12-13
 
 ### Added
