@@ -20,7 +20,8 @@ private class Plan(
     val byId: Map<MutantId, Planned>,
     val hierarchy: Hierarchy,
     val templates: InlineTemplates,
-    val skips: SkippedSites,
+    // By target class name.
+    val skips: Map<String, SkippedSites>,
     val skippedClasses: List<String>,
 )
 
@@ -32,7 +33,7 @@ private class Plan(
  * Suppression names are validated against the full catalog, not the enabled subset.
  *
  * Sites that only serve logging are dropped (see [LogOnlyFilter]); [logFunctions] adds to the default list of loggers.
- * [skipped] counts the sites the noise filters and skip rules dropped, by rule.
+ * [skippedIn] counts the sites the noise filters and skip rules dropped, by rule.
  *
  * [discover] applies every site eagerly (it drops mutants that change nothing), so a broken operator fails the run
  * before any test executes. A class whose frames need a type that neither [classpath] nor
@@ -81,10 +82,10 @@ public class AsmMutantGenerator internal constructor(
                 Operators.all.map { it.id },
             )
         val logs = LogOnlyFilter(logFunctions)
-        val skips = SkippedSites()
+        val skips = targets.associate { it.name to SkippedSites() }
         val results =
             targets.sortedBy { it.name }.map {
-                it.name to plannedOrSkipped(it, hierarchy, templates, suppressions, logs, skips)
+                it.name to plannedOrSkipped(it, hierarchy, templates, suppressions, logs, skips.getValue(it.name))
             }
         val skippedClasses = results.filter { it.second == null }.map { it.first }
         check(targets.isEmpty() || skippedClasses.size < targets.size) {
@@ -106,7 +107,15 @@ public class AsmMutantGenerator internal constructor(
         return mutate(planned.original, planned.operator, planned.found, current.hierarchy, current.templates)
     }
 
-    override val skipped: Map<String, Int> get() = plan?.skips?.byRule().orEmpty()
+    override fun skippedIn(classNames: Set<String>): Map<String, Int> {
+        val total = SkippedSites()
+        plan
+            ?.skips
+            ?.filterKeys(classNames::contains)
+            ?.values
+            ?.forEach(total::addAll)
+        return total.byRule()
+    }
 
     // A copy kotlinc regenerated for an inline function names the library's file, or none, so it has no place in the
     // project's files; its mutants are attributed by the SMAP and a template has none.
@@ -208,22 +217,22 @@ public class AsmMutantGenerator internal constructor(
             skip(e)
         }
     }
+}
 
-    private fun mutantOf(
-        op: Operator,
-        found: Found,
-    ): Mutant {
-        val className = found.className.replace('/', '.')
-        return Mutant(
-            id = MutantId(op.id, className, found.methodName, found.descriptor, found.ordinal),
-            operator = op.id,
-            className = className,
-            methodName = found.methodName,
-            methodDescriptor = found.descriptor,
-            line = found.line,
-            description = found.description,
-            sourceFile = found.sourceFile,
-            inlined = found.inlined,
-        )
-    }
+private fun mutantOf(
+    op: Operator,
+    found: Found,
+): Mutant {
+    val className = found.className.replace('/', '.')
+    return Mutant(
+        id = MutantId(op.id, className, found.methodName, found.descriptor, found.ordinal),
+        operator = op.id,
+        className = className,
+        methodName = found.methodName,
+        methodDescriptor = found.descriptor,
+        line = found.line,
+        description = found.description,
+        sourceFile = found.sourceFile,
+        inlined = found.inlined,
+    )
 }

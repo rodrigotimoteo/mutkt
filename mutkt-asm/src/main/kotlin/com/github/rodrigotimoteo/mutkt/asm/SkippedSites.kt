@@ -11,6 +11,8 @@ internal class SkippedSites {
         if (sites > 0) counts.merge(rule, sites, Int::plus)
     }
 
+    fun addAll(other: SkippedSites) = other.counts.forEach { (rule, sites) -> add(rule, sites) }
+
     /** The counts, largest first. */
     fun byRule(): Map<String, Int> =
         counts.entries

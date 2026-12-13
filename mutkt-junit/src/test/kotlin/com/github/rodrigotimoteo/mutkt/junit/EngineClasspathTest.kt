@@ -257,6 +257,35 @@ class EngineClasspathTest {
     }
 
     @Test
+    fun `vintage beside another engine on a commons without ClassFilter fails naming the dependency`() {
+        val error =
+            assertThrows(IllegalArgumentException::class.java) {
+                val engines = jupiterOnly + vintageOnly
+                projectClasspathFor(engines, platform("1.12.0", false), withBundledPlatform + listOf(vintage))
+            }
+        assertTrue("org.junit.vintage:junit-vintage-engine" in error.message.orEmpty(), error.message)
+    }
+
+    @Test
+    fun `vintage runs when the commons it calls stays or the project brings the engine`() {
+        val engines = jupiterOnly + vintageOnly
+        val newer = platform("1.12.0", false)
+        // A Path is Iterable<Path>, so plus(element) would add its name parts.
+        val engine = withBundledPlatform + listOf(vintage)
+        val runs =
+            listOf(
+                engines to platform("1.11.4"),
+                engines to platform("6.0.1", false),
+                engines to newer + listOf(vintage),
+                vintageOnly to newer,
+            )
+        runs.forEach { (selected, project) ->
+            val classpath = projectClasspathFor(selected, project, engine)
+            assertEquals(1, classpath.count { it.holds(VINTAGE_MARKER) }, "$selected $classpath")
+        }
+    }
+
+    @Test
     fun `the project's own vintage engine is not doubled`() {
         val project = listOf(jar("vintage.jar", "org/junit/vintage/engine/VintageTestEngine.class"))
         assertEquals(project, projectClasspathFor(listOf("junit-vintage"), project, own + listOf(vintage)))

@@ -17,6 +17,11 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - `mutation-report.md` says when its score covers only a part of the mutants (sampling, time budget, `since`), as the console summary does ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
 - The console and Markdown survivor lists name a file by the same path as the HTML and JSON reports ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#console-summary)).
 - `@SuppressMutations` on a project inline function now reaches its copies in callers ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
+- Under `since` or a mutant replay, the skipped-site counts cover only the classes the run analyses ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#skipped-site-counts)).
+- Under `since`, the warning for no mutant counts every class `targetClasses` matched, not only the changed ones ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#class-globs)).
+- `junit-vintage` beside another engine on a JUnit Platform too new for MutKt's vintage engine fails with the dependency to add instead of a linkage error ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#junit-platform-version)).
+- A `since` run that git refuses, such as for dubious ownership, shows git's own message ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
+- A run stopped by `timeBudgetMinutes` ends with a progress line of the final counts ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
 
 ## [0.7.0-rc.1] - 2026-12-13
 

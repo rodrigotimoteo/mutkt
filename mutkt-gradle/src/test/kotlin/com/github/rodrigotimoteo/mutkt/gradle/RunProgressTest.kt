@@ -84,6 +84,34 @@ class RunProgressTest {
     }
 
     @Test
+    fun `a run stopped early ends with the final counts and no forecast`() {
+        val mutants = start("a.A" to 40)
+        finish(mutants[0], KILLED, 6.seconds)
+        now += 1.minutes
+
+        progress.end()
+
+        assertEquals(
+            listOf(
+                "MutKt: 1/40 mutants (2%) | killed 1 survived 0 timeout 0 no coverage 0 | " +
+                    "elapsed 1m06s, time budget spent",
+            ),
+            live,
+        )
+    }
+
+    @Test
+    fun `the end of a complete run or of one without mutants adds no line`() {
+        progress.end()
+        val mutants = start("a.A" to 1)
+        finish(mutants[0], KILLED)
+
+        progress.end()
+
+        assertEquals(1, live.size)
+    }
+
+    @Test
     fun `a class line comes when its last mutant finishes, scored without errors`() {
         val mutants = start("a.A" to 4, "a.b.B" to 1)
         val (a, b) = mutants.partition { it.className == "a.A" }

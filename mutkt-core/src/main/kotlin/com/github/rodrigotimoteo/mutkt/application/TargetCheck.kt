@@ -41,9 +41,15 @@ private fun nearest(
 }
 
 // Not an error: a module of generated or constant-only classes is legitimate, but a silent exit 0 reads as a bug.
+// Under [since] the scope's targets are only the changed ones of the matched classes.
 internal fun noMutants(
-    count: Int,
+    scope: Scope,
+    since: String?,
     targeted: Boolean,
-) = "${if (targeted) "targetClasses matched" else "The module has"} $count classes, but none produced a mutant: " +
-    "they are generated classes (lambda adapters, serializers), excluded, suppressed or have no mutable code; " +
-    "the report lists them as unmutated"
+): String {
+    val subject = if (targeted) "targetClasses matched" else "The module has"
+    val matched = scope.targets.size + scope.notChanged
+    val none = since?.let { "none of the ${scope.targets.size} changed since $it" } ?: "none"
+    return "$subject $matched classes, but $none produced a mutant: they are generated classes (lambda adapters, " +
+        "serializers), excluded, suppressed or have no mutable code; the report lists them as unmutated"
+}

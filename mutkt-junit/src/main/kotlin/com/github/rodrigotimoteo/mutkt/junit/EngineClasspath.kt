@@ -40,13 +40,11 @@ internal fun engineClasspathFor(
     val engine = engineClasspath.filterNot { it.holds(VINTAGE_MARKER) }
     val own = platformMarkers.associateWith { marker -> project.firstOrNull { it.holds(marker) } }
     val bundled = platformMarkers.associateWith { marker -> engine.firstOrNull { it.holds(marker) } }
-    val commons = own[COMMONS_MARKER]
     val breaksVintage =
         usesBundledVintage(engines, project) &&
             engines.all { it == VINTAGE_ENGINE } &&
-            commons?.holds(CLASS_FILTER_MARKER) == false
-    val newerCommons =
-        !breaksVintage && commons.isNewerThan(bundled[COMMONS_MARKER]) && commons.sameMajorAs(bundled[COMMONS_MARKER])
+            commonsBreaksVintage(engine, project)
+    val newerCommons = !breaksVintage && own[COMMONS_MARKER].upgrades(bundled[COMMONS_MARKER])
     val ownMarkers =
         when {
             own.getValue(LAUNCHER) != null -> platformMarkers
@@ -60,6 +58,16 @@ internal fun engineClasspathFor(
                 own[marker].takeIf { marker in ownMarkers } ?: checkNotNull(bundled[marker]) { "No $marker" }
             }.distinct()
     return engine.filterNot { entry -> platformMarkers.any(entry::holds) } + platform
+}
+
+// Whether the project's commons would replace the bundled one and break the bundled vintage engine.
+internal fun commonsBreaksVintage(
+    engineClasspath: List<Path>,
+    project: List<Path>,
+): Boolean {
+    val commons = project.firstOrNull { it.holds(COMMONS_MARKER) } ?: return false
+    val bundled = engineClasspath.firstOrNull { it.holds(COMMONS_MARKER) }
+    return !commons.holds(CLASS_FILTER_MARKER) && commons.upgrades(bundled)
 }
 
 internal fun childClasspathFor(
@@ -97,7 +105,9 @@ private fun Path?.isNewerThan(other: Path?): Boolean {
     return (order.firstOrNull { it != 0 } ?: 0) > 0
 }
 
-private fun Path?.sameMajorAs(other: Path?) = this?.releaseNumbers()?.first() == other?.releaseNumbers()?.first()
+// A newer release of the same major version.
+private fun Path?.upgrades(other: Path?) =
+    isNewerThan(other) && this?.releaseNumbers()?.first() == other?.releaseNumbers()?.first()
 
 private fun Path.releaseNumbers(): List<Int>? =
     implementationVersion()?.split('.')?.map { part -> part.takeWhile(Char::isDigit).toIntOrNull() ?: return null }
