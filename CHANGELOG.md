@@ -22,6 +22,8 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - `junit-vintage` beside another engine on a JUnit Platform too new for MutKt's vintage engine fails with the dependency to add instead of a linkage error ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#junit-platform-version)).
 - A `since` run that git refuses, such as for dubious ownership, shows git's own message ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
 - A run stopped by `timeBudgetMinutes` ends with a progress line of the final counts ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
+- A mutant that makes its covering test class skip every test (`assumeTrue` in `@BeforeAll`) keeps those classes and says they reach it, instead of "No test ran this code" ([json-schema](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/json-schema.md#statusreason)).
+- A sampled run that reaches no sampled mutant warns that `samplePercent` may have left out every mutant a test reaches ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
 
 ## [0.7.0-rc.1] - 2026-12-13
 
