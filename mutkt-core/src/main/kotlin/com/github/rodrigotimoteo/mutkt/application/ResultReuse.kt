@@ -109,7 +109,9 @@ private fun enclosing(name: String): List<String> =
     name.indices.filter { name[it] == '$' }.map { name.substring(0, it) }
 
 // A survivor with skipped tests runs again: what gates them (a property, an environment variable, a file) is in no key.
-private fun MutantResult.isKept() = status in KEPT && (status != MutantStatus.SURVIVED || aborted.isEmpty())
+private fun MutantResult.isKept() =
+    status in KEPT &&
+        (status != MutantStatus.SURVIVED || aborted.isEmpty() && detail != SKIPPED_EVERY_TEST)
 
 // ERROR may be transient and NO_COVERAGE comes fresh from every baseline.
 private val KEPT = setOf(MutantStatus.KILLED, MutantStatus.SURVIVED, MutantStatus.TIMEOUT)

@@ -51,6 +51,7 @@ public class RunMutationAnalysis(
      * be pinned on them),
      * [onBaselineWait] with the time since the baseline started, every minute it lasts, on another thread,
      * [onMutants] with the mutants about to run, once after the baseline, on the calling thread,
+     * [onMutantWait] on the calling thread, every second no mutant finishes,
      * [progress] on the calling thread once per finished mutant, in completion order.
      */
     public fun run(
@@ -58,6 +59,7 @@ public class RunMutationAnalysis(
         onWarning: (String) -> Unit = {},
         onBaselineWait: (Duration) -> Unit = {},
         onMutants: (List<Mutant>) -> Unit = {},
+        onMutantWait: () -> Unit = {},
         progress: (MutantResult) -> Unit = {},
     ): MutationReport {
         val filters = config.filters
@@ -89,13 +91,13 @@ public class RunMutationAnalysis(
         val instrumented = instrumenter.instrument(classes, mutants)
         val baseline = BaselineRun(executor, timeout.baselineDeadline(), onBaselineWait).green(instrumented, onWarning)
         val cap = deadlineCap(bound, baseline.elapsed)?.also(onDeadlineCap)
-        val map = CoverageMap(instrumented, baseline.coverage, bound, baseline.elapsed, baseline.excluded)
+        val map = with(baseline) { CoverageMap(instrumented, coverage, bound, elapsed, excluded, aborted.keys) }
         val reuse =
             history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
         val originals = classes.associate { it.name to it.bytes }
-        val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline)
         onMutants(mutants)
-        val evaluated = analyse(mutants, map, reuse, confirmation, progress).withBaselineAborts(baseline)
+        val analysed = analyse(mutants, map, reuse, originals, onMutantWait, progress)
+        val evaluated = analysed.withBaselineAborts(baseline)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
         val budget = config.timeBudget?.let { TimeBudget(it, mutants.size - evaluated.size) }
         return extra.after(baseline).report(writer, evaluated.map { it.result }, omitted, cap, bound, unmutated, budget)
@@ -113,29 +115,34 @@ public class RunMutationAnalysis(
             .mapNotNull { target -> generator.sourceFile(target)?.let { UnmutatedClass(target.name, it) } }
 
     // Results are keyed by discovery index so completion order never leaks into the report. With a time budget the
-    // mutants start class by class in turn, and a mutant not started when the budget is spent is left out.
+    // mutants start class by class in turn, and one the spent budget gives no result is left out.
     private fun analyse(
         mutants: List<Mutant>,
         map: CoverageMap,
         reuse: ResultReuse?,
-        confirmation: KillConfirmation,
+        originals: Map<String, ByteArray>,
+        onWait: () -> Unit,
         progress: (MutantResult) -> Unit,
     ): List<Keyed> {
         val pool = Executors.newFixedThreadPool(config.parallelism)
+        // Counted from the first mutant, not from the baseline.
         val budget = config.timeBudget?.let { BudgetClock(it, clock) }
+        val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline, budget)
         try {
             val completion = ExecutorCompletionService<IndexedValue<Keyed?>>(pool)
             for (index in startOrder(mutants, budget)) {
                 completion.submit(
                     Callable {
-                        val keyed = if (budget.isSpent()) null else evaluate(mutants[index], map, reuse, confirmation)
+                        val mutant = mutants[index]
+                        val keyed =
+                            if (budget.isSpent()) null else evaluate(mutant, map, reuse, confirmation, budget)
                         IndexedValue(index, keyed)
                     },
                 )
             }
             val byIndex = mutableMapOf<Int, Keyed>()
             repeat(mutants.size) {
-                val (index, keyed) = completion.take().getOrRethrowCause()
+                val (index, keyed) = completion.next(onWait)
                 if (keyed != null) {
                     byIndex[index] = keyed
                     progress(keyed.result)
@@ -155,7 +162,8 @@ public class RunMutationAnalysis(
         map: CoverageMap,
         reuse: ResultReuse?,
         confirmation: KillConfirmation,
-    ): Keyed {
+        budget: BudgetClock?,
+    ): Keyed? {
         val selection = map.selection(mutant)
         val covering = selection.covering()
         val capped = selection.cappedBelowBaseline()
@@ -171,8 +179,10 @@ public class RunMutationAnalysis(
                     key = reuse?.key(mutant, bytes, selection.tests.takeUnless { selection.whole })
                     // A reused kill was confirmed when it was stored.
                     key?.let { reuse?.reusable(mutant.id, it) }?.toResult(mutant, selection, timeouts.reason(selection))
-                        ?: runFresh(mutant, bytes, selection, confirmation)
+                        ?: runFresh(mutant, bytes, selection, confirmation, budget)
                 }
+            } catch (_: BudgetSpent) {
+                return null
             } catch (e: TestExecutionStopped) {
                 throw e
             } catch (e: InterruptedException) {
@@ -194,15 +204,20 @@ public class RunMutationAnalysis(
         bytes: ByteArray,
         selection: Selection,
         confirmation: KillConfirmation,
+        budget: BudgetClock?,
     ): MutantResult {
         val covering = selection.covering()
-        val first = gate.concurrent { executor.run(mutant, bytes, selection.deadline, selection.tests) }
-        // Load or a tight deadline can stop a run that ends; only a TIMEOUT that holds on a rerun counts as detected.
-        val outcome =
-            when (first) {
-                Outcome.Timeout -> gate.concurrent { timeouts.rerun(mutant, bytes, selection) }
-                else -> first
+        // Checked once the gate lets the run start: a confirmation may have held it past the budget.
+        val inTime = { run: () -> Outcome ->
+            gate.concurrent {
+                budget.requireUnspent()
+                run()
             }
+        }
+        val first = inTime { executor.run(mutant, bytes, selection.deadline, selection.tests) }
+        // Load or a tight deadline can stop a run that ends; only a TIMEOUT that holds on a rerun counts as detected.
+        val timed = if (first == Outcome.Timeout) inTime { timeouts.rerun(mutant, bytes, selection) } else first
+        val outcome = confirmation.unloaded(timed, mutant, bytes, selection)
         return confirmation
             .flakyKiller(outcome, mutant, selection)
             ?.let { MutantResult(mutant, MutantStatus.ERROR, "$it$UNTRUSTED_KILL", coveredBy = covering) }
@@ -211,6 +226,15 @@ public class RunMutationAnalysis(
 }
 
 private const val SHUTDOWN_WAIT_SECONDS = 5L
+
+private const val WAIT_NOTICE_SECONDS = 1L
+
+private fun <T> ExecutorCompletionService<T>.next(onWait: () -> Unit): T {
+    while (true) {
+        poll(WAIT_NOTICE_SECONDS, TimeUnit.SECONDS)?.let { return it.getOrRethrowCause() }
+        onWait()
+    }
+}
 
 private const val UNTRUSTED_KILL =
     " killed the mutant but also fails on the original classes when run alone, so the kill is not trusted"

@@ -39,6 +39,13 @@ internal fun roundRobin(mutants: List<Mutant>): List<Int> {
 /** True when a budget is set and spent. */
 internal fun BudgetClock?.isSpent(): Boolean = this?.spent() == true
 
+/** Thrown where a run would start once the time budget is spent: its mutant is then not evaluated. */
+internal class BudgetSpent : RuntimeException()
+
+internal fun BudgetClock?.requireUnspent() {
+    if (isSpent()) throw BudgetSpent()
+}
+
 /** Counts a time budget from its creation. */
 internal class BudgetClock(
     private val limit: Duration,

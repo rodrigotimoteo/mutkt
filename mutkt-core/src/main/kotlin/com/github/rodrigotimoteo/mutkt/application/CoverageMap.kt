@@ -17,7 +17,7 @@ import kotlin.time.Duration.Companion.seconds
  * stand for the whole suite, as they do when some test classes are left out of it; [leftOut] names the left-out test
  * classes that reached a mutant no other test does. [elapsed] is the time those tests took on the original classes,
  * with their set-up; the [deadline] derives from it plus [warmUp], the allowance for class loading and shared set-up
- * that no test of them needs to have paid.
+ * that no test of them needs to have paid. [cutShort] when the baseline cut tests of a selected class short.
  */
 internal data class Selection(
     val tests: List<TestId>?,
@@ -27,6 +27,7 @@ internal data class Selection(
     val whole: Boolean = tests == null,
     val leftOut: List<String> = emptyList(),
     val warmUp: Duration = Duration.ZERO,
+    val cutShort: Boolean = false,
 ) {
     // A TIMEOUT tells a real hang from a tight deadline only when it names the deadlines and where they came from.
     fun timeoutReason(rerun: Duration): String {
@@ -68,7 +69,7 @@ private fun seconds(duration: Duration): String {
  * Picks each mutant's tests from the probes the baseline reached on the classes [instrumented] probed;
  * without [coverage] every mutant runs the whole suite, whose baseline time is [suiteElapsed], within the deadline that
  * time asks for, at most [timeout]. No mutant runs the [excluded] test classes, so the whole suite is then the list
- * of the others.
+ * of the others. [aborted] names the test classes the baseline cut tests of short.
  * The probes of its run-once mutants tell only whether the baseline ran their site.
  */
 internal class CoverageMap(
@@ -77,6 +78,7 @@ internal class CoverageMap(
     private val timeout: TimeoutSetting,
     private val suiteElapsed: Duration,
     excluded: Set<String> = emptySet(),
+    private val aborted: Set<String> = emptySet(),
 ) {
     private val probes = instrumented.probes
 
@@ -154,7 +156,8 @@ internal class CoverageMap(
     ): Selection {
         val needed = neededDeadline(elapsed + warmUp)
         val cap = timeout.takeIf { needed > it.limit }
-        return Selection(tests, minOf(timeout.limit, needed), cap, elapsed, whole, warmUp = warmUp)
+        val cutShort = aborted.any { name -> whole || tests.orEmpty().any { it.className == name } }
+        return Selection(tests, minOf(timeout.limit, needed), cap, elapsed, whole, warmUp = warmUp, cutShort = cutShort)
     }
 
     /** The deadline for [className] run whole on the original classes: its own baseline time and the warm-up. */

@@ -26,7 +26,8 @@ public sealed interface Outcome {
 
     /**
      * No test failed, but a failed assumption cut some short, counted by test class in [tests]; [ran] is false when no
-     * test started.
+     * test started, which a mutant run also answers, with [tests] empty, when every selected test was skipped or
+     * disabled.
      */
     public data class Aborted(
         val tests: Map<String, Int>,

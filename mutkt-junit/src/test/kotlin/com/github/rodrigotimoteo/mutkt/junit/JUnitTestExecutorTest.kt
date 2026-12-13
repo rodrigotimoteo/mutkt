@@ -81,9 +81,10 @@ class JUnitTestExecutorTest {
     }
 
     @Test
-    fun `only disabled tests means no tests`() {
+    fun `a mutant run whose every test is disabled says they were skipped, which a baseline does not`() {
         val tests = "class CalcTest { @Disabled @Test fun adds() { fail<Unit>() } }"
-        assertEquals(Outcome.NoTests, executor(tests).runMutant())
+        assertEquals(Outcome.Aborted(emptyMap(), ran = false), executor(tests).runMutant())
+        assertEquals(Outcome.NoTests, executor(tests).baseline(deadline).outcome)
     }
 
     @Test

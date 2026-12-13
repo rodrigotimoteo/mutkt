@@ -73,6 +73,20 @@ class RunProgressTest {
     }
 
     @Test
+    fun `while no mutant finishes the line repeats every fifteen seconds, with no forecast before the first`() {
+        start("a.A" to 4)
+        now += 14.seconds
+        progress.waiting()
+        now += 1.seconds
+        progress.waiting()
+        progress.waiting()
+        assertEquals(
+            listOf("MutKt: 0/4 mutants (0%) | killed 0 survived 0 timeout 0 no coverage 0 | elapsed 15s"),
+            live,
+        )
+    }
+
+    @Test
     fun `the last line has no forecast and long times read in hours and minutes`() {
         val mutants = start("a.A" to 2)
         finish(mutants[0], KILLED, 1.minutes)
