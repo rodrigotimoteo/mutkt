@@ -25,6 +25,11 @@ internal fun mainArgs(
 internal fun jvmLogArgs(jvmArgs: List<String>): List<String> =
     listOf("-Xlog:disable", "-Xlog:all=warning,cds=off:stderr") + jvmArgs
 
+// Either flag ends the JVM at the first OutOfMemoryError, before the child can report it: a mutant's run would read as
+// a kill. They go after the build's arguments, so they win, over JAVA_TOOL_OPTIONS too.
+internal val REPORT_OUT_OF_MEMORY: List<String> =
+    listOf("-XX:-ExitOnOutOfMemoryError", "-XX:-CrashOnOutOfMemoryError")
+
 // A file, not arguments: the classpath can exceed the OS command-line limit, and the token stays out of the process
 // list (the temporary directory is readable by its owner only).
 internal fun writeStartupFile(

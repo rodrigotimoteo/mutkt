@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
+import java.lang.ref.WeakReference
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
@@ -98,5 +99,27 @@ class ChildSystemLoaderTest {
 
         assertThrows<ClassNotFoundException> { loader.loadClass("fake.Plain") }
         assertFalse(loader.servedProjectClass)
+    }
+
+    // A loader still held reads as an earlier run's leftover, and every later kill in the child is rerun.
+    @Test
+    @Suppress("ExplicitGarbageCollectionCall")
+    fun `a finished run's loader is not held after a class the loader did not have`() {
+        val loader = ChildSystemLoader(ClassLoader.getPlatformClassLoader())
+        var project: URLClassLoader? = projectWith(emptyList())
+        val finished = WeakReference(project)
+        loader.project = project
+        assertThrows<ClassNotFoundException> { loader.loadClass("fake.Missing") }
+
+        loader.project = null
+        project = null
+        // One collection is a request, not a promise.
+        repeat(GC_ATTEMPTS) { if (finished.get() != null) System.gc() }
+
+        assertNull(finished.get())
+    }
+
+    private companion object {
+        const val GC_ATTEMPTS = 20
     }
 }

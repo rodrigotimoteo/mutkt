@@ -32,8 +32,7 @@ private const val MAX_SUMMARY = 1_000
 /**
  * Child JVM entry point; `args` are the startup file and the host and port the parent listens on for the frames.
  * Exit 0: shutdown or EOF, 2: protocol, 3: failure or out of memory (told to the parent as a frame, so that a mutant's
- * `System.exit(3)` is not mistaken for it; `-XX:+ExitOnOutOfMemoryError` exits before the catch runs and reads as
- * `JVM exit 3`, `-XX:+CrashOnOutOfMemoryError` aborts by signal, an ERROR), 5: the parent is gone,
+ * `System.exit(3)` is not mistaken for it), 5: the parent is gone,
  * [EXIT_OUT_OF_MEMORY]: out of memory and unable to tell the parent so.
  */
 @Suppress("TooGenericExceptionCaught")
