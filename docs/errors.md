@@ -12,6 +12,7 @@ MutKt defines no exit codes of its own: a failed task fails the build, and Gradl
 | Code 3 after an error in MutKt's own code | ERROR `Forked test JVM failed (exit code 3) while running a mutant: ...` |
 | A signal (code above 128, such as 137) | ERROR `killed by signal <n>` |
 | `OutOfMemoryError` (0.7.0) | ERROR `the test JVM ran out of memory` |
+| `OutOfMemoryError` with `-XX:+ExitOnOutOfMemoryError` | KILLED, `JVM exit 3`: the JVM exits before MutKt sees the error, so remove that flag from the Test task for MutKt runs |
 
 Details: [what counts as killed](faq.md#what-counts-as-killed).
 
@@ -36,6 +37,7 @@ Details: [what counts as killed](faq.md#what-counts-as-killed).
 | `The test runtime classpath registers no JUnit Platform engine` | Add the engine, or for JUnit 4 [select vintage](faq.md#junit-4-cannot-create-launcher-without-at-least-one-testengine) |
 | `engines contains <id>, but the test runtime classpath ...` | [Remove the id or add the engine](dsl.md#engines) |
 | `The 'junit-vintage' engine is selected but the test runtime classpath has its own JUnit Platform` | Add `junit-vintage-engine` of your Platform version to `testRuntimeOnly` |
+| `Every target class was skipped, so there is nothing to mutate` (0.7.0) | Read the warnings above it: each skipped class names its reason ([Why was a class skipped?](faq.md#why-was-a-class-skipped)) |
 | `No test class matches the include patterns` | [Fix the Test task's filter](dsl.md#the-test-tasks-filter) |
 | `The test JVM arguments set java.system.class.loader` | Only 0.6.1 fails on this: [IntelliJ Platform](troubleshooting.md#intellij-platform-plugins) |
 | `Classes defined both in main and in another source set`, `Class <path> is in both` | Rename or remove one copy ([test JVMs](dsl.md#child-jvms)) |
