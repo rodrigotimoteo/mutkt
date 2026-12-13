@@ -223,6 +223,7 @@ public class AsmMutantGenerator internal constructor(
             line = found.line,
             description = found.description,
             sourceFile = found.sourceFile,
+            inlined = found.inlined,
         )
     }
 }

@@ -10,8 +10,16 @@ internal data class SourcePosition(
     val line: Int?,
 )
 
+/** A line of a project inline function: the [owner] class (internal name) declaring it, its [file] and [line]. */
+internal data class InlineLine(
+    val owner: String,
+    val file: String,
+    val line: Int,
+)
+
 private class MappedFile(
     val name: String,
+    val path: String?,
     val isProject: Boolean,
     val isOwn: Boolean,
 )
@@ -100,6 +108,15 @@ internal class SourceMap(
      */
     fun isProjectCopy(line: Int?): Boolean =
         hit(line)?.let { (range, file) -> file.isProject && range !== ranges.first() } == true
+
+    /** Where the inline function that output [line] was copied from declares it; null unless [isProjectCopy]. */
+    fun inlineLine(line: Int?): InlineLine? = line?.takeIf(::isProjectCopy)?.let(::declaredAt)
+
+    private fun declaredAt(line: Int): InlineLine? {
+        val (range, file) = checkNotNull(hit(line))
+        val input = range.inputOf(line)
+        return if (input == null || file.path == null) null else InlineLine(file.path, file.name, input)
+    }
 }
 
 private fun unreadable(
@@ -125,7 +142,7 @@ private fun filesOf(
         require(id != null && entry.size == 2 && (path != null || !withPath)) { unreadable(cls.name, lines[i]) }
         val isOwn = path?.substringBefore('$')?.equals(outermost) ?: (entry[1] == cls.sourceFile)
         val isProject = isOwn || path?.let { isProjectClass(it) || isProjectClass(it.substringBefore('$')) } == true
-        files[id] = MappedFile(entry[1], isProject, isOwn)
+        files[id] = MappedFile(entry[1], path, isProject, isOwn)
         i += if (withPath) 2 else 1
     }
     return files

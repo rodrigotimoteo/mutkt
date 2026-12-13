@@ -8,7 +8,8 @@ import org.objectweb.asm.tree.MethodNode
  * Lists every site of [op] in the mutable, unsuppressed methods of the class [bytes], in method then
  * instruction order. Suppression removes whole methods, so ordinals of the remaining ones are unaffected.
  * [hierarchy] must be the one later given to [mutate], since operators may decide a site from the classes it knows.
- * [logs] leaves out the sites that only serve logging; they keep their ordinals. [skips] counts every site the filters
+ * A suppression on a project inline function (or its class) also drops the sites of its copies; they keep their
+ * ordinals, as do [logs]' sites: it leaves out those that only serve logging. [skips] counts every site the filters
  * and skip rules leave out, per rule; only this function counts, so each site is counted once per operator.
  */
 @Suppress("LongParameterList")
@@ -36,13 +37,17 @@ internal fun discover(
         }
     }
     return mutable.filterNot(::covered).flatMap { method ->
-        sitesOf(op, cls, method, sources, skips).withIndex().mapNotNull { (ordinal, site) ->
-            if (site.instruction in logOnly) {
-                skips?.add(LOG_ONLY_RULE)
-                null
-            } else {
-                val at = sources.reported(site.instruction)
-                Found(node.name, method.name, method.desc, ordinal, at.line, site.description, at.file)
+        val sites = sitesOf(op, cls, method, sources, skips)
+        val inlined = inlinedSites(method, sites, sources)
+        sites.withIndex().mapNotNull { (ordinal, site) ->
+            val copy = inlined[site]
+            when {
+                copy != null && suppressions?.covers(copy, op.id) == true -> null
+                site.instruction in logOnly -> null.also { skips?.add(LOG_ONLY_RULE) }
+                else -> {
+                    val at = sources.reported(site.instruction)
+                    Found(node.name, method.name, method.desc, ordinal, at.line, site.description, at.file, copy)
+                }
             }
         }
     }
