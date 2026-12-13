@@ -52,7 +52,9 @@ internal fun changedFiles(
             "$ref...HEAD",
         )
     val uncommitted = git(listOf("diff", "--name-only", "-z", "HEAD")).orEmpty()
-    val untracked = git(listOf("ls-files", "--others", "--exclude-standard", "-z")).orEmpty()
+    // --full-name and the top-level pathspec give repository-relative paths, as `diff` prints, from any directory.
+    val untrackedArgs = listOf("ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/")
+    val untracked = git(untrackedArgs).orEmpty()
     return listOf(committed, uncommitted, untracked)
         .flatMap { it.split(Char(0)) }
         .filter(String::isNotEmpty)
