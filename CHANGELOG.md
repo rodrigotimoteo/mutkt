@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+## [0.7.0-rc.1] - 2026-12-13
+
 ### Added
 
 - `operators.addAll(kotlinOperators)` runs the default operators plus `sealed-when`, `null-safety`, `data-class-copy`, `when-switch` and `stdlib-swap` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#kotlin-preset)).
