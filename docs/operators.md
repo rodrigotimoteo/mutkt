@@ -297,7 +297,7 @@ Limits of the rules:
 
 ### Skipped-site counts
 
-The summary, the Markdown report and the JSON `config.skipped` count the sites each rule left out, so a change of the score can be traced to the rule behind it: `Skipped as noise: 16 SAM wrappers, 4 forwarders` (only rules with sites, the largest first). A count is per site and per enabled operator: the sites the operators would have found in the skipped method or instruction, past the other filters; a site on two filters is counted under the first. Sites of a method or class suppressed with `@SuppressMutations` are not counted. Log-only sites are in the JSON under `log-only` and on the score line (`12 log-only sites skipped, not scored`), not repeated in the summary line.
+The summary, the Markdown report and the JSON `config.skipped` count the sites each rule left out, so a change of the score can be traced to the rule behind it: `Skipped as noise: 16 SAM wrappers, 4 forwarders` (only rules with sites, the largest first). A count is per site and per enabled operator: the sites the operators would have found in the skipped method or instruction, past the other filters; a site on two filters is counted under the first. Sites of a method or class suppressed with `@SuppressMutations` are not counted, and neither are those of a class that [`since`](dsl.md#changed-classes-only) or a [replay](dsl.md#replaying-mutants) left out. Log-only sites are in the JSON under `log-only` and on the score line (`12 log-only sites skipped, not scored`), not repeated in the summary line.
 
 | Name | Rules |
 |---|---|
