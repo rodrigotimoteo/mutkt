@@ -26,6 +26,11 @@ internal class ChildSystemLoader(
 ) : URLClassLoader(arrayOf(), parent) {
     // A child serves one run at a time; JUnitTestExecutor sets it for the run and clears it after.
     @Volatile var project: ClassLoader? = null
+        set(value) {
+            field = value
+            // The cache holds a run's loader: kept past its run, the next one reads as holding an earlier run.
+            providers = null
+        }
 
     @Volatile private var providers: Pair<ClassLoader, Set<String>>? = null
 

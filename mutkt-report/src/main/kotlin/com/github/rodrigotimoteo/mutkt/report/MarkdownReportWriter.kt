@@ -1,7 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.report
 
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
-import com.github.rodrigotimoteo.mutkt.domain.MutantResult
+import com.github.rodrigotimoteo.mutkt.application.port.SourceLookup
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
 
@@ -14,23 +14,24 @@ private const val MAX_BYTES = 60_000
 
 /**
  * Writes the score, the status counts and the survivors by source file to [out] as Markdown that fits a pull request
- * comment: no source snippets, at most 30 files of 10 survivors each and 60 KB.
+ * comment: no source snippets, at most 30 files of 10 survivors each and 60 KB. [sources] names the files.
  */
 public class MarkdownReportWriter(
     private val out: Appendable,
+    private val sources: SourceLookup,
 ) : ReportWriter {
     override fun write(report: MutationReport) {
-        val groups = survivorsByFile(report.results)
+        val groups = survivorsByFile(report.results, reportKeys(sources))
         val blocks = listOf(head(report), counts(report)) + survivors(groups)
         out.append(blocks.joinToString("\n"))
     }
 
     private fun head(report: MutationReport): String {
-        val notes = listOfNotNull(timeouts(report), omission(report), logOnly(report))
+        val notes = listOfNotNull(timeouts(report), omission(report), sampling(report), logOnly(report))
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
-        val skipped = noise(report)?.let { "\n$it\n" }.orEmpty()
+        val after = (listOfNotNull(noise(report)) + partialLines(report)).joinToString("") { "\n$it\n" }
         val run = listOfNotNull(runLine(report), unmatchedLine(report)).joinToString("") { "$it\n\n" }
-        return "## MutKt mutation report\n\n${run}Score: **${percent(report.score)}**$suffix\n$skipped"
+        return "## MutKt mutation report\n\n${run}Score: **${percent(report.score)}**$suffix\n$after"
     }
 
     private fun counts(report: MutationReport): String =
@@ -61,18 +62,24 @@ public class MarkdownReportWriter(
 
     private fun file(group: FileSurvivors): String {
         val head = "#### `${group.file}` (${count(group.survivors.size, "survivor")})\n\n"
-        val lines = group.survivors.take(MAX_SURVIVORS_PER_FILE).map { "- ${line(it)}\n" }
-        val hidden = group.survivors.size - MAX_SURVIVORS_PER_FILE
+        val shown = group.entries.take(MAX_SURVIVORS_PER_FILE)
+        val lines = shown.map { "- ${line(it)}\n" }
+        val hidden = group.survivors.size - shown.sumOf { it.survivors.size }
         return head + lines.joinToString("") + if (hidden > 0) "- ... and $hidden more\n" else ""
     }
 }
 
-private fun line(survivor: MutantResult): String {
-    val mutant = survivor.mutant
-    val where = mutant.line?.let { "line $it" } ?: "no line"
+private fun line(entry: SurvivorEntry): String {
+    val mutant = entry.first.mutant
+    val what =
+        if (entry.inlined == null) {
+            "${mutant.line?.let { "line $it" } ?: "no line"} · ${mutant.operator}"
+        } else {
+            inlineSummary(entry)
+        }
     // A backtick would end the code span.
     val description = mutant.description.replace('`', '\'')
-    return "$where · ${mutant.operator} · `$description`${tests(survivor.coveredBy).orEmpty()}"
+    return "$what · `$description`${tests(entry.coveredBy).orEmpty()}"
 }
 
 // A survivor always had a test run, so an empty list is not expected; it gets no clause rather than an empty one.

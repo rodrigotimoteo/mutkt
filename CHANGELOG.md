@@ -4,8 +4,19 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- Survivors in the copies of a project inline function are grouped by site in the console and Markdown reports and only noted on each copy in the HTML report, while the score still counts each copy ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
+- The `MarkdownReportWriter` constructor now also takes a `SourceLookup`, which names the files of survivors ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
+
 ### Fixed
 
+- A reused test JVM no longer keeps the last run's classes loaded through its system class loader, which could start a new JVM for later kills without need ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-counts-as-killed)).
+- A Test task with `-XX:+ExitOnOutOfMemoryError` or `-XX:+CrashOnOutOfMemoryError` no longer changes how a mutant that runs out of memory is reported ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
+- A test JVM that runs out of memory before the tests start is reported as out of memory instead of exit code 117 ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
+- `mutation-report.md` says when its score covers only a part of the mutants (sampling, time budget, `since`), as the console summary does ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
+- The console and Markdown survivor lists name a file by the same path as the HTML and JSON reports ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#console-summary)).
+- `@SuppressMutations` on a project inline function now reaches its copies in callers ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
 - Under `since` or a mutant replay, the skipped-site counts cover only the classes the run analyses ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#skipped-site-counts)).
 - Under `since`, the warning for no mutant counts every class `targetClasses` matched, not only the changed ones ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#class-globs)).
 - `junit-vintage` beside another engine on a JUnit Platform too new for MutKt's vintage engine fails with the dependency to add instead of a linkage error ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#junit-platform-version)).

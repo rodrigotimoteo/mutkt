@@ -1,30 +1,29 @@
 package com.github.rodrigotimoteo.mutkt.report
 
-import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 
-/** The survivors of one source [file] (package directory and name), by line. */
+/** The survivors of one source [file] (the path the JSON report keys it by), as [entries] by line. */
 internal data class FileSurvivors(
     val file: String,
-    val survivors: List<MutantResult>,
-)
+    val entries: List<SurvivorEntry>,
+) {
+    val survivors: List<MutantResult> get() = entries.flatMap { it.survivors }
+}
 
-/** The survivors in [results] grouped by source file, the file with the most survivors first. */
-internal fun survivorsByFile(results: List<MutantResult>): List<FileSurvivors> =
-    results
-        .filter { it.status == MutantStatus.SURVIVED }
-        .groupBy { it.mutant.file() }
-        .map { (file, group) ->
+/**
+ * The survivors in [results] grouped by source file, the file with the most survivors first; [keys] names the files.
+ * The copies of a project inline function's site are under the function's file.
+ */
+internal fun survivorsByFile(
+    results: List<MutantResult>,
+    keys: ReportKeys,
+): List<FileSurvivors> =
+    survivorEntries(results.filter { it.status == MutantStatus.SURVIVED }, results)
+        .groupBy { keys(it.className, it.sourceFile) }
+        .map { (file, entries) ->
             FileSurvivors(
                 file,
-                group.sortedWith(compareBy({ it.mutant.line ?: Int.MAX_VALUE }, { it.mutant.id.toString() })),
+                entries.sortedWith(compareBy({ it.line ?: Int.MAX_VALUE }, { "${it.first.mutant.id}" })),
             )
         }.sortedWith(compareByDescending<FileSurvivors> { it.survivors.size }.thenBy { it.file })
-
-// Without a SourceFile attribute the class name is all there is to name the survivor's location.
-private fun Mutant.file(): String =
-    sourceFile?.let { name ->
-        className.substringBeforeLast('.', "").replace('.', '/').let { if (it.isEmpty()) name else "$it/$name" }
-    }
-        ?: className

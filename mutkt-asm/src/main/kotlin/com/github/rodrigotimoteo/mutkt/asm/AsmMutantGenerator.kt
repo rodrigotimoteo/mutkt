@@ -233,5 +233,6 @@ private fun mutantOf(
         line = found.line,
         description = found.description,
         sourceFile = found.sourceFile,
+        inlined = found.inlined,
     )
 }
