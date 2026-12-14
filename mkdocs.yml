@@ -53,6 +53,7 @@ nav:
       - Changelog: changelog.md
       - Benchmark, 0.6.0: benchmark.md
       - Benchmark, 0.6.1: benchmark-0.6.1.md
+      - MutKt and PITest: vs-pitest.md
 
 copyright: Pages describe MutKt 0.6.1; anything marked 0.7.0 is not released yet.
 
