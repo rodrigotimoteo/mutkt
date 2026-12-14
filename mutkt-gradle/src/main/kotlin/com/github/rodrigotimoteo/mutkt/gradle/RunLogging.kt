@@ -19,6 +19,7 @@ internal fun RunMutationAnalysis.runLogged(
             onWarning = { logger.warn(it) },
             onBaselineWait = { logger.lifecycle("MutKt baseline: tests still running after ${it.inWholeMinutes} min") },
             onMutants = progress::start,
+            onMutantWait = progress::waiting,
             progress = progress::finished,
         )
     progress.end()

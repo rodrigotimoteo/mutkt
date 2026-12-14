@@ -31,6 +31,9 @@ internal class ClassHits(
 internal fun drainProbes(className: String): ClassHits {
     val probes = arrays[className]?.takeIf { it.isNotEmpty() } ?: return ClassHits(emptyList(), false)
     val entry = probes.lastIndex
-    val reached = probes[entry].also { probes[entry] = false }
+    // Only a set probe is cleared, so a first hit made between the read and the write stays. This narrows the race with
+    // other threads and does not close it: a repeated hit there is cleared, and counts for this drain only.
+    val reached = probes[entry]
+    if (reached) probes[entry] = false
     return ClassHits((0 until entry).filter { probes[it] }.onEach { probes[it] = false }, reached)
 }

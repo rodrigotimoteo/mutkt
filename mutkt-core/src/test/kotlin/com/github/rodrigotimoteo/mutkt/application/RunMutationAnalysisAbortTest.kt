@@ -68,23 +68,42 @@ class RunMutationAnalysisAbortTest {
         assertEquals(MutantStatus.SURVIVED to mapOf("a.ATest" to 1), result.status to result.aborted)
     }
 
-    @Test
-    fun `a run whose every test was cut short before it started is uncovered and says so`() {
-        val result = run(Outcome.Aborted(mapOf("a.ATest" to 2), ran = false)).results.single()
+    private val reached =
+        Coverage(listOf(TestCoverage(TestId("a.ATest"), setOf(Probe(m.className, 0)), 1.seconds)), emptySet())
 
-        assertEquals(MutantStatus.NO_COVERAGE to mapOf("a.ATest" to 2), result.status to result.aborted)
-        assertEquals(null, result.coveredBy)
-    }
+    private val cutShort = Outcome.Aborted(mapOf("a.ATest" to 2), ran = false)
 
     @Test
-    fun `a covered mutant whose class is cut short before it starts keeps its covering classes and the count`() {
-        val reached = TestCoverage(TestId("a.ATest"), setOf(Probe(m.className, 0)), 1.seconds)
-        val coverage = Coverage(listOf(reached), emptySet())
+    fun `a mutant that cuts every selected test short before it starts survives and says so`() =
+        listOf(null, reached).forEach { coverage ->
+            val result = run(cutShort, coverage = coverage).results.single()
 
-        val result = run(Outcome.Aborted(mapOf("a.ATest" to 2), ran = false), coverage = coverage).results.single()
+            assertEquals(MutantStatus.SURVIVED to mapOf("a.ATest" to 2), result.status to result.aborted)
+            assertEquals("Every test selected for this mutant was skipped or disabled", result.detail)
+        }
+
+    @Test
+    fun `a mutant whose covering class the baseline already cut short stays uncovered with its classes and counts`() {
+        val result = run(cutShort, mapOf("a.ATest" to 1), reached).results.single()
 
         assertEquals(MutantStatus.NO_COVERAGE to mapOf("a.ATest" to 2), result.status to result.aborted)
         assertEquals(listOf("a.ATest"), result.coveredBy)
+        assertEquals(null, result.detail)
+    }
+
+    @Test
+    fun `a class the baseline cut short that does not cover the mutant does not hide its skip`() {
+        val result = run(cutShort, mapOf("a.BTest" to 1), reached).results.single()
+
+        assertEquals(MutantStatus.SURVIVED, result.status)
+    }
+
+    @Test
+    fun `a mutant that disables every selected test survives and is not kept`() {
+        val result = run(Outcome.Aborted(emptyMap(), ran = false)).results.single()
+
+        assertEquals(MutantStatus.SURVIVED, result.status)
+        assertEquals(emptyList<MutantStatus>(), kept())
     }
 
     private fun kept() =

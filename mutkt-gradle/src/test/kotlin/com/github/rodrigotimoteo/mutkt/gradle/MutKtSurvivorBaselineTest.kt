@@ -38,6 +38,13 @@ class MutKtSurvivorBaselineTest {
         project.setUp("mutkt { $gate }", mapOf("demo/Gate.java" to GATE), GATE_TESTS)
         assertEquals(TaskOutcome.SUCCESS, project.build().task(":mutkt")?.outcome)
 
+        val file = dir.resolve("mutkt-baseline.json")
+        val written = file.readText()
+        file.writeText(written.lines().filterNot { "\"mutkt\"" in it }.joinToString("\n"))
+        val unnamed = project.buildAndFail()
+        assertTrue("was written by a MutKt that did not record its version" in unnamed.output, unnamed.output)
+        file.writeText(written)
+
         // A new boundary earlier in the method takes ordinal 0, which the baseline accepted for the old one.
         project.write(
             "src/main/java/demo/Gate.java",

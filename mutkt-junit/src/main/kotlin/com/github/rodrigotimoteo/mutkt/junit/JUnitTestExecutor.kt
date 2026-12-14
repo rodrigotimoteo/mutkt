@@ -253,8 +253,10 @@ public class JUnitTestExecutor(
                 if (!request.everyClass) return failures.single()
             }
         }
+        val mutantRun = !request.everyClass
+        val aborted = if (mutantRun) request.aborted else emptyMap()
         return failures.firstOrNull()
-            ?: unfailed(testsStarted, if (request.everyClass) emptyMap() else request.aborted)
+            ?: unfailed(testsStarted, aborted, mutantRun && plans.any { it.containsTests() })
     }
 
     // [linked] is the mutated class, linked before the tests run; null when nothing is replaced. [tests] are the tests

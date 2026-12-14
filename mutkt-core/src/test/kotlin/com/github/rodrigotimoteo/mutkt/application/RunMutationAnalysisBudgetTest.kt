@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.application
 
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
+import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
@@ -157,6 +158,53 @@ class RunMutationAnalysisBudgetTest {
         assertEquals(2, ran.size)
         assertEquals(Sample(0.5, 3), report.sample)
         assertEquals(TimeBudget(2.minutes, 1), report.budget)
+    }
+
+    // One mutant whose every run takes the whole budget: what would run next does not, and the mutant is left out.
+    private fun runSlow(vararg answers: Outcome): Pair<MutationReport, FakeExecutor> {
+        val queue = ArrayDeque(answers.toList())
+        val executor =
+            FakeExecutor {
+                clock.now += 1.minutes
+                queue.removeFirst()
+            }
+        val report =
+            RunMutationAnalysis(
+                FakeClassSource(listOf(classFile("a.A"))),
+                FakeGenerator(listOf(six.first())),
+                FakeInstrumenter(),
+                executor,
+                RecordingWriter(),
+                AnalysisConfig(ClassFilters(), TimeoutSetting(7.seconds), 1, timeBudget = 1.minutes),
+                clock = clock,
+            ).run()
+        return report to executor
+    }
+
+    @Test
+    fun `a TIMEOUT is not rerun once the budget is spent and the mutant is not evaluated`() {
+        val (report, executor) = runSlow(Outcome.Timeout)
+
+        assertEquals(emptyList<Any>(), report.results)
+        assertEquals(TimeBudget(1.minutes, 1), report.budget)
+        assertEquals(1, executor.received.size)
+    }
+
+    @Test
+    fun `a kill is not confirmed once the budget is spent and the mutant is not evaluated, never killed`() {
+        val kill = Outcome.Killed("t", KillKind.ASSERTION, "boom", TestId("a.ATest"))
+        val (report, executor) = runSlow(kill)
+
+        assertEquals(emptyList<Any>(), report.results)
+        assertEquals(TimeBudget(1.minutes, 1), report.budget)
+        assertEquals(1, executor.received.size)
+    }
+
+    @Test
+    fun `a survivor whose run outlasted the budget still counts`() {
+        val (report, _) = runSlow(Outcome.Survived)
+
+        assertEquals(listOf(MutantStatus.SURVIVED), report.results.map { it.status })
     }
 
     @Test

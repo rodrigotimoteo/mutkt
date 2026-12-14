@@ -7,6 +7,10 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import kotlin.time.Duration
 
+// How JUnit, coroutines, Awaitility and Kotest word a test that ran past its time limit.
+private val TIME_LIMIT =
+    Regex("timeout|timed ?out|did not complete within|is not completing", RegexOption.IGNORE_CASE)
+
 /**
  * Confirms one run's kills on the original classes ([originals] by class name): a test that fails there too is flaky
  * and its failure says nothing about the mutant. The killing class reruns whole, once; only when that fails do the
@@ -14,15 +18,38 @@ import kotlin.time.Duration
  * the class can discover whole where those selectors cannot. This catches a test that fails alone or every time, not
  * every intermittent one. Each rerun waits until no other mutant run is active ([gate]). The whole class gets
  * the deadline its baseline time asks for ([classDeadline]), whichever mutant asks first, since a verdict is shared.
+ * Once [budget] is spent no rerun starts: [BudgetSpent] is thrown instead.
  */
 internal class KillConfirmation(
     private val executor: TestExecutor,
     private val originals: Map<String, ByteArray>,
     private val gate: RunGate,
     private val classDeadline: (String) -> Duration,
+    private val budget: BudgetClock? = null,
 ) {
     // The lock covers only the lookup; the lazy reruns a set once even when several workers ask at the same time.
     private val verdicts = mutableMapOf<List<TestId>, Lazy<Boolean>>()
+
+    /**
+     * [outcome], unless a test failed by its time limit: the sibling mutant runs can cause that, which the rerun of its
+     * class on the originals (alone) does not show. The mutant then runs alone, and that decides.
+     */
+    fun unloaded(
+        outcome: Outcome,
+        mutant: Mutant,
+        bytes: ByteArray,
+        selection: Selection,
+    ): Outcome {
+        val cause = (outcome as? Outcome.Killed)?.cause
+        if (cause == null || !TIME_LIMIT.containsMatchIn(cause)) return outcome
+        val alone =
+            gate.alone {
+                budget.requireUnspent()
+                executor.runIsolated(mutant, bytes, selection.deadline, selection.tests)
+            }
+        // Cut by the deadline this time: both failures were about time, and the first one names its test.
+        return if (alone == Outcome.Timeout) outcome else alone
+    }
 
     /** The killing test when [outcome] is a kill by a flaky test, else null. */
     fun flakyKiller(
@@ -64,6 +91,7 @@ internal class KillConfirmation(
     ): Boolean =
         try {
             gate.alone {
+                budget.requireUnspent()
                 executor.runIsolated(
                     mutant,
                     originals.getValue(mutant.className),
@@ -72,6 +100,8 @@ internal class KillConfirmation(
                 )
             } is Outcome.Killed
         } catch (e: TestExecutionStopped) {
+            throw e
+        } catch (e: BudgetSpent) {
             throw e
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
