@@ -12,7 +12,10 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.FileDescriptor
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.PrintStream
 import java.net.InetAddress
 import java.net.Socket
 import java.nio.file.Files
@@ -32,13 +35,13 @@ private const val MAX_SUMMARY = 1_000
 /**
  * Child JVM entry point; `args` are the startup file and the host and port the parent listens on for the frames.
  * Exit 0: shutdown or EOF, 2: protocol, 3: failure or out of memory (told to the parent as a frame, so that a mutant's
- * `System.exit(3)` is not mistaken for it; `-XX:+ExitOnOutOfMemoryError` exits before the catch runs and reads as
- * `JVM exit 3`, `-XX:+CrashOnOutOfMemoryError` aborts by signal, an ERROR), 5: the parent is gone,
+ * `System.exit(3)` is not mistaken for it), 5: the parent is gone,
  * [EXIT_OUT_OF_MEMORY]: out of memory and unable to tell the parent so.
  */
 @Suppress("TooGenericExceptionCaught")
 internal fun main(args: Array<String>) {
     exitWithParent()
+    subclassStandardStreams()
     var frames: DataOutputStream? = null
     val status =
         try {
@@ -81,6 +84,17 @@ private fun exitWithParent() =
             Runtime.getRuntime().halt(EXIT_ORPHANED)
         }
     }
+
+// Under Gradle's test task both are subclasses of PrintStream, and a library can tell the two apart: Rhino's class
+// shutter can hide java.io.PrintStream from scripts.
+private fun subclassStandardStreams() {
+    System.setOut(subclassStream(FileDescriptor.out))
+    System.setErr(subclassStream(FileDescriptor.err))
+}
+
+// Unbuffered, so a partial line is out before the child is killed; in the default charset, as Gradle's test worker.
+private fun subclassStream(descriptor: FileDescriptor): PrintStream =
+    object : PrintStream(FileOutputStream(descriptor)) {}
 
 private fun serve(
     startup: ForkStartup,

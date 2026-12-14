@@ -13,14 +13,19 @@ private const val OUTPUT_MARKER = ". Last output:"
 internal fun List<Keyed>.withBaselineAborts(baseline: GreenBaseline) =
     map { it.copy(result = it.result.withBaselineAborts(baseline)) }
 
-// A test cut short by a failed assumption checked nothing, so a result it could have changed counts it: a survivor
-// those of its covering classes, an uncovered mutant all, but only without coverage, which otherwise already tells that
-// no test reached it.
+// A test cut short by a failed assumption checked nothing, so a result it could have changed counts it: those of the
+// covering classes, or all when they are unknown. Coverage saying no test reaches a mutant already tells the story.
 internal fun MutantResult.withBaselineAborts(baseline: GreenBaseline): MutantResult {
     val all = baseline.aborted
+    val covering = coveredBy?.let { classes -> all.filterKeys { it in classes } } ?: all
     return when (status) {
-        MutantStatus.SURVIVED -> counting(coveredBy?.let { covering -> all.filterKeys { it in covering } } ?: all)
-        MutantStatus.NO_COVERAGE -> if (baseline.coverage == null) counting(all) else copy(aborted = emptyMap())
+        MutantStatus.SURVIVED -> counting(covering)
+        MutantStatus.NO_COVERAGE ->
+            when {
+                baseline.coverage == null -> counting(all)
+                coveredBy?.isEmpty() == true -> copy(aborted = emptyMap())
+                else -> counting(covering)
+            }
         else -> this
     }
 }
@@ -52,6 +57,8 @@ internal fun untested(
         val reason = "$LEFT_OUT_ONLY: ${selection.leftOut.joinToString()}"
         MutantResult(mutant, MutantStatus.ERROR, reason, coveredBy = emptyList())
     }
+
+internal const val SKIPPED_EVERY_TEST: String = "Every test selected for this mutant was skipped or disabled"
 
 private const val LEFT_OUT_ONLY = "reached only by test classes left out after failing in the baseline"
 
@@ -87,13 +94,16 @@ internal fun Outcome.toResult(
             MutantResult(mutant, MutantStatus.KILLED, discoveryFailure, by, covering, kind)
         Outcome.Survived -> MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = covering)
         Outcome.Timeout -> MutantResult(mutant, MutantStatus.TIMEOUT, timeoutReason, coveredBy = covering)
+        // NoTests is a test class standing in for the mutated class, or a selection without tests: nothing reaches it.
         Outcome.NoTests -> MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList())
-        is Outcome.Aborted ->
-            if (ran) {
-                MutantResult(mutant, MutantStatus.SURVIVED, coveredBy = covering, aborted = tests)
-            } else {
-                MutantResult(mutant, MutantStatus.NO_COVERAGE, coveredBy = emptyList(), aborted = tests)
-            }
+        is Outcome.Aborted -> {
+            // Without a started test nothing checked the mutant. The mutant itself skipped them unless the baseline
+            // already cut a covering class short, which leaves the code untested.
+            val skippedByMutant = !ran && !selection.cutShort
+            val status = if (ran || skippedByMutant) MutantStatus.SURVIVED else MutantStatus.NO_COVERAGE
+            val detail = SKIPPED_EVERY_TEST.takeIf { skippedByMutant }
+            MutantResult(mutant, status, detail, coveredBy = covering, aborted = tests)
+        }
         is Outcome.LoadError -> MutantResult(mutant, MutantStatus.ERROR, cause(message), coveredBy = covering)
     }
 }

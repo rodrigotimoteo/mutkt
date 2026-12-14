@@ -48,8 +48,10 @@ internal class FakeGenerator(
     private val failing: Set<Mutant> = emptySet(),
     private val failure: Throwable = IllegalStateException("cannot materialize"),
     private val unplaced: Set<String> = emptySet(),
-    override val skipped: Map<String, Int> = emptyMap(),
+    private val skipped: Map<String, Int> = emptyMap(),
 ) : MutantGenerator {
+    val counted = ConcurrentLinkedQueue<Set<String>>()
+
     val discovered = ConcurrentLinkedQueue<List<String>>()
     val known = ConcurrentLinkedQueue<List<String>>()
 
@@ -60,6 +62,11 @@ internal class FakeGenerator(
         known += classes.map { it.name }
         discovered += targets.map { it.name }
         return mutants.filter { m -> targets.any { it.name == m.className } }
+    }
+
+    override fun skippedIn(classNames: Set<String>): Map<String, Int> {
+        counted += classNames
+        return skipped
     }
 
     override fun materialize(mutant: Mutant): ByteArray {

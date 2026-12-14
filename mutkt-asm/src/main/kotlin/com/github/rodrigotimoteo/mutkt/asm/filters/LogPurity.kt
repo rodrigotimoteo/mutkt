@@ -71,6 +71,9 @@ private val VALUE_OWNERS =
         "Character",
     ).map { "java/lang/$it" }
 
+// kotlinc's way for a class to read a private property's field; the accessor of a custom getter has no `$p`.
+private fun isFieldAccessor(name: String) = name.startsWith("access\$get") && name.endsWith("\$p")
+
 // A value on the simulated stack: made by the code itself (a new builder or array), read from a local or a field, or
 // anything else.
 private enum class Tag { FRESH, LOADED, OTHER }
@@ -78,8 +81,9 @@ private enum class Tag { FRESH, LOADED, OTHER }
 /**
  * Whether code only builds the values a log call takes and makes listed calls, so that running it or not changes
  * nothing but the log. Allowed: constants, loads, field reads, arithmetic but division, comparisons, jumps inside the
- * code, string concatenation (`invokedynamic`, or a `StringBuilder` the code creates), `valueOf` and `toString` of
- * the boxes and `String`, `toString()` of a loaded value, new arrays the code fills (varargs), and listed calls.
+ * code, kotlinc's accessor for a private property's field, string concatenation (`invokedynamic`, or a
+ * `StringBuilder` the code creates), `valueOf` and `toString` of the boxes and `String`, `toString()` of a loaded
+ * value, new arrays the code fills (varargs), and listed calls.
  * Nothing else: no other call, cast, `throw`, store to a field, to a variable, or to an element of an array the code
  * did not create (a new array may go to a temporary local, kotlinc's varargs spill).
  * [ownLocals] also allows stores to locals and returns, for a whole lambda, whose locals are its own. Where the code
@@ -194,7 +198,8 @@ private class Walk(
         return when {
             functions.isLog(insn.owner, insn.name) -> true
             insn.owner == BUILDER -> receiver == Tag.FRESH && insn.name in BUILDER_METHODS
-            insn.opcode == INVOKESTATIC -> insn.owner in VALUE_OWNERS && insn.name in VALUE_METHODS
+            insn.opcode == INVOKESTATIC ->
+                isFieldAccessor(insn.name) || insn.owner in VALUE_OWNERS && insn.name in VALUE_METHODS
             else -> insn.name == "toString" && insn.desc == TO_STRING && receiver == Tag.LOADED
         }
     }

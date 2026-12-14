@@ -205,6 +205,7 @@ class MutKtAndroidVariantTest {
         val output = android.runner().buildAndFail().output
 
         assertTrue("MutKt cannot load the Android Gradle plugin's classes" in output, output)
+        assertTrue("apply MutKt in the same plugins { } block as the Android Gradle plugin" in output, output)
     }
 
     private companion object {

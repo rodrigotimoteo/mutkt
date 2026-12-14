@@ -294,10 +294,10 @@ jobs:
   dogfood:
     name: Mutation score of MutKt on itself
     needs: [lint]
-    # 13 minutes: not on pull requests. Release verify runs it through workflow_call, where the event is the tag push.
+    # About 35 to 45 minutes on a shared runner: not on pull requests. Release verify runs it through workflow_call, where the event is the tag push.
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6

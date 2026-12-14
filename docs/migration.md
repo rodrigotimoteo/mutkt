@@ -1,19 +1,22 @@
 # Migration
 
+What to check when you upgrade, newest first.
+
 ## Upgrading from 0.6.1 to 0.7.0
 
 No setting was removed or renamed. What can change in an existing build, with the details in the [changelog](https://github.com/rodrigotimoteo/mutkt/blob/master/CHANGELOG.md):
 
 ### Survivor baseline
 
-- Mutant ids number the sites of an operator after the filters ran, so a filter that is new in 0.7.0 shifts the ordinals of the later sites of a method. Project inline functions are also mutated in each caller's copy, so the ids of those callers change. The baseline now records the MutKt version that wrote it, so with `failOnNewSurvivors` a `mutkt-baseline.json` from 0.6.1, and later one from any other version than the running one, fails `mutkt`: regenerate it with `./gradlew mutktUpdateBaseline` and review the diff (see [dsl.md](dsl.md#survivor-baseline) and [operators.md](operators.md#inline-functions-of-the-project)).
+- Mutant ids number the sites of an operator after the filters ran, so a filter that is new in 0.7.0 shifts the ordinals of the later sites of a method (the log-only one excepted: its sites keep their ordinals). Project inline functions are also mutated in each caller's copy, so the ids of those callers change. The baseline now records the MutKt version that wrote it, so with `failOnNewSurvivors` a `mutkt-baseline.json` from 0.6.1, and later one from any other version than the running one, fails `mutkt`. Regenerate it on upgrade: first make the gate pass on 0.6.1, then upgrade, run `./gradlew mutktUpdateBaseline` and review the diff of the file (see [dsl.md](dsl.md#survivor-baseline) and [operators.md](operators.md#inline-functions-of-the-project)).
 - A SURVIVED mutant whose tests an assumption (`assumeTrue`) cut short is not kept in the result history, so it runs again on the next run (see [dsl.md](dsl.md#result-history)).
 
 ### Different tests run
 
+- A `-Djava.system.class.loader` on the Test task no longer fails the task: it is left out, as is the IntelliJ Platform's `coroutines-javaagent.jar` agent.
 - `engines`, unset, selects every engine the test runtime classpath registers (that MutKt has an id for) instead of Jupiter only; the suite engine stays opt-in (see [dsl.md](dsl.md#engines)). The Test task's `includeEngines` and `excludeEngines` were never read and matter now: set `engines` instead.
 - The Android `variant`, unset, is now the only variant of the debug build type instead of `debug`, so a build with flavors runs `fossDebug`, say, and one with several debug variants must name one (see [ANDROID.md](ANDROID.md)).
-- The test JVMs' class loader chain below the platform loader is made of `URLClassLoader`s over the test classpath, and a test that runs kapt itself fails in the baseline: leave it out with `excludeTests` (see [FAQ](faq.md#why-do-tests-pass-with-the-test-task-but-fail-in-mutkt) and [ADR 0014](adr/0014-child-system-class-loader.md)).
+- The test JVMs' class loader chain below the platform loader is made of `URLClassLoader`s over the test classpath, and a test that runs kapt itself fails in the baseline: leave it out with `excludeTests` (see [FAQ](faq.md#why-do-tests-pass-with-the-test-task-but-fail-in-mutkt) and [ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
 
 ### Scores can move
 
@@ -23,7 +26,7 @@ No setting was removed or renamed. What can change in an existing build, with th
 
 ### Report wording
 
-- A survivor's `statusReason` now reads like `no test in FooTest failed` instead of `FooTest still passed`, and the keys of `files` in the JSON and HTML reports are the source path under its source directory instead of one built from the package; consumers that match either must change (see [dsl.md](dsl.md#statusreason) and [dsl.md](dsl.md#json-report)).
+- A survivor's `statusReason` now reads like `no test in FooTest failed` instead of `FooTest still passed`, and the keys of `files` in the JSON and HTML reports are the source path under its source directory instead of one built from the package; consumers that match either must change (see [statusReason](json-schema.md#statusreason) and [file keys](json-schema.md#file-keys)).
 - A mutant that calls `System.exit` is still KILLED with `killedBy` `JVM exit 7` (the exit code); the `OutOfMemoryError` label is gone (see [FAQ](faq.md#what-counts-as-killed)).
 
 ## Upgrading from 0.6.0 to 0.6.1
@@ -54,7 +57,7 @@ No setting was removed or renamed. What can change in an existing build, with th
 - An explicit `timeoutMs` shorter than the tests fails the task after the report is written when every mutant would be capped.
 - Include patterns of the Test task's `filter` that match no test class fail the task unless `failOnNoMatchingTests = false`.
 - A module without test classes is skipped: `No test classes, nothing to analyse`, no report, no threshold.
-- A `-Djava.system.class.loader` on the Test task is not forwarded: the test JVMs use their own system class loader. The IntelliJ Platform's `coroutines-javaagent.jar` agent is not forwarded either.
+- A `-Djava.system.class.loader` on the Test task fails the task.
 
 ### API (published modules)
 

@@ -22,6 +22,11 @@ class SkippedSitesTest {
         fun plain(): String = "kept"
         """.trimIndent()
 
+    private var names = emptySet<String>()
+
+    // Over every class of the last discovery.
+    private val AsmMutantGenerator.skipped get() = skippedIn(names)
+
     private fun generate(
         code: String,
         ids: Set<String> = operators,
@@ -29,6 +34,7 @@ class SkippedSitesTest {
         val files =
             compileKotlin("import com.github.rodrigotimoteo.mutkt.annotations.SuppressMutations\n$code", true)
                 .map { (name, bytes) -> ClassFile(name, bytes) }
+        names = files.mapTo(HashSet()) { it.name }
         val generator = AsmMutantGenerator(ids, ::error) { null }
         return generator to generator.discover(files, files)
     }
@@ -49,6 +55,14 @@ class SkippedSitesTest {
             skipped,
         )
         assertEquals(skipped.entries.sortedByDescending { it.value }.map { it.value }, skipped.values.toList())
+    }
+
+    @Test
+    fun `only the sites of the classes asked for are counted`() {
+        val (generator, _) = generate(source)
+
+        assertEquals(mapOf("enum members" to 3), generator.skippedIn(setOf("Color")))
+        assertEquals(emptyMap<String, Int>(), generator.skippedIn(emptySet()))
     }
 
     // The operators' own site lists, before any filter or rule: a site is a mutant or counted under one rule.
@@ -82,6 +96,7 @@ class SkippedSitesTest {
         val files = compileKotlin("fun plain(): String = \"kept\"").map { (n, b) -> ClassFile(n, b) }
 
         generator.discover(files, files)
+        names += files.map { it.name }
 
         assertEquals(emptyMap<String, Int>(), generator.skipped)
     }

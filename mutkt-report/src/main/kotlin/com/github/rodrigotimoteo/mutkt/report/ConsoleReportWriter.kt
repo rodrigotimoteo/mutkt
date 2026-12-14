@@ -4,7 +4,6 @@ import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
 import com.github.rodrigotimoteo.mutkt.application.port.SourceLookup
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.domain.LOG_ONLY_RULE
-import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
@@ -42,11 +41,8 @@ public class ConsoleReportWriter(
         out.appendLine("Score: ${percent(report.score)}$suffix")
         listOfNotNull(noise(report), skippedInBaseline(report)).forEach { out.appendLine(it) }
         report.deadlineCap?.let { out.appendLine(deadlineWarning(it)) }
-        report.sample?.let { out.appendLine(sampleLine(report, it)) }
-        sampledOutLine(report)?.let { out.appendLine(it) }
         unmatchedLine(report)?.let { out.appendLine(it) }
-        report.budget?.takeIf { it.notEvaluated > 0 }?.let { out.appendLine(budgetLine(report, it)) }
-        report.since?.let { out.appendLine("Classes not changed since $it: ${report.notChanged}") }
+        partialLines(report).forEach { out.appendLine(it) }
         if (excludedTestClasses > 0) {
             out.appendLine("Test classes excluded by includeTests/excludeTests: $excludedTestClasses")
         }
@@ -71,7 +67,7 @@ public class ConsoleReportWriter(
     }
 
     private fun survivors(report: MutationReport) {
-        val groups = survivorsByFile(report.results)
+        val groups = survivorsByFile(report.results, reportKeys(sources))
         if (groups.isEmpty()) return
         val shown = groups.take(MAX_FILES)
         val rest = groups.drop(MAX_FILES)
@@ -82,22 +78,30 @@ public class ConsoleReportWriter(
             val survivors = count(rest.sumOf { it.survivors.size }, "survivor")
             out.appendLine("... and ${count(rest.size, "more file")} ($survivors), see the HTML report")
         }
-        hints(shown.flatMap { it.survivors.take(MAX_SURVIVORS_PER_FILE) })
+        hints(shown.flatMap { it.entries.take(MAX_SURVIVORS_PER_FILE) }.map { it.first })
         next(groups.take(NEXT_FILES))
     }
 
     private fun file(group: FileSurvivors) {
         out.appendLine("${group.file}  ${count(group.survivors.size, "survivor")}")
-        group.survivors.take(MAX_SURVIVORS_PER_FILE).forEach { survivor ->
-            val mutant = survivor.mutant
-            val line = mutant.line?.let { "line $it" } ?: "no line"
-            val covered = tests(survivor.coveredBy).orEmpty()
-            val skipped = skippedTests(survivor)?.let { "; $it" }.orEmpty()
-            out.appendLine("  $line  ${mutant.operator}  ${mutant.description}$covered$skipped")
-            mutant.line?.let { snippet(mutant, it) }
-        }
-        val hidden = group.survivors.size - MAX_SURVIVORS_PER_FILE
+        val shown = group.entries.take(MAX_SURVIVORS_PER_FILE)
+        shown.forEach(::survivor)
+        val hidden = group.survivors.size - shown.sumOf { it.survivors.size }
         if (hidden > 0) out.appendLine("  ... and $hidden more")
+    }
+
+    private fun survivor(entry: SurvivorEntry) {
+        val mutant = entry.first.mutant
+        val what =
+            if (entry.inlined == null) {
+                "${mutant.line?.let { "line $it" } ?: "no line"}  ${mutant.operator}"
+            } else {
+                inlineSummary(entry)
+            }
+        val covered = tests(entry.coveredBy).orEmpty()
+        val skipped = skippedTests(entry.merged)?.let { "; $it" }.orEmpty()
+        out.appendLine("  $what  ${mutant.description}$covered$skipped")
+        entry.line?.let { snippet(entry, it) }
     }
 
     private fun next(files: List<FileSurvivors>) {
@@ -133,11 +137,11 @@ public class ConsoleReportWriter(
     }
 
     private fun snippet(
-        mutant: Mutant,
+        entry: SurvivorEntry,
         line: Int,
     ) {
         for (n in line - 1..line + 1) {
-            val text = sources.lineText(mutant.className, mutant.sourceFile, n) ?: continue
+            val text = sources.lineText(entry.className, entry.sourceFile, n) ?: continue
             val marker = if (n == line) ">" else " "
             out.appendLine("    $marker ${n.toString().padStart(LINE_WIDTH)} | $text")
         }

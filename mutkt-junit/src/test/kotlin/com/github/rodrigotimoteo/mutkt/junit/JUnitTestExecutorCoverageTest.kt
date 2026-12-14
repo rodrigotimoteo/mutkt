@@ -55,6 +55,28 @@ class JUnitTestExecutorCoverageTest {
         assertEquals(listOf("ATest" to setOf("Calc"), "BTest" to setOf("Calc"), "CTest" to setOf()), reached)
     }
 
+    // The limit docs/faq.md states: a cache a test filled hides the code from the tests that read it later.
+    @Test
+    fun `code a cache runs once is attributed to the first test only, which alone lets its mutant survive`() {
+        val fixture =
+            coverageFixture(
+                "object Sums { private var sum: Int? = null\n" +
+                    "fun get() = sum ?: Calc().add(2, 3).also { sum = it } }\n" +
+                    "class ATest { @Test fun warms() { Sums.get() } }\n" +
+                    "class BTest { @Test fun checks() { assertEquals(5, Sums.get()) } }",
+            )
+        val executor =
+            JUnitTestExecutor(fixture.project, fixture.tests, runtimeJars()).also { executors += it }
+        val coverage = executor.baseline(deadline, fixture.instrumented).coverage!!
+        assertEquals(listOf("ATest"), coverage.tests.filter { ADD in it.hits }.map { it.test.className })
+
+        val wrong = mutantBytes("class Calc { fun add(a: Int, b: Int) = a - b\nfun sub(a: Int, b: Int) = a - b }")
+        val alone = executor.run(mutantOf(), wrong, deadline, listOf(method("ATest", "warms")))
+        val checked = executor.run(mutantOf(), wrong, deadline, listOf(TestId("BTest")))
+        assertEquals(Outcome.Survived, alone)
+        assertKilledBy("BTest.checks", checked)
+    }
+
     @Test
     fun `a probe reached outside any test method belongs to its class`() {
         val test =
@@ -100,6 +122,35 @@ class JUnitTestExecutorCoverageTest {
                 "@Test fun adds() { Calc().add(2, 3) } } }"
         assertEquals(listOf(TestId("ATest") to setOf(ADD)), baseline(coverageFixture(test)).coverage!!.hits())
     }
+
+    private fun assertPerClass(declarations: String) {
+        val coverage = baseline(coverageFixture(declarations)).coverage!!
+        assertEquals(listOf(TestId("ATest") to setOf(ADD)), coverage.hits())
+    }
+
+    @Test
+    fun `a shared instance declared on an interface covers the class per class only`() =
+        assertPerClass(
+            "@TestInstance(TestInstance.Lifecycle.PER_CLASS) interface Shared\n" +
+                "class ATest : Shared { @Test fun adds() { Calc().add(2, 3) } }",
+        )
+
+    @Test
+    fun `a method order declared on a superclass's interface covers the class per class only`() =
+        assertPerClass(
+            "@TestMethodOrder(MethodOrderer.OrderAnnotation::class) interface Ordered\n" +
+                "open class Base : Ordered\n" +
+                "class ATest : Base() { @Test fun adds() { Calc().add(2, 3) } }",
+        )
+
+    @Test
+    fun `a shared instance declared by a meta-annotation covers the class per class only`() =
+        assertPerClass(
+            "@TestInstance(TestInstance.Lifecycle.PER_CLASS) annotation class Shared\n" +
+                "@Shared annotation class Integration\n" +
+                "@Integration open class Base\n" +
+                "class ATest : Base() { @Test fun adds() { Calc().add(2, 3) } }",
+        )
 
     @Test
     fun `one instance per class by default covers every class per class only`(

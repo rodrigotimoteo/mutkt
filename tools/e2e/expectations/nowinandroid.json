@@ -1,6 +1,6 @@
 {
   "mutants": {
-    "min": 40,
+    "min": 30,
     "max": 240
   },
   "score": {

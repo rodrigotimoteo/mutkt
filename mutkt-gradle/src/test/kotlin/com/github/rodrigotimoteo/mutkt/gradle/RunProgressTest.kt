@@ -73,6 +73,20 @@ class RunProgressTest {
     }
 
     @Test
+    fun `while no mutant finishes the line repeats every fifteen seconds, with no forecast before the first`() {
+        start("a.A" to 4)
+        now += 14.seconds
+        progress.waiting()
+        now += 1.seconds
+        progress.waiting()
+        progress.waiting()
+        assertEquals(
+            listOf("MutKt: 0/4 mutants (0%) | killed 0 survived 0 timeout 0 no coverage 0 | elapsed 15s"),
+            live,
+        )
+    }
+
+    @Test
     fun `the last line has no forecast and long times read in hours and minutes`() {
         val mutants = start("a.A" to 2)
         finish(mutants[0], KILLED, 1.minutes)
@@ -81,6 +95,34 @@ class RunProgressTest {
             "MutKt: 2/2 mutants (100%) | killed 2 survived 0 timeout 0 no coverage 0 | elapsed 1h03m",
             live.last(),
         )
+    }
+
+    @Test
+    fun `a run stopped early ends with the final counts and no forecast`() {
+        val mutants = start("a.A" to 40)
+        finish(mutants[0], KILLED, 6.seconds)
+        now += 1.minutes
+
+        progress.end()
+
+        assertEquals(
+            listOf(
+                "MutKt: 1/40 mutants (2%) | killed 1 survived 0 timeout 0 no coverage 0 | " +
+                    "elapsed 1m06s, time budget spent",
+            ),
+            live,
+        )
+    }
+
+    @Test
+    fun `the end of a complete run or of one without mutants adds no line`() {
+        progress.end()
+        val mutants = start("a.A" to 1)
+        finish(mutants[0], KILLED)
+
+        progress.end()
+
+        assertEquals(1, live.size)
     }
 
     @Test

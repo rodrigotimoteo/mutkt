@@ -18,9 +18,15 @@ class ChangedFilesTest {
     private val root by lazy { dir.toPath().toRealPath() }
 
     // Answers by command; a command it does not know exits non-zero, as git does without a repository.
-    private fun git(vararg answers: Pair<String, String>): Git {
+    private fun git(
+        vararg answers: Pair<String, String>,
+        stderr: String = "",
+    ): Git {
         val known = answers.toMap()
-        return { args -> known[args.joinToString(" ")] }
+        return { args ->
+            known[args.joinToString(" ")]?.let(Result.Companion::success)
+                ?: Result.failure(IllegalStateException(stderr))
+        }
     }
 
     private fun repo(
@@ -32,7 +38,7 @@ class ChangedFilesTest {
         "rev-parse --verify --quiet origin/master^{commit}" to "abc\n",
         "diff --name-only -z origin/master...HEAD" to committed,
         "diff --name-only -z HEAD" to uncommitted,
-        "ls-files --others --exclude-standard -z" to untracked,
+        "ls-files --others --exclude-standard --full-name -z -- :/" to untracked,
     )
 
     private fun fails(
@@ -54,6 +60,30 @@ class ChangedFilesTest {
     @Test
     fun `a project outside a git repository fails with one message`() {
         assertEquals("since = 'origin/master' needs the project to be in a git repository", fails(git()))
+    }
+
+    @Test
+    fun `git's own message is part of the failure`() {
+        val said = "fatal: detected dubious ownership in repository at '/p'"
+
+        assertEquals(
+            "since = 'origin/master' needs the project to be in a git repository; git says: $said",
+            fails(git(stderr = said)),
+        )
+    }
+
+    @Test
+    fun `a failing git command reports what it wrote to stderr`() {
+        // A broken .git stops the search here, even when the temporary directory sits inside a repository.
+        dir
+            .resolve(".git")
+            .also { it.mkdirs() }
+            .resolve("HEAD")
+            .writeText("not a repository")
+
+        val message = fails(processGit(dir))
+
+        assertTrue("; git says: fatal:" in message, message)
     }
 
     @Test
@@ -94,5 +124,26 @@ class ChangedFilesTest {
         assertTrue(scope.isChanged("a.b.Foo", "Foo.kt"))
         assertFalse(scope.isChanged("a.b.Bar", "Bar.kt"))
         assertFalse(scope.isChanged("a.b.Gone", "Gone.kt"))
+    }
+
+    private fun runGit(vararg args: String) {
+        val command = listOf("git", "-c", "user.name=t", "-c", "user.email=t@t") + args
+        val process = ProcessBuilder(command).directory(dir).redirectErrorStream(true).start()
+        process.inputStream.readBytes()
+        check(process.waitFor() == 0) { command.joinToString(" ") }
+    }
+
+    @Test
+    fun `an untracked file in a subproject is found from the subproject directory`() {
+        val app = dir.resolve("app").also { it.mkdirs() }
+        app.resolve("Kept.kt").writeText("class Kept")
+        runGit("init", "-q")
+        runGit("add", ".")
+        runGit("commit", "-q", "-m", "first")
+        app.resolve("Fresh.kt").writeText("class Fresh")
+
+        val files = changedFiles(processGit(app), "HEAD")
+
+        assertEquals(setOf(app.resolve("Fresh.kt").toPath().toRealPath()), files)
     }
 }

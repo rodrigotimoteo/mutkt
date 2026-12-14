@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.asm
 
 import com.github.rodrigotimoteo.mutkt.annotations.SuppressMutations
+import com.github.rodrigotimoteo.mutkt.domain.InlinedSite
 import com.github.rodrigotimoteo.mutkt.domain.OperatorId
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Type
@@ -15,12 +16,14 @@ private val ANNOTATION = Type.getDescriptor(SuppressMutations::class.java)
 private val LAMBDA = Regex("""(.+)[$]lambda[$]\d+""")
 private val NESTED_LAMBDA = Regex("""(.+[$]lambda[$]\d+(?:[$]\d+)*)[$]\d+""")
 
-/** Operators switched off for a piece of code: every operator, or the listed ids. */
+/** Operators switched off for a piece of code: every operator, or the listed ids; [error] names unknown ones. */
 private data class Suppression(
     val all: Boolean = false,
     val operators: Set<String> = emptySet(),
+    val error: String? = null,
 ) {
-    operator fun plus(other: Suppression) = Suppression(all || other.all, operators + other.operators)
+    operator fun plus(other: Suppression) =
+        Suppression(all || other.all, operators + other.operators, error ?: other.error)
 }
 
 /**
@@ -44,21 +47,31 @@ internal class Suppressions(
 
     init {
         nodes.values.filter { it.name in targets }.forEach { node ->
-            forClass(node.name)
-            node.methods.forEach { forMethod(node.name, it.name, it.desc) }
+            val rules = node.methods.map { forMethod(node.name, it.name, it.desc) }
+            val error = rules.fold(forClass(node.name), Suppression::plus).error
+            require(error == null) { error.orEmpty() }
         }
     }
 
-    /** True when [operator] must not mutate the method [method][descriptor] of class [className] (internal name). */
+    /**
+     * True when [operator] must not mutate the method [method][descriptor] of class [className] (internal name); a
+     * null [descriptor] stands for every method of that name.
+     */
     fun covers(
         className: String,
         method: String,
-        descriptor: String,
+        descriptor: String?,
         operator: OperatorId,
     ): Boolean {
         val rule = forClass(className) + forMethod(className, method, descriptor)
         return rule.all || operator.value in rule.operators
     }
+
+    // A copy does not say which overload it is from, so a suppression on any of that name reaches it.
+    fun covers(
+        copy: InlinedSite,
+        operator: OperatorId,
+    ): Boolean = covers(copy.owner.replace('.', '/'), copy.function, null, operator)
 
     private fun forClass(name: String): Suppression {
         val node = nodes[name] ?: return Suppression()
@@ -101,10 +114,11 @@ internal class Suppressions(
                 ?.get(1)
         val ids = (names as? List<*>).orEmpty().map { it as String }
         val unknown = ids.filter { name -> valid.none { it.value == name } }
-        require(unknown.isEmpty()) {
-            "Unknown operator ${unknown.joinToString { "'$it'" }} in @SuppressMutations on $where; " +
-                "valid operators: ${valid.joinToString { it.value }}"
-        }
-        return Suppression(all = ids.isEmpty(), operators = ids.toSet())
+        val error =
+            unknown.takeIf { it.isNotEmpty() }?.let {
+                "Unknown operator ${it.joinToString { name -> "'$name'" }} in @SuppressMutations on $where; " +
+                    "valid operators: ${valid.joinToString { id -> id.value }}"
+            }
+        return Suppression(all = ids.isEmpty(), operators = ids.toSet(), error = error)
     }
 }

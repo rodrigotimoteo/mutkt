@@ -20,6 +20,10 @@ class JsonFileHistoryTest {
 
     private val file get() = dir.resolve("mutkt/history.json")
 
+    private val warnings = mutableListOf<String>()
+
+    private fun store() = JsonFileHistory(file, warnings::add)
+
     private val history =
         History(
             "f1",
@@ -37,20 +41,20 @@ class JsonFileHistoryTest {
 
     @Test
     fun `reads back what it wrote, creating the directory`() {
-        JsonFileHistory(file).write(history)
+        store().write(history)
 
-        assertEquals(history, JsonFileHistory(file).read())
+        assertEquals(history, store().read())
     }
 
     @Test
-    fun `a missing file is no history`() = assertNull(JsonFileHistory(file).read())
+    fun `a missing file is no history`() = assertNull(store().read())
 
     @Test
     fun `a file of another format version is no history`() {
         file.parentFile.mkdirs()
         file.writeText("""{"version": 1, "fingerprint": "f", "mutants": []}""")
 
-        assertNull(JsonFileHistory(file).read())
+        assertNull(store().read())
     }
 
     @Test
@@ -60,7 +64,7 @@ class JsonFileHistoryTest {
         for (text in listOf("{not json", "", "[1, 2]", """{"version": 2, "fingerprint": "f"}""", noFiles)) {
             file.writeText(text)
 
-            val error = assertThrows<GradleException>(text) { JsonFileHistory(file).read() }
+            val error = assertThrows<GradleException>(text) { store().read() }
 
             val message = error.message.orEmpty()
             assertTrue(message.startsWith("The MutKt result history ${file.path} is corrupt"), message)
@@ -72,16 +76,31 @@ class JsonFileHistoryTest {
     fun `an unreadable file fails with its path and how to recover`() {
         file.mkdirs()
 
-        val message = assertThrows<GradleException> { JsonFileHistory(file).read() }.message.orEmpty()
+        val message = assertThrows<GradleException> { store().read() }.message.orEmpty()
 
         assertTrue(message.startsWith("The MutKt result history ${file.path} cannot be read"), message)
         assertTrue(message.endsWith("delete it and run again"), message)
     }
 
     @Test
+    fun `a failed write warns with the path and the cause and leaves no temporary file`() {
+        val store = store()
+        assertNull(store.read())
+        // A directory with content cannot be replaced by the temporary file.
+        file.resolve("kept").mkdirs()
+
+        store.write(history)
+
+        val warning = warnings.single()
+        assertTrue(warning.startsWith("MutKt could not write the result history ${file.path} ("), warning)
+        assertTrue("Exception" in warning, warning)
+        assertEquals(listOf(file.name), file.parentFile.list()?.toList())
+    }
+
+    @Test
     fun `reuses a file digest while the file's size and modification time hold`() {
         val jar = dir.resolve("a.jar").apply { writeText("one") }
-        val first = JsonFileHistory(file)
+        val first = store()
         val digest = first.digests.digest(jar.toPath())
         first.write(history)
         val time = jar.lastModified()
@@ -89,8 +108,8 @@ class JsonFileHistoryTest {
         // Same size and time: the stored digest is trusted, so the new content is not read.
         jar.writeText("two")
         jar.setLastModified(time)
-        assertEquals(digest, JsonFileHistory(file).digests.digest(jar.toPath()))
+        assertEquals(digest, store().digests.digest(jar.toPath()))
         jar.writeText("three")
-        assertNotEquals(digest, JsonFileHistory(file).digests.digest(jar.toPath()))
+        assertNotEquals(digest, store().digests.digest(jar.toPath()))
     }
 }

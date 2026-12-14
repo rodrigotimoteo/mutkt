@@ -19,22 +19,42 @@ exclude_docs: |
   third-party.md
   release.md
   requirements.txt
+  benchmark-findings-0.6.1.md
 
 nav:
-  - Home: index.md
-  - Getting started: getting-started.md
-  - Android: ANDROID.md
-  - Kotlin Multiplatform: kmp.md
-  - Survivors: survivors.md
-  - Gradle DSL: dsl.md
-  - Operators: operators.md
+  - Overview: index.md
+  - Getting started:
+      - JVM: getting-started.md
+      - Android: ANDROID.md
+      - Kotlin Multiplatform: kmp.md
+  - Concepts:
+      - Mutants: mutants.md
+      - Statuses and score: statuses.md
+      - Coverage and test selection: coverage.md
+      - History, sampling and partial runs: partial-runs.md
+  - Guides:
+      - CI and pull requests: ci.md
+      - Reading the results: results.md
+      - What to do with a survivor: survivors.md
+      - Timeouts, memory and speed: tuning.md
+      - Groovy DSL: groovy.md
+  - Reference:
+      - Gradle DSL: dsl.md
+      - Operators and noise filters: operators.md
+      - JSON report schema: json-schema.md
+      - Errors and exit codes: errors.md
+      # Dokka output the docs workflow copies in after this build, so strict mode cannot check a relative path.
+      - API reference: https://rodrigotimoteo.github.io/mutkt/api/
+  - Troubleshooting: troubleshooting.md
   - FAQ: faq.md
-  - Benchmark: benchmark.md
-  - Benchmark, 0.6.1: benchmark-0.6.1.md
-  - Migration: migration.md
-  - Changelog: changelog.md
-  # Dokka output the docs workflow copies in after this build, so strict mode cannot check a relative path.
-  - API reference: https://rodrigotimoteo.github.io/mutkt/api/
+  - Releases:
+      - Versions: versions.md
+      - Migration: migration.md
+      - Changelog: changelog.md
+      - Benchmark, 0.6.0: benchmark.md
+      - Benchmark, 0.6.1: benchmark-0.6.1.md
+
+copyright: Pages describe MutKt 0.6.1; anything marked 0.7.0 is not released yet.
 
 theme:
   name: material
@@ -43,6 +63,8 @@ theme:
     - content.code.copy
     - content.action.edit
     - search.highlight
+    - search.suggest
+    - navigation.footer
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default

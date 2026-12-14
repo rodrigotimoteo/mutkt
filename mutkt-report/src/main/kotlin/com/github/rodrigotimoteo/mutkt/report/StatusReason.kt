@@ -34,22 +34,30 @@ internal fun statusReason(
         ?: result.killedBy?.let { "Killed by $it${kind(result.killKind)}${alsoCovered(result, it)}" }
         ?: when (result.status) {
             MutantStatus.SURVIVED -> survived(result, change)
-            MutantStatus.NO_COVERAGE ->
-                noCoverage(result.mutant, lineReached) +
-                    skippedTests(result)?.let { "; $it might have reached it" }.orEmpty()
+            MutantStatus.NO_COVERAGE -> noCoverage(result, lineReached)
             else -> null
         }
 
 private fun noCoverage(
-    mutant: Mutant,
+    result: MutantResult,
     lineReached: Boolean,
-): String =
-    when {
-        // The claim needs a line that ran; a name alone does not tell a getter from a method named like one.
-        lineReached && mutant.isGetter() -> GETTER_NOT_CALLED
-        lineReached -> PARTLY_REACHED
-        else -> NOT_REACHED
+): String {
+    val covering = result.coveredBy.orEmpty()
+    val skipped = skippedTests(result)
+    // Covering classes on a NO_COVERAGE mutant reach it, but none of their tests started against it.
+    if (covering.isNotEmpty() && skipped != null) {
+        val reach = if (covering.size == 1) "reaches" else "reach"
+        return "${passed(covering)} $reach this code, but no test started against the mutant; $skipped"
     }
+    val claim =
+        when {
+            // The claim needs a line that ran; a name alone does not tell a getter from a method named like one.
+            lineReached && result.mutant.isGetter() -> GETTER_NOT_CALLED
+            lineReached -> PARTLY_REACHED
+            else -> NOT_REACHED
+        }
+    return claim + skipped?.let { "; $it might have reached it" }.orEmpty()
+}
 
 /** How many tests that could have changed [result] a failed assumption cut short; null when none. */
 internal fun skippedTests(result: MutantResult): String? =

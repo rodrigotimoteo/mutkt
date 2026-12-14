@@ -4,6 +4,34 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- Survivors in the copies of a project inline function are grouped by site in the console and Markdown reports and only noted on each copy in the HTML report, while the score still counts each copy ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
+- The `MarkdownReportWriter` constructor now also takes a `SourceLookup`, which names the files of survivors ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
+
+### Fixed
+
+- A reused test JVM no longer keeps the last run's classes loaded through its system class loader, which could start a new JVM for later kills without need ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-counts-as-killed)).
+- A Test task with `-XX:+ExitOnOutOfMemoryError` or `-XX:+CrashOnOutOfMemoryError` no longer changes how a mutant that runs out of memory is reported ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
+- A test JVM that runs out of memory before the tests start is reported as out of memory instead of exit code 117 ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
+- `mutation-report.md` says when its score covers only a part of the mutants (sampling, time budget, `since`), as the console summary does ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
+- The console and Markdown survivor lists name a file by the same path as the HTML and JSON reports ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#console-summary)).
+- `@SuppressMutations` on a project inline function now reaches its copies in callers ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
+- Under `since` or a mutant replay, the skipped-site counts cover only the classes the run analyses ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#skipped-site-counts)).
+- Under `since`, the warning for no mutant counts every class `targetClasses` matched, not only the changed ones ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#class-globs)).
+- `junit-vintage` beside another engine on a JUnit Platform too new for MutKt's vintage engine fails with the dependency to add instead of a linkage error ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#junit-platform-version)).
+- A `since` run that git refuses, such as for dubious ownership, shows git's own message ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
+- `timeBudgetMinutes` also stops TIMEOUT reruns and kill confirmations once spent, counting those mutants as not evaluated ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
+- The progress line keeps coming while no mutant finishes ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
+- A test that fails by a time limit only while other mutants run no longer counts as a kill ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-about-flaky-tests)).
+- A mutant that makes every selected test skip is SURVIVED, or, when the baseline already skipped tests of those classes, stays NO_COVERAGE and names the classes that reach it ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-is-code-a-passing-test-calls-no_coverage)).
+- A probe set by a background thread is far less likely to be lost, which could leave a reached class looking unreached ([coverage](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/coverage.md)).
+- `System.out` and `System.err` in test JVMs are subclasses of `PrintStream`, as under Gradle, so libraries such as Rhino behave as in the `test` task ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
+- A run stopped by `timeBudgetMinutes` ends with a progress line of the final counts ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
+- A sampled run that reaches no sampled mutant warns that `samplePercent` may have left out every mutant a test reaches ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
+
+## [0.7.0-rc.1] - 2026-12-13
+
 ### Added
 
 - `operators.addAll(kotlinOperators)` runs the default operators plus `sealed-when`, `null-safety`, `data-class-copy`, `when-switch` and `stdlib-swap` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#kotlin-preset)).
@@ -15,9 +43,12 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - `mutation-report.md`, a short Markdown page for pull request comments, is written next to the other reports ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
 - The summary and the JSON `config.skipped` count the sites each noise rule left out, so a score that moved can be traced to a rule ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#skipped-site-counts)).
 - Reports name the run that made them: MutKt version, commit, engines, variant and the `targetClasses` globs that matched nothing ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#json-report)).
+- A `junit-vintage` run on a project with JUnit Platform commons 1.12 or later and no launcher keeps the bundled commons instead of failing discovery with `NoClassDefFoundError` ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#junit-platform-version)).
 - A baseline that fails with a `[kapt]` error (kapt run inside a test) points to the FAQ entry on the class loader limit ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-do-tests-pass-with-the-test-task-but-fail-in-mutkt)).
 - A baseline that fails with `Resources$NotFoundException` on Android lists the resource APKs and says whether a Test task was in the task graph ([Android](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/ANDROID.md#troubleshooting)).
 - A guide to what to do with a survivor: read it, fix the test, mark it equivalent or baseline it, with four examples from public projects ([survivors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/survivors.md)).
+- The `includeTags` and `excludeTags` of the Test task's `useJUnitPlatform { }` apply to the tests the mutants run too, and include tags set in both the Test task and `mutkt` narrow each other ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#test-selection)).
+- A run in which tests ran but none reached a mutant warns that every mutant is NO_COVERAGE instead of ending as a quiet 0% ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-is-code-a-passing-test-calls-no_coverage)).
 
 - `since` (`mutkt { since = "origin/master" }` or `-Pmutkt.since=origin/master`): mutate only the classes whose source file changed against a git ref, plus uncommitted changes, so a pull request job costs what the pull request touches. The summary counts the classes left out (`Classes not changed since origin/master: 41`), a task with `since` is never up to date, and a missing git, a project outside a repository or an unknown ref fails with one message. Results of mutants that did not run stay in the history ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
 
@@ -29,9 +60,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Changed
 
+- The error for Android Gradle plugin classes MutKt cannot see says to apply MutKt in the same `plugins { }` block as the plugin, or to declare the plugin in a parent project ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#android-mutkt-cannot-load-the-android-gradle-plugins-classes)).
 - With `failOnNewSurvivors`, a survivor baseline written by another MutKt version, including every one from 0.6.1 or earlier, now fails `mutkt` until you run `mutktUpdateBaseline` ([survivor baseline](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#survivor-baseline)).
 - Compiler-generated code that is not yours is no longer mutated (property accessors, serialization annotation classes, `DefaultImpls` forwarders, suspend lambda plumbing), and the remaining mutants are attributed to a line ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
-- Inline functions the project declares are mutated in each caller's copy; ids of such callers change, so run `./gradlew mutktUpdateBaseline` if your survivor baseline lists any ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
+- Inline functions the project declares are mutated in each caller's copy; this and the new noise filters shift mutant ids, so regenerate your survivor baseline with `./gradlew mutktUpdateBaseline` on upgrade, even if the gate passes ([migration](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/migration.md#survivor-baseline)).
 - `engines`, unset, selects every engine the test runtime classpath registers instead of Jupiter only ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#engines)).
 - The Android `variant`, unset, is the only variant of the debug build type instead of `debug` ([Android](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/ANDROID.md)).
 - The `engines contains ...` error suggests `junit-vintage` when the test runtime classpath has JUnit 4 and no vintage engine, since removing the engine leaves `engines` empty and fails too ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#engines)).
@@ -45,6 +77,11 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Fixed
 
+- A project on Jupiter 5.11 without `junit-platform-launcher` on its test runtime classpath no longer fails discovery with `NoSuchMethodError` in `ReflectionUtils`; Jupiter 5.12 and later still need the launcher there ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#junit-platform-version)).
+- An Android module on an Android Gradle plugin older than 8.4 fails the build with one message that names the found and the required version, and a Gradle older than 8.11 only logs a warning that it is unsupported and may work ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#configuration)).
+- A result history that cannot be written is now a warning instead of a failure that lost the reports of the finished run ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#result-history)).
+- A class whose bytecode ASM cannot read is skipped with a warning naming the class, the reason and ASM's top frame instead of ending the run, the skipped classes are listed at the end of the run, and a run that skips every class fails with one message ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-was-a-class-skipped)).
+- A class with a method too complex for ASM to compute its stack frames is skipped instead of ending the run with `LimitExceededException` ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-was-a-class-skipped)).
 - A test that resolves a path through a project's NIO file system provider (jimfs: `Path.of(URI)`) no longer fails the baseline with `FileSystemNotFoundException: Provider "jimfs" not installed` ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
 - The IntelliJ Platform Gradle plugin's `-Djava.system.class.loader` and `-javaagent:…/coroutines-javaagent.jar` on the `test` task no longer fail the task: the test JVMs use their own system class loader and leave both out ([ADR 0014](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0014-child-system-class-loader.md)).
 - A reused test JVM no longer reports a false kill when a test sees what an earlier run left in the heap: such a kill runs once more on a fresh JVM and that result counts ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-counts-as-killed)).
@@ -55,6 +92,8 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - A return-value mutant inside `synchronized`, `withLock` or `use` is reported on the line of the `return` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#where-inlined-code-is-reported)).
 - The `component1$module`, `copy$module` and `getName$module` members of a data class with an internal property, and the `DefaultImpls` forwarders to an inherited default under `-Xjvm-default=disable`, are no longer mutated ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#skip-rules)).
 - A Kotlin Multiplatform module that also applies an Android plugin no longer fails to configure ([Kotlin Multiplatform](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/kmp.md#what-is-mutated)).
+- A mutant that would push a method or class past the JVM size limits is skipped with a warning instead of failing the task ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-was-a-mutant-skipped-as-too-large)).
+- A JUnit 4 build no longer fails the baseline on a class without tests whose methods name a type that cannot be loaded, such as a Robolectric shadow ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#engines)).
 - A run no longer aborts with `Unreadable SMAP line '-1#1:314'` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#where-inlined-code-is-reported)).
 - `<generated>` also skips classes compiled from `build/generated-src` (antlr, jooq) and classes whose `SourceFile` names no file of the module (Koin compiler plugin) ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#generated-sources)).
 - Code kotlinc copies from standard library `@InlineOnly` functions (`isEmpty`, `isNullOrBlank`, `takeIf`, `getOrNull` and others) is no longer mutated, while your own conditions around it still are ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#site-filters)).
@@ -67,9 +106,11 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - A `NO_COVERAGE` mutant in a property getter whose declaration line ran says that no test called the getter ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-is-code-a-passing-test-calls-no_coverage)).
 - A survivor of tests that a failed assumption cut short says so instead of passing silently ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-is-code-a-passing-test-calls-no_coverage)).
 - An Android build with isolated projects no longer fails reading other projects' tasks ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#does-mutkt-work-with-isolated-projects)).
+- A test that creates a unix socket under `java.io.tmpdir` no longer fails on macOS with `Unix domain path too long` ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
 - Killed builds no longer fill `/tmp` with test JVM staging directories ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
 - A test class present in two class directories with identical bytes is staged once instead of failing the run ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
 - A custom URL protocol registered through `java.protocol.handler.pkgs` works in the test JVM ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
+- A test class that gets `@TestInstance(PER_CLASS)` or `@TestMethodOrder` from an interface or a meta-annotation no longer has its methods run one at a time, which could report a false kill ([ADR 0010](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0010-per-test-coverage.md#amendment-method-level-selection-rod-254)).
 
 ## [0.6.1] - 2026-12-02
 

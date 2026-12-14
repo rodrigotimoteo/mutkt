@@ -107,3 +107,7 @@ A dedicated CI job (`android`) runs `agpTest` on these cells with the runner's A
 ## Amended 2026-12-07
 
 `variant` has no `debug` convention any more. Unset, it is the only enabled variant of the `debug` build type (`debug` without flavors, `fossDebug` with one flavor `foss`), because a flavored build has no variant named `debug` and failed until configured. Several debug variants fail the build with the line to set.
+
+## Amended 2026-12-12
+
+Only the AGP floor is enforced: an Android module on AGP older than 8.4 fails. A Gradle older than 8.11 is a warning (ADR 0005).

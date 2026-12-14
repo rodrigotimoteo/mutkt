@@ -21,3 +21,5 @@ A kill is confirmed by running the killing test class once more, whole, on the o
 - A baseline whose child exits fails the run with `the test JVM exited with code <N> on the original classes`; one whose child fails on MutKt's side names the exception instead.
 - Reports (ADR 0003) use the same statuses and score.
 - ADR 0010 widens NO_COVERAGE to a mutant no test class reaches, which is not run.
+- A mutant that makes every selected test skip or disable is SURVIVED, since it is what stopped them; when the baseline already cut tests of a covering class short the code is untested, and the mutant is NO_COVERAGE.
+- A kill by a test's time limit is decided by the mutant run alone, as the confirmation on the original classes runs alone and cannot show a limit that only load breaks.

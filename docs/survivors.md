@@ -1,6 +1,6 @@
 # What do I do with a survivor?
 
-A survivor is a change to your code that every test that ran against it let pass. It does not say the code is wrong: it says no test would notice if the code did something else. This page shows how to read one, what to do about it, and four real ones.
+A survivor is a change to your code that every test that ran against it let pass. It does not say the code is wrong: it says no test would notice if the code did something else. This page shows how to read one (the wording is that of 0.7.0), what to do about it, and four real ones.
 
 ## Reading one
 
@@ -14,7 +14,7 @@ The console shows the change as bytecode (`ifeq -> ifne`). The same change in wo
 
 - **The operator** names the kind of change; [operators](operators.md#examples) shows each one as source.
 - **Covered by** lists the test classes, by qualified name, that ran this code. A SURVIVED mutant is covered: tests reach the line and do not check what it does. A NO_COVERAGE mutant has no such test, so there is nothing to strengthen yet: see [why a passing test can leave code uncovered](faq.md#why-is-code-a-passing-test-calls-no_coverage), or add one that calls the code.
-- **`statusReason`** puts the change in words (the condition was inverted, the boundary moved, a value became null or zero), then `no test in com.example.FooTest failed` (`no test that ran failed` when the whole suite ran), then `Hint:` and what the tests do not check. Every operator with a hint adds one ([dsl](dsl.md#statusreason)).
+- **`statusReason`** puts the change in words (the condition was inverted, the boundary moved, a value became null or zero), then `no test in com.example.FooTest failed` (`no test that ran failed` when the whole suite ran), then `Hint:` and what the tests do not check. Every operator with a hint adds one ([dsl](json-schema.md#statusreason)).
 
 ## Decide
 

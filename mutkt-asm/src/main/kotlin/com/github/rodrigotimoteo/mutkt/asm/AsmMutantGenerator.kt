@@ -5,6 +5,9 @@ import com.github.rodrigotimoteo.mutkt.application.port.MutantGenerator
 import com.github.rodrigotimoteo.mutkt.asm.filters.LogOnlyFilter
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantId
+import org.objectweb.asm.ClassTooLargeException
+import org.objectweb.asm.LimitExceededException
+import org.objectweb.asm.MethodTooLargeException
 
 private class Planned(
     val mutant: Mutant,
@@ -17,8 +20,9 @@ private class Plan(
     val byId: Map<MutantId, Planned>,
     val hierarchy: Hierarchy,
     val templates: InlineTemplates,
-    val logs: LogOnlyFilter,
-    val skips: SkippedSites,
+    // By target class name.
+    val skips: Map<String, SkippedSites>,
+    val skippedClasses: List<String>,
 )
 
 /**
@@ -29,11 +33,14 @@ private class Plan(
  * Suppression names are validated against the full catalog, not the enabled subset.
  *
  * Sites that only serve logging are dropped (see [LogOnlyFilter]); [logFunctions] adds to the default list of loggers.
- * [skipped] counts the sites the noise filters and skip rules dropped, by rule.
+ * [skippedIn] counts the sites the noise filters and skip rules dropped, by rule.
  *
- * [discover] applies every site eagerly (fail-fast, and it drops mutants that change nothing), so a broken
- * operator fails the run before any test executes. A class whose frames need a type that neither [classpath] nor
- * the JDK running the generator knows yields no mutants; [onSkip] receives one message naming the class and type.
+ * [discover] applies every site eagerly (it drops mutants that change nothing), so a broken operator fails the run
+ * before any test executes. A class whose frames need a type that neither [classpath] nor
+ * the JDK running the generator knows, more computation than ASM allows a method, or a shape ASM itself cannot read
+ * yields no mutants; [onSkip] receives one message naming the class and the reason (with the top stack frame for
+ * an exception ASM threw), and [skippedClasses] lists them. When every target is skipped [discover] fails.
+ * A mutant that would exceed a class file size limit is left out, with one message to [onSkip].
  */
 public class AsmMutantGenerator internal constructor(
     private val operators: List<Operator>,
@@ -59,6 +66,9 @@ public class AsmMutantGenerator internal constructor(
     @Volatile
     private var plan: Plan? = null
 
+    /** The classes [discover] skipped, by name; valid after [discover]. */
+    public val skippedClasses: List<String> get() = plan?.skippedClasses.orEmpty()
+
     override fun discover(
         classes: List<ClassFile>,
         targets: List<ClassFile>,
@@ -72,41 +82,40 @@ public class AsmMutantGenerator internal constructor(
                 Operators.all.map { it.id },
             )
         val logs = LogOnlyFilter(logFunctions)
-        val skips = SkippedSites()
-        val planned =
-            targets.sortedBy { it.name }.flatMap {
-                plannedOrSkipped(
-                    it,
-                    hierarchy,
-                    templates,
-                    suppressions,
-                    logs,
-                    skips,
-                )
+        val skips = targets.associate { it.name to SkippedSites() }
+        val results =
+            targets.sortedBy { it.name }.map {
+                it.name to plannedOrSkipped(it, hierarchy, templates, suppressions, logs, skips.getValue(it.name))
             }
+        val skippedClasses = results.filter { it.second == null }.map { it.first }
+        check(targets.isEmpty() || skippedClasses.size < targets.size) {
+            "Every target class was skipped, so there is nothing to mutate; the warnings above give the reason for each"
+        }
+        val planned = results.flatMap { it.second.orEmpty() }
         val byId = planned.associateBy { it.mutant.id }
         require(byId.size == planned.size) {
             "Duplicate mutant ids (duplicate class names or operator ids): " +
                 planned.groupBy { it.mutant.id }.filterValues { it.size > 1 }.keys
         }
-        plan = Plan(byId, hierarchy, templates, logs, skips)
+        plan = Plan(byId, hierarchy, templates, skips, skippedClasses)
         return planned.map { it.mutant }
     }
 
     override fun materialize(mutant: Mutant): ByteArray {
         val current = checkNotNull(plan) { "discover must run before materialize" }
         val planned = requireNotNull(current.byId[mutant.id]) { "Unknown mutant ${mutant.id}" }
-        return mutate(
-            planned.original,
-            planned.operator,
-            planned.found,
-            current.hierarchy,
-            current.templates,
-            current.logs,
-        )
+        return mutate(planned.original, planned.operator, planned.found, current.hierarchy, current.templates)
     }
 
-    override val skipped: Map<String, Int> get() = plan?.skips?.byRule().orEmpty()
+    override fun skippedIn(classNames: Set<String>): Map<String, Int> {
+        val total = SkippedSites()
+        plan
+            ?.skips
+            ?.filterKeys(classNames::contains)
+            ?.values
+            ?.forEach(total::addAll)
+        return total.byRule()
+    }
 
     // A copy kotlinc regenerated for an inline function names the library's file, or none, so it has no place in the
     // project's files; its mutants are attributed by the SMAP and a template has none.
@@ -121,8 +130,10 @@ public class AsmMutantGenerator internal constructor(
     }
 
     // Frames are recomputed for the whole class, so one type missing from the hierarchy (on no classpath given, or
-    // a JDK type newer than this JVM) rules out every mutant of it; the rest of the run goes on.
-    @Suppress("LongParameterList")
+    // a JDK type newer than this JVM), one method past ASM's budget or a shape ASM cannot read rules out every mutant
+    // of it; the rest of the run goes on. A failure of another kind is skipped only when the plain rewrite of the
+    // unmutated class fails too; otherwise MutKt code (a corrupt SMAP, a broken operator) caused it and the run ends.
+    @Suppress("LongParameterList", "TooGenericExceptionCaught")
     private fun plannedOrSkipped(
         target: ClassFile,
         hierarchy: Hierarchy,
@@ -130,13 +141,41 @@ public class AsmMutantGenerator internal constructor(
         suppressions: Suppressions,
         logs: LogOnlyFilter,
         skips: SkippedSites,
-    ): List<Planned> =
+    ): List<Planned>? =
         try {
             plannedFor(target.bytes, hierarchy, templates, suppressions, logs, skips)
         } catch (e: UnresolvedTypeException) {
-            onSkip("Skipped ${target.name}: ${e.message}")
-            emptyList()
+            skipped(target, e.message)
+        } catch (e: LimitExceededException) {
+            skipped(target, e.message)
+        } catch (e: IndexOutOfBoundsException) {
+            skipped(target, unreadable(e, target.bytes, hierarchy))
+        } catch (e: IllegalArgumentException) {
+            skipped(target, unreadable(e, target.bytes, hierarchy))
         }
+
+    private fun skipped(
+        target: ClassFile,
+        reason: String?,
+    ): List<Planned>? {
+        onSkip("Skipped ${target.name}: $reason")
+        return null
+    }
+
+    // The top frame of the plain rewrite's failure tells where ASM gave up.
+    private fun unreadable(
+        cause: RuntimeException,
+        bytes: ByteArray,
+        hierarchy: Hierarchy,
+    ): String {
+        val plain = runCatching { rewritten(bytes, hierarchy) }.exceptionOrNull() ?: throw cause
+        return "${plain.javaClass.simpleName}: ${plain.message} (at ${plain.stackTrace.firstOrNull()})"
+    }
+
+    private fun rewritten(
+        bytes: ByteArray,
+        hierarchy: Hierarchy,
+    ) = HierarchyClassWriter(hierarchy).also { parse(bytes).accept(it) }.toByteArray()
 
     // A mutant whose class equals the plain rewrite of the original changed nothing (equal-bytes operators
     // are dropped); comparing with the raw input would never match because the rewrite recomputes frames.
@@ -149,28 +188,51 @@ public class AsmMutantGenerator internal constructor(
         logs: LogOnlyFilter,
         skips: SkippedSites,
     ): List<Planned> {
-        val unchanged by lazy { HierarchyClassWriter(hierarchy).also { parse(bytes).accept(it) }.toByteArray() }
+        val unchanged by lazy { rewritten(bytes, hierarchy) }
         return operators.flatMap { op ->
             discover(bytes, op, suppressions, hierarchy, templates, logs, skips)
-                .filterNot { mutate(bytes, op, it, hierarchy, templates, logs).contentEquals(unchanged) }
-                .map { Planned(mutantOf(op, it), op, it, bytes) }
+                .filter {
+                    unlessTooLarge(it, op) {
+                        !mutate(bytes, op, it, hierarchy, templates).contentEquals(unchanged)
+                    }
+                }.map { Planned(mutantOf(op, it), op, it, bytes) }
         }
     }
 
-    private fun mutantOf(
-        op: Operator,
+    // A mutation can push its method or constant pool past the class file limits; only that mutant is lost.
+    private fun unlessTooLarge(
         found: Found,
-    ): Mutant {
-        val className = found.className.replace('/', '.')
-        return Mutant(
-            id = MutantId(op.id, className, found.methodName, found.descriptor, found.ordinal),
-            operator = op.id,
-            className = className,
-            methodName = found.methodName,
-            methodDescriptor = found.descriptor,
-            line = found.line,
-            description = found.description,
-            sourceFile = found.sourceFile,
-        )
+        op: Operator,
+        changes: () -> Boolean,
+    ): Boolean {
+        fun skip(e: Exception): Boolean {
+            onSkip("Skipped a ${op.id.value} mutant of ${found.className.replace('/', '.')}: ${e.message}")
+            return false
+        }
+        return try {
+            changes()
+        } catch (e: MethodTooLargeException) {
+            skip(e)
+        } catch (e: ClassTooLargeException) {
+            skip(e)
+        }
     }
+}
+
+private fun mutantOf(
+    op: Operator,
+    found: Found,
+): Mutant {
+    val className = found.className.replace('/', '.')
+    return Mutant(
+        id = MutantId(op.id, className, found.methodName, found.descriptor, found.ordinal),
+        operator = op.id,
+        className = className,
+        methodName = found.methodName,
+        methodDescriptor = found.descriptor,
+        line = found.line,
+        description = found.description,
+        sourceFile = found.sourceFile,
+        inlined = found.inlined,
+    )
 }

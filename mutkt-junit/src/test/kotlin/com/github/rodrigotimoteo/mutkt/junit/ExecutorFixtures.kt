@@ -54,6 +54,10 @@ internal fun splitClasses(
         .map { ClassFile(it.key, it.value) }
         .partition { it.name in production }
 
+// A JIT compile task holds the class loaders of the types it profiled until it ends, so a reused child may read dirty
+// (see EarlierLoaders) for no earlier run's fault; a test that needs a reused child to read clean runs without the JIT.
+internal val INTERPRETED = listOf("-Xint")
+
 /** Settings for a child JVM that runs [test] (Kotlin source after [calc]) from class directories under [dir]. */
 internal fun forkSettingsFor(
     dir: Path,

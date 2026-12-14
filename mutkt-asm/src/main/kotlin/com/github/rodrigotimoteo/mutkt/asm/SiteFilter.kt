@@ -1,7 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.asm
 
 import com.github.rodrigotimoteo.mutkt.asm.filters.InlinedBodyFilter
-import com.github.rodrigotimoteo.mutkt.domain.LOG_ONLY_RULE
 import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.MethodNode
 
@@ -19,17 +18,15 @@ internal interface SiteFilter {
 
 /**
  * The sites of [op] in [method] that are not on noise nor on code inlined from outside the project ([sources]).
- * Ordinals index this list, so [discover] and [mutate] agree on them whatever the filters drop. [logOnly] is the
- * instructions that only serve logging (`LogOnlyFilter`). [skips] counts each dropped site under the rule that dropped
- * it (the first filter's, then log-only); a site on code from outside the project is dropped uncounted.
+ * Ordinals index this list, so it depends on the class and the project alone, never on a setting: [discover] and
+ * [locate] agree on them without being configured alike. [skips] counts each dropped site under the first filter that
+ * dropped it; a site on code from outside the project is dropped uncounted.
  */
-@Suppress("LongParameterList")
 internal fun sitesOf(
     op: Operator,
     cls: ClassInfo,
     method: MethodNode,
     sources: SourceMap,
-    logOnly: Set<AbstractInsnNode> = emptySet(),
     skips: SkippedSites? = null,
 ): List<Site> {
     val sites = op.sites(method, cls)
@@ -44,7 +41,6 @@ internal fun sitesOf(
         when {
             rule != null -> false.also { skips?.add(rule) }
             sources.position(lineOf(insn)) == null -> false
-            insn in logOnly -> false.also { skips?.add(LOG_ONLY_RULE) }
             else -> true
         }
     }

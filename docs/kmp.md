@@ -1,5 +1,7 @@
 # Kotlin Multiplatform
 
+**Since 0.7.0** (not released yet). 0.6.1, the version in the snippet below, registers no `mutkt` task on a multiplatform build: until the release, [build MutKt from source](getting-started.md#apply-the-plugin).
+
 MutKt on Kotlin Multiplatform: the classes of one JVM target and its tests, KGP 2.1.10 through the latest 2.x, Gradle 8.11 or later (including 9.x). CI tests KGP 2.1.10 and 2.4.20.
 
 `mutkt` mutates the main classes of a JVM target, with the common source sets compiled into it, and runs that target's tests (`jvmTest` for `jvm()`) against each mutant. The test classes, classpath and JVM settings come from the Test task `testTask` names ([dsl](dsl.md#test-task)), by default `<target>Test`; MutKt reads them without running that task.

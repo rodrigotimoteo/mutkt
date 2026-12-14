@@ -11,6 +11,7 @@ internal data class AnalysisResult(
     val errors: Int,
     // Set when every mutant that ran ended ERROR because the tests need the whole timeoutMs bound or more.
     val cappedBelowTests: DeadlineCap?,
+    val nothingReached: String?,
     val json: String,
     val html: String,
     val sarif: String,

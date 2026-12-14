@@ -6,22 +6,28 @@ import org.gradle.api.GradleException
 import java.io.File
 import java.io.IOException
 import java.nio.file.Path
+import java.util.concurrent.CompletableFuture
 
-/** Runs `git <args>` in the project directory: its output, or null when it exits non-zero. */
-internal typealias Git = (List<String>) -> String?
+/** Runs `git <args>` in the project directory: its output, or a failure with its stderr when it exits non-zero. */
+internal typealias Git = (List<String>) -> Result<String>
 
 internal fun processGit(dir: File): Git =
     { args ->
         val builder = ProcessBuilder(listOf("git") + args).directory(dir)
         val process =
             try {
-                builder.redirectError(ProcessBuilder.Redirect.DISCARD).start()
+                builder.start()
             } catch (e: IOException) {
                 throw GradleException("since needs git on the PATH: ${e.message}", e)
             }
-        // Read to the end before waiting, so a large listing cannot fill the pipe.
+        // Both pipes are read to the end before waiting, side by side, so neither can fill and stall git.
+        val errors = CompletableFuture.supplyAsync { process.errorStream.readBytes().toString(Charsets.UTF_8) }
         val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-        output.takeIf { process.waitFor() == 0 }
+        if (process.waitFor() == 0) {
+            Result.success(output)
+        } else {
+            Result.failure(IllegalStateException(errors.join().trim()))
+        }
     }
 
 /**
@@ -51,8 +57,10 @@ internal fun changedFiles(
             "-z",
             "$ref...HEAD",
         )
-    val uncommitted = git(listOf("diff", "--name-only", "-z", "HEAD")).orEmpty()
-    val untracked = git(listOf("ls-files", "--others", "--exclude-standard", "-z")).orEmpty()
+    val uncommitted = git(listOf("diff", "--name-only", "-z", "HEAD")).getOrNull().orEmpty()
+    // --full-name and the top-level pathspec give repository-relative paths, as `diff` prints, from any directory.
+    val untrackedArgs = listOf("ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/")
+    val untracked = git(untrackedArgs).getOrNull().orEmpty()
     return listOf(committed, uncommitted, untracked)
         .flatMap { it.split(Char(0)) }
         .filter(String::isNotEmpty)
@@ -62,7 +70,11 @@ internal fun changedFiles(
 private fun Git.output(
     failure: String,
     vararg args: String,
-): String = invoke(args.toList()) ?: throw GradleException(failure)
+): String =
+    invoke(args.toList()).getOrElse {
+        val said = it.message.orEmpty()
+        throw GradleException(if (said.isEmpty()) failure else "$failure; git says: $said")
+    }
 
 // A class is changed when the project file it was compiled from is, found as the report finds a survivor's source.
 internal fun changeScope(

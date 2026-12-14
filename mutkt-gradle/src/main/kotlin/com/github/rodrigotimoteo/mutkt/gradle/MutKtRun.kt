@@ -61,7 +61,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
             ForkedTestExecutor(settings, infoLog).use { executor ->
                 try {
                     RunMutationAnalysis(source, generator, instrumenter, executor, writer, config, history)
-                        .runLogged(logger)
+                        .runLogged(logger) { generator.skippedClasses }
                 } catch (e: TestExecutionStopped) {
                     throw GradleException(e.message.orEmpty(), e)
                 } catch (e: IllegalStateException) {
@@ -122,6 +122,7 @@ private class ReportTexts {
         ran,
         errors,
         report.cappedBelowTests(),
+        report.nothingReachedWarning(),
         json.toString(),
         html.toString(),
         sarif.toString(),
@@ -142,7 +143,7 @@ private fun MutKtTask.reportWriter(
             ConsoleReportWriter(texts.summary, lookup, excludedTestClasses(tests)),
             StrykerReportWriter(texts.json, texts.html, lookup),
             SarifReportWriter(texts.sarif, BuildInfo.read().version, paths),
-            MarkdownReportWriter(texts.markdown),
+            MarkdownReportWriter(texts.markdown, lookup),
             GithubAnnotationWriter(texts.annotations, paths),
         )
     return object : ReportWriter {

@@ -62,7 +62,7 @@ class ForkedOrphanTest {
         assertEquals(listOf(own), forkDirs())
     }
 
-    private fun forkDirs() = tmp.listDirectoryEntries("mutkt-fork*")
+    private fun forkDirs() = tmp.listDirectoryEntries("mutkt-*")
 
     private fun parentWithSleepingChild(): Triple<Process, ProcessHandle, ProcessHandle> {
         val marker = dir.resolve("grandchild.pid")

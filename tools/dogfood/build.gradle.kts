@@ -27,6 +27,7 @@ subprojects {
                     "**/ProbedShapesTest.kt",
                     "**/ProbedMergePointsTest.kt",
                     "**/InlineCoverageTest.kt",
+                    "**/LogOnlyOrdinalsTest.kt",
                 )
             }
         }

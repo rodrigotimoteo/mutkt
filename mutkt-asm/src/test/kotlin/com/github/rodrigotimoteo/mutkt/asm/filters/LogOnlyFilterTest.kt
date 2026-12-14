@@ -247,8 +247,10 @@ class LogOnlyFilterTest {
         val mutants = generator.discover(files, files)
         mutants.forEach { generator.materialize(it) }
 
-        assertTrue(generator.skipped.getValue(LOG_ONLY_RULE) > 0)
-        assertEquals(emptyMap<String, Int>(), AsmMutantGenerator(setOf("arithmetic"), ::error) { null }.skipped)
+        val names = files.mapTo(HashSet()) { it.name }
+        assertTrue(generator.skippedIn(names).getValue(LOG_ONLY_RULE) > 0)
+        val idle = AsmMutantGenerator(setOf("arithmetic"), ::error) { null }
+        assertEquals(emptyMap<String, Int>(), idle.skippedIn(names))
     }
 
     @Test

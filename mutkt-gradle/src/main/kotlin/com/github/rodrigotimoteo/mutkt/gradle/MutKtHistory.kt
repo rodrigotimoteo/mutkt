@@ -24,7 +24,7 @@ internal fun MutKtTask.historyReuse(
     dependencies: List<Path>,
     config: AnalysisConfig,
 ): HistoryReuse {
-    val store = JsonFileHistory(historyFile.get().asFile)
+    val store = JsonFileHistory(historyFile.get().asFile) { logger.warn(it) }
     val digests = store.digests
     val testClasses = tests.classes
     // Support classes (test fixtures) load next to the main classes, but no key names them.

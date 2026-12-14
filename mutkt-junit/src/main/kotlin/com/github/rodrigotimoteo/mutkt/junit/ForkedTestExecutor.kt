@@ -40,7 +40,7 @@ private const val TMPDIR = "java.io.tmpdir"
  * Runs mutants in a pool of child JVMs (ADR 0008), at most `parallelism` at a time; each child serves one mutant
  * at a time and is reused. A child that times out is killed and replaced, which is what stops an endless loop.
  * A child that dies once the tests started is a kill by the mutant and is replaced (ADR 0002); one that dies
- * before, or cannot start, makes [run] throw with its exit code and last output lines.
+ * before (not for lack of memory), or cannot start, makes [run] throw with its exit code and last output lines.
  * [baseline] and [runIsolated] run on a new child, which then takes an idle one's place in the pool.
  * A child whose memory is past its limits after a run (a run's class loader stays reachable while a library thread or
  * static holds it) is replaced too. With Robolectric on the classpath no child is reused (see [hasRobolectric]).
@@ -51,7 +51,7 @@ private const val TMPDIR = "java.io.tmpdir"
  * stop the analysis ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared
  * by all children
  * and only a run that gets past preparation resets it; failed starts do not.
- * The first child's launch, and the launcher extensions and JDBC drivers a run could not load, go to [log] (see
+ * The first child's launch, and the launcher extensions, JDBC drivers and test classes a run skipped, go to [log] (see
  * [describeLaunch]); a null [log], when the build does not log at info level, skips describing them.
  */
 public class ForkedTestExecutor(
@@ -270,13 +270,11 @@ public class ForkedTestExecutor(
                 if (userTmpDir) {
                     null
                 } else {
-                    Files.createDirectory(
-                        startup.value.resolveSibling("tmp-${tmpDirs.incrementAndGet()}"),
-                    )
+                    Files.createDirectory(startup.value.resolveSibling("${tmpDirs.incrementAndGet()}"))
                 }
             val jvmArgs =
                 (if (robolectric) robolectricJvmArgs() else emptyList()) +
-                    jvmLogArgs(settings.jvmArgs) +
+                    jvmLogArgs(settings.jvmArgs) + REPORT_OUT_OF_MEMORY +
                     kotestArgs +
                     listOfNotNull(tmpDir?.let { "-D$TMPDIR=$it" })
             val first = launchLogged.compareAndSet(false, true)
@@ -294,5 +292,5 @@ public class ForkedTestExecutor(
         kotestProperties(dependencies, settings.testClassDir, settings.jvmArgs)
     }
 
-    private val classpath by lazy { childClasspathFor(settings.engineClasspath, settings.classpath) }
+    private val classpath by lazy { childClasspathFor(settings.engineClasspath, settings.classpath, settings.engines) }
 }

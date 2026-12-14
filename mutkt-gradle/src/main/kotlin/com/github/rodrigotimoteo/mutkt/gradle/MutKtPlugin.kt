@@ -13,6 +13,7 @@ internal const val MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
 public class MutKtPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val mutkt = project.extensions.create("mutkt", MutKtExtension::class.java)
+        project.warnOnOldGradle()
         // No convention: an unset timeoutMs is a default that follows the tests, an explicit 60000 a hard bound.
         mutkt.reports.console.convention(true)
         mutkt.testTask.convention("test")
@@ -33,7 +34,8 @@ public class MutKtPlugin : Plugin<Project> {
 
         ANDROID_PLUGINS.forEach { id ->
             project.pluginManager.withPlugin(id) {
-                project.activate("the Android Gradle plugin") { wireAndroid(mutkt) }
+                // An older AGP lacks types the variant callbacks use, so nothing is wired on it.
+                project.activate("the Android Gradle plugin") { if (hasSupportedAgp()) wireAndroid(mutkt) }
             }
         }
         project.pluginManager.withPlugin(MULTIPLATFORM_PLUGIN) {
@@ -62,8 +64,8 @@ public class MutKtPlugin : Plugin<Project> {
         wire()
     } catch (missing: NoClassDefFoundError) {
         throw GradleException(
-            "MutKt cannot load $plugin's classes: declare $plugin in the same plugins { } block as MutKt or in a " +
-                "parent project's (for example in the root with apply false)",
+            "MutKt cannot load $plugin's classes: apply MutKt in the same plugins { } block as $plugin, or declare " +
+                "$plugin in a parent project's block (for example in the root with apply false)",
             missing,
         )
     }
