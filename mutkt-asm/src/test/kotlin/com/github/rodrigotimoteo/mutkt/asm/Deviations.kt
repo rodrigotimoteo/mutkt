@@ -29,7 +29,7 @@ private val Row.inInlinedBody get() = inMethod("lambdas") && (line >= 60 || opco
 private val THROWING_METHODS =
     arrayOf("area", "hex", "chain", "eval", "evalInline", "turn", "turnInline", "fetchTwice", "invokeSuspend")
 
-// Methods whose Intrinsics null checks belong to null-safety: java platform types, `!!`, lateinit getters.
+// Methods whose Intrinsics null checks are not call-operator sites: java platform types, `!!`, lateinit getters.
 private val NULL_CHECK_METHODS = arrayOf("javaEmptyList", "javaEmptyCollection", "force", "getTitle", "getValue")
 
 // Members kotlinc generates for the parity data classes; legacy rows for them have no line.
@@ -384,6 +384,14 @@ internal object Deviations {
             ) {
                 // Parameter checks run before the first line number.
                 it.opcode == "INVOKESTATIC" && it.line == -1
+            },
+            legacyOnly(
+                "D22",
+                "null-safety",
+                "legacy removes the checks of `!!` and of platform-type results; the rebuild only removes the " +
+                    "lateinit throw",
+            ) {
+                it.opcode == "INVOKESTATIC" && it.inMethod("force", "javaEmptyList", "javaEmptyCollection")
             },
         ) + PLUMBING_DEVIATIONS
 }

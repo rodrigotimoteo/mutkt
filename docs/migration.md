@@ -9,6 +9,7 @@ No setting was removed or renamed. What can change in an existing build, with th
 ### Survivor baseline
 
 - Mutant ids number the sites of an operator after the filters ran, so a filter that is new in 0.7.0 shifts the ordinals of the later sites of a method (the log-only one excepted: its sites keep their ordinals). Project inline functions are also mutated in each caller's copy, so the ids of those callers change. The baseline now records the MutKt version that wrote it, so with `failOnNewSurvivors` a `mutkt-baseline.json` from 0.6.1, and later one from any other version than the running one, fails `mutkt`. Regenerate it on upgrade: first make the gate pass on 0.6.1, then upgrade, run `./gradlew mutktUpdateBaseline` and review the diff of the file (see [dsl.md](dsl.md#survivor-baseline) and [operators.md](operators.md#inline-functions-of-the-project)).
+- `null-safety` (opt-in, also in `kotlinOperators`) no longer removes the checks of `!!`, non-null casts and platform-type results, so the ids of its remaining mutants in those methods shift (see [operators.md](operators.md#null-safety)).
 - A SURVIVED mutant whose tests an assumption (`assumeTrue`) cut short is not kept in the result history, so it runs again on the next run (see [dsl.md](dsl.md#result-history)).
 
 ### Different tests run
@@ -23,6 +24,7 @@ No setting was removed or renamed. What can change in an existing build, with th
 - A mutant that makes test discovery fail is KILLED by the test class being discovered instead of ERROR, so a score can rise.
 - A mutant that ends the test JVM with an `OutOfMemoryError` is ERROR instead of a kill, so it leaves the score.
 - Compiler-generated code and log-only code are no longer mutated, so there are fewer mutants and the survivors in them are gone (see [operators.md](operators.md#noise-filters)).
+- With `null-safety` enabled, its total drops by the removed `!!`, cast and platform-type check mutants, so the score can move either way.
 
 ### Report wording
 

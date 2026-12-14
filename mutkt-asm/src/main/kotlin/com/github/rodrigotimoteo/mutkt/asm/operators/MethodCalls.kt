@@ -23,7 +23,7 @@ import org.objectweb.asm.tree.MethodNode
 // INVOKESPECIAL is a site only for a private method of the class itself (owner is the class): constructors
 // and super calls cannot be dropped without breaking initialization or the inheritance contract.
 // Compiler plumbing (null-check Intrinsics, inline markers, coroutine state machine helpers) is not user
-// logic; null checks belong to the null-safety operator.
+// logic.
 private val CALL_OPCODES = setOf(INVOKEVIRTUAL, INVOKESTATIC, INVOKEINTERFACE)
 private val PLUMBING_OWNERS =
     listOf(

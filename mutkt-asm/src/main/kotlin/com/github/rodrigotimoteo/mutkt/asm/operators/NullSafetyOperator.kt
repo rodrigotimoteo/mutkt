@@ -12,20 +12,15 @@ import org.objectweb.asm.tree.MethodNode
 
 private const val INTRINSICS = "kotlin/jvm/internal/Intrinsics"
 
-// The checks behind code the user wrote: `!!`, a platform-type result taken as non-null, a lateinit read.
-// checkNotNullParameter is not listed: Kotlin callers cannot pass null, so removing it is equivalent unless Java or
-// reflection calls in. throwNpe/throwJavaNpe are not listed: current compilers no longer emit them, and a throw
-// cannot be dropped without a replacement value.
-private val NULL_CHECKS =
-    setOf(
-        "checkNotNull",
-        "checkNotNullExpressionValue",
-        "throwUninitializedPropertyAccessException",
-    )
+// Only the lateinit throw: removing checkNotNull (`!!`, non-null casts) or checkNotNullExpressionValue (platform-type
+// results) shows only to a test that passes null there, and a later dereference mostly throws anyway.
+// checkNotNullParameter is equivalent unless Java or reflection passes null. Current compilers do not emit
+// throwNpe/throwJavaNpe, and a throw cannot be dropped without a replacement value.
+private const val LATEINIT_THROW = "throwUninitializedPropertyAccessException"
 
 /**
  * Kotlin null handling (Kotlin classes only): flips `IFNULL`/`IFNONNULL` (`?.`, `?:`, `== null`) and removes the
- * `Intrinsics` null checks of `!!`, platform-type results and `lateinit` reads, leaving their arguments popped.
+ * uninitialized-access throw of a `lateinit` read, leaving its argument popped.
  */
 internal object NullSafetyOperator : Operator {
     override val id = OperatorId("null-safety")
@@ -42,7 +37,7 @@ internal object NullSafetyOperator : Operator {
                 when {
                     insn.opcode == IFNULL -> Site(insn, "ifnull -> ifnonnull")
                     insn.opcode == IFNONNULL -> Site(insn, "ifnonnull -> ifnull")
-                    insn is MethodInsnNode && insn.owner == INTRINSICS && insn.name in NULL_CHECKS ->
+                    insn is MethodInsnNode && insn.owner == INTRINSICS && insn.name == LATEINIT_THROW ->
                         Site(insn, insn.describe("remove"))
                     else -> null
                 }
