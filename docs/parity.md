@@ -9,7 +9,7 @@
 - Legacy line `-1` means unknown and matches any line of the same site.
 - The fixture-bytes hash check is informational: the tool and the repo compile the fixtures with the same Kotlin and stdlib, so a hash differs only after a fixture or the Kotlin version changes.
 - Regenerate: `./gradlew -p tools/parity-legacy run --args="$PWD/mutkt-asm/src/test/resources/parity"` (see `tools/parity-legacy/README.md`).
-- Legacy SEALED_WHEN maps to `sealed-when`, NULL_SAFETY to `null-safety` (D19: legacy also removes parameter checks), DATA_CLASS_COPY to `data-class-copy` and COROUTINE to `coroutine`.
+- Legacy SEALED_WHEN maps to `sealed-when`, NULL_SAFETY to `null-safety` (D19 and D22: legacy also removes parameter, `!!` and platform-type checks), DATA_CLASS_COPY to `data-class-copy` and COROUTINE to `coroutine`.
 - Legacy DATA_CLASS_COPY is order-dependent: it fires on `copy`/`copy$default` only after a `componentN` method was seen in the calling class (a Kotlin class, data class or not). The fixture class `Wrapper` declares `component1()` first, so it is the only caller the legacy table has rows for (D15 covers the other callers).
 
 ## Deviations
@@ -33,7 +33,7 @@ Every documented difference, from `mutkt-asm/src/test/kotlin/com/github/rodrigot
 | D5 | arithmetic | legacy only | Treats `IINC` as arithmetic | Rebuild's increments operator owns it |
 | D6a | constructor-calls | legacy only | Mutates a directly returned construction | Rebuild leaves it to null-returns |
 | D6b | constructor-calls | legacy only | Mutates a directly thrown construction (`throw X()`), also the compiler's `NoWhenBranchMatchedException` and the `IllegalStateException` of coroutine state machines | Rebuild skips it as noise |
-| D7 | void-method-calls | legacy only | Removes `Intrinsics.checkNotNull*` and `ResultKt.throwOnFailure` (rows without a line, suspend functions, `javaEmptyList`/`javaEmptyCollection`, the `!!` in `force` and the `lateinit` getters) | Rebuild skips them (`null-safety` owns the `Intrinsics` null checks) |
+| D7 | void-method-calls | legacy only | Removes `Intrinsics.checkNotNull*` and `ResultKt.throwOnFailure` (rows without a line, suspend functions, `javaEmptyList`/`javaEmptyCollection`, the `!!` in `force` and the `lateinit` getters) | Rebuild skips them as compiler-inserted checks, not user calls (of these, `null-safety` removes only the `lateinit` throw) |
 | D8a | non-void-method-calls | legacy only | Mutates super calls (`INVOKESPECIAL`) | Rebuild only mutates private calls on this |
 | D8b | non-void-method-calls | legacy only | Mutates coroutine plumbing (suspend calls, `COROUTINE_SUSPENDED`, boxing, the `create(Continuation)` call in the `invoke` of a suspend lambda, suspend calls such as `yield` in `invokeSuspend`) | Rebuild skips it (suspend calls belong to `coroutine`) |
 | D8c | non-void-method-calls | legacy only | Mutates the `ordinal()` call that indexes the `$WhenMappings` table of an enum `when` | Compiler plumbing, skipped by the `WhenMappingsFilter` noise filter |
@@ -66,6 +66,7 @@ Every documented difference, from `mutkt-asm/src/test/kotlin/com/github/rodrigot
 | D20b | null-returns | legacy only | Nulls the return of such a getter (`getContext` of an object expression's `override val context`) | As D20a |
 | D21 | constructor-calls | legacy only | Mutates the continuation `new` of a suspend function's prologue and of a suspend lambda's `create` (rows without a line) | Generated plumbing: sites before the first line number and the lineless `create`/`invoke` of a suspend lambda are skipped |
 | D19 | null-safety | legacy only | Removes the `Intrinsics.checkNotNullParameter` calls kotlinc inserts for non-null parameters (legacy rows without a line) | Kotlin callers cannot pass null, so the rebuild skips them as equivalent |
+| D22 | null-safety | legacy only | Removes the `Intrinsics.checkNotNull` of `!!` (`force`) and the `checkNotNullExpressionValue` of platform-type results (`javaEmptyList`/`javaEmptyCollection`) | The rebuild only removes the `lateinit` throw: the others show only to a test that passes null there, and a later dereference mostly throws anyway |
 
 The legacy COROUTINE row has no line, so it pairs with one of the two suspend calls of `chain` (same site, any line) and D11 explains the other: the marker row itself is not matched by a rebuild site.
 

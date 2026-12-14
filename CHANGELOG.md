@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 - Survivors in the copies of a project inline function are grouped by site in the console and Markdown reports and only noted on each copy in the HTML report, while the score still counts each copy ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
 - The `MarkdownReportWriter` constructor now also takes a `SourceLookup`, which names the files of survivors ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
+- `null-safety` no longer removes the null checks of `!!`, non-null casts and platform-type results, so its mutant totals drop and some ids shift ([migration](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/migration.md#survivor-baseline)).
 
 ### Fixed
 

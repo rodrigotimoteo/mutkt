@@ -18,6 +18,8 @@ import org.objectweb.asm.Opcodes.ICONST_1
 import org.objectweb.asm.Opcodes.IFNULL
 import org.objectweb.asm.Opcodes.INVOKESTATIC
 import org.objectweb.asm.Opcodes.IRETURN
+import org.objectweb.asm.tree.ClassNode
+import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.util.CheckClassAdapter
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -42,13 +44,14 @@ private val SOURCE =
     fun isNull(s: String?) = s == null
     fun isPresent(s: String?) = s != null
     fun force(s: String?): Int { s!!; return 1 }
+    fun cast(a: Any?): String = a as String
+    fun afterAssert(s: String?, t: String?): Int = t!!.length + (s?.length ?: 0)
     fun param(s: String, n: Int): Int = n
     fun wideParams(a: Long, s: String, d: Double): Long = a
     fun platform(): String = System.getProperty("mutkt.absent.property")
     fun platformWide(a: Long): String = java.lang.Long.toString(a)
     fun external(): Int = System.getProperty("mutkt.absent.property")?.length ?: -1
     fun mixed(s: String?, t: String?): Int = (s ?: t!!).length
-    fun checked(s: String, t: String?): Int = s.length + t!!.length
     fun lateRead(): String = Holder().nameOrFail()
     fun lateInit(): String { val h = Holder(); h.name = "x"; return h.nameOrFail() }
     fun readTop(): String = top
@@ -130,12 +133,26 @@ class NullSafetyOperatorTest {
         assertVerifies("isPresent")
     }
 
+    private fun intrinsics(method: String) =
+        ClassNode()
+            .also { ClassReader(classes.getValue("SourceKt")).accept(it, 0) }
+            .methods
+            .single { it.name == method }
+            .instructions
+            .filterIsInstance<MethodInsnNode>()
+            .filter { it.owner == "kotlin/jvm/internal/Intrinsics" }
+            .map { it.name + it.desc }
+
     @Test
-    fun `a not-null assertion is removed, so null passes`() {
-        assertEquals("remove Intrinsics.checkNotNull", sites("force").single().description)
-        assertThrows(NullPointerException::class.java) { loadAndInvoke(classes, "SourceKt", "force", null) }
-        assertEquals(1, run("force", null))
-        assertVerifies("force")
+    fun `the checks of an assertion, a non-null cast and a platform value are not sites`() {
+        val assertion = "checkNotNull(Ljava/lang/Object;)V"
+        val cast = "checkNotNull(Ljava/lang/Object;Ljava/lang/String;)V"
+        val platform = "checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V"
+        mapOf("force" to assertion, "cast" to cast, "platform" to platform, "platformWide" to platform)
+            .forEach { (method, call) ->
+                assertEquals(true, call in intrinsics(method), method)
+                assertEquals(emptyList<Any>(), sites(method), method)
+            }
     }
 
     @Test
@@ -144,29 +161,6 @@ class NullSafetyOperatorTest {
         assertEquals(emptyList<Any>(), sites("param"))
         assertEquals(emptyList<Any>(), sites("wideParams"))
         assertEquals(emptyList<Any>(), sites("setName", "Holder"))
-    }
-
-    @Test
-    fun `a not-null assertion in a method with checked parameters is the only site`() {
-        assertEquals("remove Intrinsics.checkNotNull", sites("checked").single().description)
-        assertThrows(NullPointerException::class.java) { loadAndInvoke(classes, "SourceKt", "checked", "ab", null) }
-        assertThrows(NullPointerException::class.java) { run("checked", "ab", null) }
-        assertEquals(3, run("checked", "ab", "c"))
-        assertVerifies("checked")
-    }
-
-    @Test
-    fun `a platform check in a method with a long parameter verifies`() {
-        assertEquals("remove Intrinsics.checkNotNullExpressionValue", sites("platformWide").single().description)
-        assertVerifies("platformWide")
-    }
-
-    @Test
-    fun `a check on a platform-type result is removed, so null flows on`() {
-        assertEquals("remove Intrinsics.checkNotNullExpressionValue", sites("platform").single().description)
-        assertThrows(NullPointerException::class.java) { loadAndInvoke(classes, "SourceKt", "platform") }
-        assertNull(run("platform"))
-        assertVerifies("platform")
     }
 
     @Test
@@ -233,15 +227,11 @@ class NullSafetyOperatorTest {
     }
 
     @Test
-    fun `sites are numbered in instruction order across both kinds`() {
-        assertEquals(
-            listOf(
-                "ifnonnull -> ifnull" to 0,
-                "remove Intrinsics.checkNotNull" to 1,
-            ),
-            sites("mixed").map { it.description to it.ordinal },
-        )
-        assertVerifies("mixed", 1)
+    fun `a null check before a branch takes no ordinal`() {
+        assertEquals(listOf("ifnonnull -> ifnull" to 0), sites("mixed").map { it.description to it.ordinal })
+        assertEquals(listOf("ifnull -> ifnonnull" to 0), sites("afterAssert").map { it.description to it.ordinal })
+        assertVerifies("mixed")
+        assertVerifies("afterAssert")
     }
 
     @Test
