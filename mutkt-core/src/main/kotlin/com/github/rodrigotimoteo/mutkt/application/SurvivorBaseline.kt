@@ -13,9 +13,13 @@ public data class Survivor(
 /**
  * The survivors a team accepted. A survivor is accepted only when its id and its method's code both match: the id
  * names a site by its ordinal in the method, which a new site earlier in that method hands to another mutant.
+ *
+ * [writtenBy] is the MutKt version that wrote it (null when the file does not say): the noise filters of another
+ * version can number the sites of unchanged code differently.
  */
 public data class SurvivorBaseline(
     val survivors: Set<Survivor>,
+    val writtenBy: String? = null,
 ) {
     private val ids = survivors.mapTo(mutableSetOf()) { it.id }
 

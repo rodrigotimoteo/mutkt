@@ -55,9 +55,30 @@ class SurvivorBaselineFileTest {
     fun `writes a sorted, readable file that reads back`() {
         writeSurvivorBaseline(file, survivors)
 
-        assertEquals(SurvivorBaseline(survivors.toSet()), readSurvivorBaseline(file))
+        val version = BuildInfo.read().version
+        assertEquals(SurvivorBaseline(survivors.toSet(), version), readSurvivorBaseline(file))
         val text = file.readText()
         assertTrue(text.indexOf(":0\"") < text.indexOf(":1\"") && text.endsWith("}\n") && text.lines().size > 3, text)
+    }
+
+    @Test
+    fun `a file of another MutKt version, or of one that recorded none, fails and says to update it`() {
+        writeSurvivorBaseline(file, survivors, "0.6.1")
+        val other = file.readText()
+        val unnamed = other.lines().filterNot { "\"mutkt\"" in it }.joinToString("\n")
+
+        listOf(other to "MutKt 0.6.1", unnamed to "a MutKt that did not record its version").forEach { (text, by) ->
+            file.writeText(text)
+
+            val error = assertThrows(GradleException::class.java) { readSurvivorBaseline(file, "0.7.0") }
+
+            assertEquals(
+                "The MutKt survivor baseline ${file.path} was written by $by, not by MutKt 0.7.0: mutant ids " +
+                    "can differ between versions, so it could accept another mutant. " +
+                    "Run ./gradlew mutktUpdateBaseline and review its diff",
+                error.message,
+            )
+        }
     }
 
     @Test
