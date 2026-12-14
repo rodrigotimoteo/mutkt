@@ -1,0 +1,16 @@
+{
+  "http4k": {"mutkt": {}, "pitest": {"generated": [3, 8, 11, 20], "inline": [19]}},
+  "strikt": {"mutkt": {}, "pitest": {"generated": [4, 5, 7, 8, 11, 15], "inline": [16]}},
+  "spring-petclinic-kotlin": {"mutkt": {}, "pitest": {"generated": [4, 5, 6, 15, 17, 18], "inline": [2, 12]}},
+  "gradle-semver-plugin": {"mutkt": {}, "pitest": {"generated": [11, 14, 17, 18, 20], "logging": [12]}},
+  "diffuse": {"mutkt": {}, "pitest": {"generated": [2, 14, 15, 18, 19], "inline": [1, 4, 6, 13]}},
+  "nowinandroid": {"mutkt": {"generated": [6, 10, 12, 14, 15]}, "pitest": {"inline": [1, 6, 7, 9, 10, 16], "generated": [3, 4, 5, 8, 11, 12, 13, 14, 15, 18]}},
+  "architecture-samples": {"mutkt": {"compose": [11, 18], "generated": [1]}, "pitest": {"compose": [1, 2, 3, 4, 9, 11, 12, 13, 14, 15, 17, 18, 19, 20], "generated": [5, 6, 10], "inline": [16]}},
+  "pluto": {"mutkt": {}, "pitest": {"generated": [1, 2, 6, 11, 16, 18, 19]}},
+  "chucker": {"mutkt": {}, "pitest": {"generated": [8, 11, 12, 14, 16, 20], "inline": [2, 4, 18], "logging": [3]}},
+  "tusky": {"mutkt": {}, "pitest": {"inline": [6, 7], "generated": [10, 13]}},
+  "detekt": {"mutkt": {"generated": [13]}, "pitest": {"generated": [4, 13, 14, 17, 20], "inline": [8, 19]}},
+  "kotlin-process": {"mutkt": {"generated": [2, 16, 18]}},
+  "dgs-codegen": {"mutkt": {}, "pitest": {"generated": [1, 4, 6, 11, 16, 18, 19, 20], "inline": [17]}},
+  "ktor-openapi": {"mutkt": {}, "pitest": {"inline": [2], "generated": [10]}}
+}

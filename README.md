@@ -74,6 +74,14 @@ Reports land in `build/reports/mutkt/`: `mutation-report.html` (one offline page
 
 MutKt 0.6.1 produced reports for 111 public Kotlin projects, 31,584 mutants in all, each run on a slice of one module with the project's own tests: [docs/benchmark-0.6.1.md](docs/benchmark-0.6.1.md). The 0.6.0 gate repos are in [docs/benchmark.md](docs/benchmark.md).
 
+Against PITest 1.30.2 with its default mutators and no Kotlin plugin (Arcmutate's needs a licence and was not measured), on 13 public projects with a development build of 0.7.0 (the projects come from MutKt's own tuning corpus, and the one auditor of the sample, an AI assistant working on MutKt, was not blind; PITest did not finish on a 14th project; [method, per-repo numbers and where PITest does better](docs/vs-pitest.md)):
+
+| Total over 13 repos | MutKt | PITest |
+|---|---|---|
+| Mutants | 2,899 | 12,581 |
+| Low-value or generated, in a sample of 260 | 9 (3%) | 108 (42%) |
+| Wall time, 4 threads | 1205 s | 826 s |
+
 ## Docs
 
 The guides and the API reference are published at <https://rodrigotimoteo.github.io/mutkt/>.

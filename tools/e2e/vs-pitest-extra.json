@@ -1,0 +1,8 @@
+{
+  "repos": [
+    {"name": "detekt", "url": "https://github.com/detekt/detekt", "commit": "469d049891c8260d7e7e694b228799a749e762cc", "type": "jvm-lib", "module": ":detekt-rules-complexity", "jdk": 21, "tests": ["jupiter"], "apply": "init-script", "patch": null, "mutkt": {"targetClasses": ["dev.detekt.rules.complexity.**"], "threads": null, "timeoutMs": null}},
+    {"name": "kotlin-process", "url": "https://github.com/pgreze/kotlin-process", "commit": "4f28515199ba92995557f5e6c41c0d5fa86810c3", "type": "jvm-lib", "module": ":", "moduleDir": ".", "jdk": 21, "tests": ["jupiter"], "apply": "init-script", "patch": null, "mutkt": {"threads": null, "timeoutMs": null, "targetClasses": ["com.github.pgreze.process.**"]}},
+    {"name": "dgs-codegen", "url": "https://github.com/Netflix/dgs-codegen", "commit": "ab75022ae68a12962505b274e8c84c643ec0eca9", "type": "jvm-lib", "module": ":graphql-dgs-codegen-shared-core", "moduleDir": "graphql-dgs-codegen-shared-core", "jdk": 21, "tests": ["jupiter"], "apply": "init-script", "patch": null, "mutkt": {"targetClasses": ["com.netflix.graphql.dgs.client.codegen.**"], "threads": null, "timeoutMs": null}},
+    {"name": "ktor-openapi", "url": "https://github.com/smiley4/ktor-openapi-tools", "commit": "2ac0b5ee649d4f4a8e7d74744224247f76696748", "type": "jvm-lib", "module": ":ktor-openapi", "moduleDir": "ktor-openapi", "jdk": 21, "tests": ["kotest"], "apply": "init-script", "patch": null, "mutkt": {"targetClasses": ["io.github.smiley4.ktoropenapi.builder.**"], "threads": null, "timeoutMs": null}}
+  ]
+}

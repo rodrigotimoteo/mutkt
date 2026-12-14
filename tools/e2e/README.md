@@ -99,6 +99,10 @@ MutKt sees AGP's classes only when AGP is declared in the same or a parent `plug
 
 `python3 -I tools/e2e/e2e.py operators <reports dir> [--sample N]` reads every `*.json` Stryker report in a directory (one per repo, for instance copied from a release gate run) and prints one row per operator: its mutants, the Killed, Survived, NoCoverage, Timeout and RuntimeError counts, and its share of all mutants in the directory. Rows are sorted by mutant count, with an `all` row for the totals. `--sample N` adds N random Survived mutants per operator with their repo, file, line and source line, for labelling equivalent mutants by hand.
 
+## Against PITest
+
+`tools/e2e/vs-pitest.sh <repo>...` runs MutKt and PITest on the same module of each corpus repo and keeps reports, logs and wall times under `~/.cache/mutkt-vs-pitest` (its own checkouts). `--corpus vs-pitest-extra.json` picks the repos outside `corpus.json`. `vs-pitest.py sample` prints a seeded sample of each tool's mutants with their source lines; the verdicts of the published audit are in `vs-pitest-audit.json`. Results and method: [docs/vs-pitest.md](../../docs/vs-pitest.md).
+
 ## Self-test
 
 `selftest/run.sh` turns `selftest/fixture` (a Kotlin JVM build with a `:lib` module, an included build with exclusive repository content and the Android plugin set whose buildscript classpath conflicts with a direct `mutkt-gradle` dependency) into a git repo with this repository's wrapper and runs `selftest/corpus.json` against it in a temporary cache with isolated projects on: `fixture-broken` (its build fails) must fail without stopping the run, `fixture-pass` must pass, `fixture-fail` (every expectation wrong) must fail, `fixture-leak` (its log fakes a scan upload) must fail with `build scan published`, `fixture-escape` (a `files` path outside the checkout) must fail with nothing written, `fixture-pass`'s checkout must hold its `files` and an `origin` remote, other escaping paths must be refused, and running `fixture-pass` alone must pass.
