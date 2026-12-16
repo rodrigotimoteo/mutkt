@@ -1,6 +1,6 @@
 # Kotlin Multiplatform
 
-**Since 0.7.0** (not released yet). 0.6.1, the version in the snippet below, registers no `mutkt` task on a multiplatform build: until the release, [build MutKt from source](getting-started.md#apply-the-plugin).
+**Since 0.7.0.** 0.6.1 registers no `mutkt` task on a multiplatform build.
 
 MutKt on Kotlin Multiplatform: the classes of one JVM target and its tests, KGP 2.1.10 through the latest 2.x, Gradle 8.11 or later (including 9.x). CI tests KGP 2.1.10 and 2.4.20.
 
@@ -11,7 +11,7 @@ MutKt on Kotlin Multiplatform: the classes of one JVM target and its tests, KGP 
 ```kotlin
 plugins {
     kotlin("multiplatform") version "<kotlin version>"
-    id("io.github.rodrigotimoteo.mutkt") version "0.6.1"
+    id("io.github.rodrigotimoteo.mutkt") version "0.7.0"
 }
 
 kotlin {

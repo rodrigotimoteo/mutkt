@@ -1,6 +1,6 @@
 # Versions
 
-The latest release is **0.6.1**; the plugin snippets on these pages use it. **0.7.0 is not released yet**: what the pages mark as 0.7.0 needs a build from source ([how](getting-started.md#apply-the-plugin)). The site has one version; the [changelog](changelog.md) lists what each release changed.
+The latest release is **0.7.0** (2026-12-15); the plugin snippets on these pages use it. What the pages mark as 0.7.0 is not in 0.6.1. The site has one version; the [changelog](changelog.md) lists what each release changed.
 
 ## New or changed in 0.7.0
 

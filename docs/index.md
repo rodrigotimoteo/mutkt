@@ -4,7 +4,7 @@ Mutation testing for Kotlin/JVM and Android. Add the Gradle plugin, run your exi
 
 Supported: JDK 17 and 21, Gradle 8.11 or later (including 9.x; older versions are unsupported and may work, with a warning), Android unit tests on AGP 8.4 through 9.x, and (since 0.7.0) the JVM target of Kotlin Multiplatform projects. Instrumented Android tests are not supported.
 
-These pages describe 0.6.1, the latest release, and the changes of 0.7.0, which is not released yet and is marked as such ([versions](versions.md)).
+These pages describe 0.7.0, the latest release; changes since 0.6.1 are marked "since 0.7.0" ([versions](versions.md)).
 
 ## Why MutKt
 
@@ -24,7 +24,7 @@ In `build.gradle.kts` of a project that applies `kotlin("jvm")`, `java` or an An
 
 ```kotlin
 plugins {
-    id("io.github.rodrigotimoteo.mutkt") version "0.6.1"
+    id("io.github.rodrigotimoteo.mutkt") version "0.7.0"
 }
 ```
 

@@ -1,6 +1,6 @@
 # FAQ
 
-Questions about how MutKt behaves; failures are in [troubleshooting](troubleshooting.md). Where 0.6.1 differs, the answers describe 0.7.0, which is not released yet ([versions](versions.md)). Settings are in [dsl.md](dsl.md); operators in [operators.md](operators.md); what to do with a survivor in [survivors.md](survivors.md).
+Questions about how MutKt behaves; failures are in [troubleshooting](troubleshooting.md). Where 0.6.1 differs, the answers describe 0.7.0 ([versions](versions.md)). Settings are in [dsl.md](dsl.md); operators in [operators.md](operators.md); what to do with a survivor in [survivors.md](survivors.md).
 
 ## What counts as killed?
 
