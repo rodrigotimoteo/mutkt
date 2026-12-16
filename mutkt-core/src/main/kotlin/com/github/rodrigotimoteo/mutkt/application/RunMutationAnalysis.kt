@@ -52,6 +52,7 @@ public class RunMutationAnalysis(
      * [onBaselineWait] with the time since the baseline started, every minute it lasts, on another thread,
      * [onMutants] with the mutants about to run, once after the baseline, on the calling thread,
      * [onMutantWait] on the calling thread, every second no mutant finishes,
+     * [onTimings] once, on the calling thread, after the report is written (not when the run fails),
      * [progress] on the calling thread once per finished mutant, in completion order.
      */
     public fun run(
@@ -60,7 +61,22 @@ public class RunMutationAnalysis(
         onBaselineWait: (Duration) -> Unit = {},
         onMutants: (List<Mutant>) -> Unit = {},
         onMutantWait: () -> Unit = {},
+        onTimings: (RunTimings) -> Unit = {},
         progress: (MutantResult) -> Unit = {},
+    ): MutationReport {
+        val tally = RunTally(clock)
+        return execute(tally, onDeadlineCap, onWarning, onBaselineWait, onMutants, onMutantWait, progress)
+            .also { onTimings(tally.timings()) }
+    }
+
+    private fun execute(
+        tally: RunTally,
+        onDeadlineCap: (DeadlineCap) -> Unit,
+        onWarning: (String) -> Unit,
+        onBaselineWait: (Duration) -> Unit,
+        onMutants: (List<Mutant>) -> Unit,
+        onMutantWait: () -> Unit,
+        progress: (MutantResult) -> Unit,
     ): MutationReport {
         val filters = config.filters
         // Read first so a corrupt history fails before the baseline.
@@ -69,19 +85,11 @@ public class RunMutationAnalysis(
         checkTargets(filters.includes, classes.map { it.name }, onWarning)
         val scope = Scope.of(classes, config, generator)
         val (targets, mutants, omitted) = scope
-        val timeout = config.timeout
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
-        val bound = timeout.ceiling()
+        val bound = config.timeout.ceiling()
         val unmutated = unmutated(targets, scope.classesWithSites())
-        val extra =
-            RunExtras(
-                config.since?.ref,
-                scope.notChanged,
-                generator.skippedIn(targets.mapTo(HashSet()) { it.name }),
-                scope.sample,
-                scope.sampledOut,
-                config.describe(classes),
-            )
+        val extra = extras(scope, classes)
+        tally.end(Phase.GENERATE)
         if (mutants.isEmpty()) {
             if (targets.isNotEmpty()) {
                 onWarning(noMutants(scope, config.since?.ref, filters.includes.isNotEmpty()))
@@ -89,19 +97,39 @@ public class RunMutationAnalysis(
             return extra.report(writer, emptyList(), omitted, null, bound, unmutated)
         }
         val instrumented = instrumenter.instrument(classes, mutants)
-        val baseline = BaselineRun(executor, timeout.baselineDeadline(), onBaselineWait).green(instrumented, onWarning)
+        tally.end(Phase.INSTRUMENT)
+        val baselineRun = BaselineRun(executor, config.timeout.baselineDeadline(), onBaselineWait)
+        val baseline = baselineRun.green(instrumented, onWarning)
+        tally.baselineRuns = baselineRun.runs
         val cap = deadlineCap(bound, baseline.elapsed)?.also(onDeadlineCap)
         val map = with(baseline) { CoverageMap(instrumented, coverage, bound, elapsed, excluded, aborted.keys) }
-        val reuse =
-            history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
+        val reuse = history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
         val originals = classes.associate { it.name to it.bytes }
+        tally.end(Phase.BASELINE)
         onMutants(mutants)
-        val analysed = analyse(mutants, map, reuse, originals, onMutantWait, progress)
+        val analysed =
+            analyse(mutants, map, reuse, originals, tally, onMutantWait) {
+                tally.firstResult()
+                progress(it)
+            }
+        tally.end(Phase.MUTATION)
         val evaluated = analysed.withBaselineAborts(baseline)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
         val budget = config.timeBudget?.let { TimeBudget(it, mutants.size - evaluated.size) }
         return extra.after(baseline).report(writer, evaluated.map { it.result }, omitted, cap, bound, unmutated, budget)
     }
+
+    private fun extras(
+        scope: Scope,
+        classes: List<ClassFile>,
+    ) = RunExtras(
+        config.since?.ref,
+        scope.notChanged,
+        generator.skippedIn(scope.targets.mapTo(HashSet()) { it.name }),
+        scope.sample,
+        scope.sampledOut,
+        config.describe(classes),
+    )
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
     // run never analysed. A class whose sites were all sampled out has sites, so it is not listed.
@@ -121,13 +149,14 @@ public class RunMutationAnalysis(
         map: CoverageMap,
         reuse: ResultReuse?,
         originals: Map<String, ByteArray>,
+        tally: RunTally,
         onWait: () -> Unit,
         progress: (MutantResult) -> Unit,
     ): List<Keyed> {
         val pool = Executors.newFixedThreadPool(config.parallelism)
         // Counted from the first mutant, not from the baseline.
         val budget = config.timeBudget?.let { BudgetClock(it, clock) }
-        val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline, budget)
+        val confirmation = KillConfirmation(executor, originals, gate, map::classDeadline, tally, budget)
         try {
             val completion = ExecutorCompletionService<IndexedValue<Keyed?>>(pool)
             for (index in startOrder(mutants, budget)) {
@@ -214,9 +243,11 @@ public class RunMutationAnalysis(
                 run()
             }
         }
-        val first = inTime { executor.run(mutant, bytes, selection.deadline, selection.tests) }
+        val tally = confirmation.tally
+        val first = inTime { tally.mutantRun { executor.run(mutant, bytes, selection.deadline, selection.tests) } }
         // Load or a tight deadline can stop a run that ends; only a TIMEOUT that holds on a rerun counts as detected.
-        val timed = if (first == Outcome.Timeout) inTime { timeouts.rerun(mutant, bytes, selection) } else first
+        val rerun = { inTime { tally.mutantRun { timeouts.rerun(mutant, bytes, selection) } } }
+        val timed = if (first == Outcome.Timeout) rerun() else first
         val outcome = confirmation.unloaded(timed, mutant, bytes, selection)
         return confirmation
             .flakyKiller(outcome, mutant, selection)

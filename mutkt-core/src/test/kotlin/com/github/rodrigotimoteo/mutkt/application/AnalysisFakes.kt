@@ -22,6 +22,8 @@ import java.util.Collections
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private val OPERATOR = OperatorId("op")
 
@@ -37,10 +39,24 @@ internal fun classFile(name: String) = ClassFile(name, name.toByteArray())
 internal fun untrustedKill(test: String) =
     "$test killed the mutant but also fails on the original classes when run alone, so the kill is not trusted"
 
+/** A clock that moves only when a test sets [now], or a port's [onCall] hook advances it. */
+internal class FakeClock : TimeSource {
+    @Volatile
+    var now = Duration.ZERO
+
+    override fun markNow(): TimeMark =
+        object : TimeMark {
+            private val at = now
+
+            override fun elapsedNow() = now - at
+        }
+}
+
 internal class FakeClassSource(
     private val classes: List<ClassFile>,
+    private val onCall: () -> Unit = {},
 ) : ClassSource {
-    override fun classes() = classes
+    override fun classes() = classes.also { onCall() }
 }
 
 internal class FakeGenerator(
@@ -49,6 +65,7 @@ internal class FakeGenerator(
     private val failure: Throwable = IllegalStateException("cannot materialize"),
     private val unplaced: Set<String> = emptySet(),
     private val skipped: Map<String, Int> = emptyMap(),
+    private val onDiscover: () -> Unit = {},
 ) : MutantGenerator {
     val counted = ConcurrentLinkedQueue<Set<String>>()
 
@@ -59,6 +76,7 @@ internal class FakeGenerator(
         classes: List<ClassFile>,
         targets: List<ClassFile>,
     ): List<Mutant> {
+        onDiscover()
         known += classes.map { it.name }
         discovered += targets.map { it.name }
         return mutants.filter { m -> targets.any { it.name == m.className } }
@@ -84,6 +102,7 @@ internal class FakeInstrumenter(
     private val unprobed: Set<String> = emptySet(),
     private val probed: List<String> = emptyList(),
     private val runOnce: Set<MutantId> = emptySet(),
+    private val onInstrument: () -> Unit = {},
 ) : CoverageInstrumenter {
     val calls = ConcurrentLinkedQueue<Pair<List<String>, List<Mutant>>>()
     val made = ConcurrentLinkedQueue<Instrumented>()
@@ -92,6 +111,7 @@ internal class FakeInstrumenter(
         classes: List<ClassFile>,
         mutants: List<Mutant>,
     ): Instrumented {
+        onInstrument()
         calls += classes.map { it.name } to mutants
         return Instrumented(probed.map(::classFile), probes, unprobed, runOnce).also { made += it }
     }
@@ -168,10 +188,13 @@ internal class MemoryHistory(
     }
 }
 
-internal class RecordingWriter : ReportWriter {
+internal class RecordingWriter(
+    private val onWrite: () -> Unit = {},
+) : ReportWriter {
     val written = ConcurrentLinkedQueue<MutationReport>()
 
     override fun write(report: MutationReport) {
+        onWrite()
         written += report
     }
 }

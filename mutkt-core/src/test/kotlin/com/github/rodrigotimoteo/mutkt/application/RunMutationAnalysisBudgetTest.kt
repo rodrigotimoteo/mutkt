@@ -16,19 +16,6 @@ import org.junit.jupiter.api.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
-
-private class FakeClock : TimeSource {
-    var now = Duration.ZERO
-
-    override fun markNow(): TimeMark =
-        object : TimeMark {
-            private val at = now
-
-            override fun elapsedNow() = now - at
-        }
-}
 
 // Each mutant takes a minute on the fake clock; one thread, so the order they start in is the order they run in.
 class RunMutationAnalysisBudgetTest {
