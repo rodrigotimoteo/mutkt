@@ -4,6 +4,7 @@ import com.github.rodrigotimoteo.mutkt.application.AnalysisConfig
 import com.github.rodrigotimoteo.mutkt.application.ClassFilters
 import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.RunMutationAnalysis
+import com.github.rodrigotimoteo.mutkt.application.RunTimings
 import com.github.rodrigotimoteo.mutkt.application.Survivor
 import com.github.rodrigotimoteo.mutkt.application.port.ClassSource
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
@@ -26,15 +27,17 @@ import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
+import kotlin.time.measureTimedValue
 
 internal fun MutKtTask.runAnalysis(): AnalysisResult {
     checkTestJava()
     checkRunLimits(this)
     checkEnginesRegistered()
-    val production = stage(classesDirs.files, File(temporaryDir, "classes"))
-    val tests = stage(testClassesDirs.files, File(temporaryDir, "test-classes"))
-    val projectClasses = projectClasses(production)
+    val (staged, staging) = TimeSource.Monotonic.measureTimedValue { stageClasses() }
+    val (production, tests, projectClasses) = staged
     logStaging(projectClasses, tests)
     val classDirs = classesDirs.files + testClassesDirs.files + projectSupportClassesDirs.files
     // Class directories reach the child through the staged copies, so only jars and resource directories remain.
@@ -61,7 +64,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
             ForkedTestExecutor(settings, infoLog).use { executor ->
                 try {
                     RunMutationAnalysis(source, generator, instrumenter, executor, writer, config, history)
-                        .runLogged(logger) { generator.skippedClasses }
+                        .runLogged(logger, { generator.skippedClasses }) { texts.timings = it }
                 } catch (e: TestExecutionStopped) {
                     throw GradleException(e.message.orEmpty(), e)
                 } catch (e: IllegalStateException) {
@@ -69,7 +72,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
                 }
             }
         }
-    return texts.result(report) { survivorsOf(report, production::classBytes) }
+    return texts.result(report, staging) { survivorsOf(report, production::classBytes) }
 }
 
 // Null without --info: describing the first test JVM's launch scans the classpath, which a normal run should not pay.
@@ -102,34 +105,33 @@ private class ReportTexts {
     val sarif = StringBuilder()
     val markdown = StringBuilder()
     val annotations = StringBuilder()
+    var timings: RunTimings? = null
+    var rendering = Duration.ZERO
 
     fun result(
         report: MutationReport,
+        staging: Duration,
         survivors: () -> List<Survivor>,
     ): AnalysisResult {
         val ran = report.ran()
-        return result(report, ran.size, ran.count { it.status == MutantStatus.ERROR }, survivors)
+        return AnalysisResult(
+            summary.toString(),
+            report.score,
+            ran.size,
+            ran.count { it.status == MutantStatus.ERROR },
+            report.cappedBelowTests(),
+            report.nothingReachedWarning(),
+            json.toString(),
+            html.toString(),
+            sarif.toString(),
+            markdown.toString(),
+            annotations.toString(),
+            checkNotNull(timings) { "The run ended without its timings" },
+            staging,
+            rendering,
+            survivors,
+        )
     }
-
-    private fun result(
-        report: MutationReport,
-        ran: Int,
-        errors: Int,
-        survivors: () -> List<Survivor>,
-    ) = AnalysisResult(
-        summary.toString(),
-        report.score,
-        ran,
-        errors,
-        report.cappedBelowTests(),
-        report.nothingReachedWarning(),
-        json.toString(),
-        html.toString(),
-        sarif.toString(),
-        markdown.toString(),
-        annotations.toString(),
-        survivors,
-    )
 }
 
 private fun MutKtTask.reportWriter(
@@ -147,7 +149,11 @@ private fun MutKtTask.reportWriter(
             GithubAnnotationWriter(texts.annotations, paths),
         )
     return object : ReportWriter {
-        override fun write(report: MutationReport) = writers.forEach { it.write(report) }
+        override fun write(report: MutationReport) {
+            val rendering = TimeSource.Monotonic.markNow()
+            writers.forEach { it.write(report) }
+            texts.rendering = rendering.elapsedNow()
+        }
     }
 }
 
@@ -223,12 +229,3 @@ internal fun MutKtTask.forkSettings(
     // A test class named like a main class wins, as it does in the child's loader.
     codeSources = production.origins + tests.origins,
 )
-
-// Support classes from the base loader would call the original classes (or none: the main jar may be missing),
-// so the child JVMs load them next to the main classes; only the main classes are mutated.
-private fun MutKtTask.projectClasses(production: Staged): Staged {
-    val support = projectSupportClassesDirs.files
-    if (support.isEmpty()) return production
-    checkNoSharedClasses(classesDirs.files, support)
-    return stage(classesDirs.files + support, File(temporaryDir, "project-classes"))
-}

@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
 import com.github.rodrigotimoteo.mutkt.application.RunMutationAnalysis
+import com.github.rodrigotimoteo.mutkt.application.RunTimings
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
 import com.github.rodrigotimoteo.mutkt.report.deadlineWarning
 import org.gradle.api.logging.Logger
@@ -11,6 +12,7 @@ import org.gradle.api.logging.Logger
 internal fun RunMutationAnalysis.runLogged(
     logger: Logger,
     skippedClasses: () -> List<String>,
+    onTimings: (RunTimings) -> Unit,
 ): MutationReport {
     val progress = RunProgress(System::nanoTime, { logger.lifecycle(it) }, { logger.info(it) })
     val report =
@@ -20,6 +22,7 @@ internal fun RunMutationAnalysis.runLogged(
             onBaselineWait = { logger.lifecycle("MutKt baseline: tests still running after ${it.inWholeMinutes} min") },
             onMutants = progress::start,
             onMutantWait = progress::waiting,
+            onTimings = onTimings,
             progress = progress::finished,
         )
     progress.end()

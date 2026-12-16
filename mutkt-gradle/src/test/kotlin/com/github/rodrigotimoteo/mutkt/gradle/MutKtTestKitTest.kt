@@ -37,6 +37,10 @@ class MutKtTestKitTest {
         assertTrue("\"mutktVersion\": \"$version\"" in json && "\"engines\": [" in json, json)
         assertTrue("Run: MutKt $version" in project.report.readText(), "mutkt.txt")
 
+        val timings = project.report.resolveSibling("timings.json").readText()
+        assertTrue(TIMINGS_SHAPE.matches(timings), timings)
+        assertTrue("\"mutkt\":\"$version\"" in timings, timings)
+
         val markdown = project.report.resolveSibling("mutation-report.md").readText()
         assertTrue("## MutKt mutation report" in markdown && "Score: **100.0%**" in markdown, markdown)
 
@@ -113,3 +117,18 @@ class MutKtTestKitTest {
         assertTrue(project.report.isFile)
     }
 }
+
+private val TIMINGS_SHAPE =
+    listOf(
+        "staging",
+        "generate",
+        "instrument",
+        "baseline",
+        "toFirstMutant",
+        "mutation",
+        "killConfirmation",
+        "reportWrite",
+    ).joinToString(",", """\{"schemaVersion":1,"mutkt":"[^"]+","wallSeconds":\d+\.\d{3},"phases":\{""", "\\},") {
+        "\"$it\":\\d+\\.\\d{3}"
+    }.plus(""""executions":\{"baseline":\d+,"mutants":\d+,"confirmations":\d+\}\}\n""")
+        .toRegex()

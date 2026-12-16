@@ -25,6 +25,7 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 import java.io.File
 import javax.inject.Inject
+import kotlin.time.TimeSource
 
 /**
  * Runs the mutation analysis in the Gradle daemon; the tests run in child JVMs (ADR 0008, no Worker API).
@@ -234,8 +235,8 @@ public abstract class MutKtTask : DefaultTask() {
 
     /**
      * Receives `mutkt.txt` (the console summary), `mutation-report.json`, `mutation-report.html`,
-     * `mutation-report.sarif` and `mutation-report.md`, or [BASELINE_FAILURES] when the tests fail on the original
-     * classes.
+     * `mutation-report.sarif`, `mutation-report.md` and `timings.json` (the phase times), or [BASELINE_FAILURES] when
+     * the tests fail on the original classes.
      */
     @get:OutputDirectory
     public abstract val reportsDir: DirectoryProperty
@@ -246,6 +247,7 @@ public abstract class MutKtTask : DefaultTask() {
      */
     @TaskAction
     public fun analyse() {
+        val start = TimeSource.Monotonic.markNow()
         val replay = replayedMutants().isNotEmpty()
         // Read first so a corrupt baseline fails before the run.
         val baselineFile = survivorBaseline.orNull?.asFile?.takeIf { failOnNewSurvivors.get() && !replay }
@@ -263,14 +265,14 @@ public abstract class MutKtTask : DefaultTask() {
         // A run that fails before writing (a red baseline) must not leave the last run's reports looking current.
         reports.forEach(File::delete)
         File(dir, BASELINE_FAILURES).delete()
+        File(dir, TIMINGS_FILE).delete()
         // As the Test task skips such a module, so the plugin can be applied to every subproject.
         if (testClassesDirs.asFileTree.matching { it.include("**/*.class") }.isEmpty) {
             logger.lifecycle("No test classes, nothing to analyse")
             return
         }
         val result = runAnalysis()
-        val texts = listOf(result.summary, result.json, result.html, result.sarif, result.markdown)
-        reports.zip(texts).forEach { (file, text) -> file.writeText(text) }
+        writeReports(reports, File(dir, TIMINGS_FILE), result, start)
         if (consoleReport.get()) logger.lifecycle(result.summary.trimEnd())
         if (githubAnnotations.get() && !replay) warnLines(result.annotations)
         val update = updatedSurvivorBaseline.orNull?.asFile

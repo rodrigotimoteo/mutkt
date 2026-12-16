@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `build/reports/mutkt/timings.json` records how long each phase of a run took and how many test executions it made, for performance work ([json-schema](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/json-schema.md#timingsjson)).
+
 ## [0.7.0] - 2026-12-15
 
 ### Added
