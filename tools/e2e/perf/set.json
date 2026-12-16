@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "selected": "From the 0.7.0 run: repos that ran every mutant unsampled within 15 minutes, spread over four size buckets by mutant count (small <60, medium 60-200, large 200-600, xlarge >=600).",
+  "buckets": {
+    "small": ["kiwix", "dd-sdk-android", "alkaa"],
+    "medium": ["firebase", "davx5", "auto-dev"],
+    "large": ["wordpress-fluxc", "workflow-kotlin", "antennapod"],
+    "xlarge": ["uhabits", "podroid", "quicknovel"]
+  },
+  "repeats": 3,
+  "modes": ["cold", "warm"]
+}

@@ -1,0 +1,347 @@
+{
+  "repos": [
+    {
+      "kotlin": null,
+      "dsl": "kts",
+      "apply": "init-script",
+      "patch": null,
+      "name": "kiwix",
+      "url": "https://github.com/kiwix/kiwix-android",
+      "commit": "df4c4486d3f0a58e8a761603b4e8781182c6225f",
+      "type": "android-lib",
+      "module": ":core",
+      "variant": "debug",
+      "jdk": 21,
+      "gradle": "9.9.0",
+      "tests": [
+        "jupiter",
+        "vintage",
+        "robolectric"
+      ],
+      "mutkt": {
+        "targetClasses": [
+          "org.kiwix.kiwixmobile.core.search.viewmodel.**"
+        ],
+        "threads": null,
+        "timeoutMs": 120000
+      },
+      "why": "Kiwix offline reader: buildscript-classpath AGP from buildSrc Libs, buildSrc Plugin class applied with plugins.apply, android-library core with JUnit 5 + vintage Robolectric tests.",
+      "gradleArgs": [
+        "--no-daemon"
+      ]
+    },
+    {
+      "name": "dd-sdk-android",
+      "url": "https://github.com/DataDog/dd-sdk-android",
+      "commit": "8517f8381a3fd9abab612242900792b27637e533",
+      "type": "android-lib",
+      "module": ":features:dd-sdk-android-trace",
+      "moduleDir": "features/dd-sdk-android-trace",
+      "variant": "debug",
+      "jdk": 21,
+      "gradle": null,
+      "agp": null,
+      "kotlin": null,
+      "dsl": "kts",
+      "tests": [
+        "jupiter"
+      ],
+      "apply": "init-script",
+      "patch": null,
+      "gradleArgs": [
+        "--no-daemon"
+      ],
+      "mutkt": {
+        "targetClasses": [
+          "com.datadog.android.trace.internal.net.**"
+        ],
+        "threads": null,
+        "timeoutMs": 120000
+      },
+      "why": "Datadog Android SDK trace feature: build-logic conventions, unmock plugin, JUnit 5 + Elmyr Forge + Mockito, large build."
+    },
+    {
+      "name": "alkaa",
+      "url": "https://github.com/igorescodro/alkaa",
+      "commit": "8524e062027ca8f9766cc8bf434a13ffdcbfdb97",
+      "type": "jvm-lib",
+      "module": ":domain",
+      "moduleDir": "domain",
+      "jdk": 21,
+      "gradle": null,
+      "agp": null,
+      "kotlin": null,
+      "dsl": "kts",
+      "tests": [
+        "vintage"
+      ],
+      "apply": "init-script",
+      "patch": null,
+      "gradleArgs": [
+        "--no-daemon"
+      ],
+      "mutkt": {
+        "targetClasses": [
+          "com.escodro.domain.**"
+        ],
+        "threads": null,
+        "timeoutMs": null
+      },
+      "why": "KMP domain module with desktop JVM target and about 70 commonTest tests, no Android dependency."
+    },
+    {
+      "kotlin": null,
+      "dsl": "kts",
+      "apply": "init-script",
+      "patch": null,
+      "gradleArgs": [
+        "--no-daemon"
+      ],
+      "name": "firebase",
+      "url": "https://github.com/firebase/firebase-android-sdk",
+      "commit": "266d7c4fd89604410f23fda68b5f5c4044e3c50d",
+      "type": "android-lib",
+      "gradle": "8.14.5",
+      "module": ":firebase-sessions",
+      "moduleDir": "firebase-sessions",
+      "variant": "debug",
+      "jdk": 21,
+      "tests": [
+        "vintage",
+        "robolectric"
+      ],
+      "mutkt": {
+        "targetClasses": [
+          "com.google.firebase.sessions.settings.**",
+          "com.google.firebase.sessions.api.**"
+        ],
+        "threads": null,
+        "timeoutMs": null
+      },
+      "why": "Firebase Android SDK: huge multi-library build with buildSrc/plugins conventions (firebase-library, vendor, kapt + Dagger, explicitApi, Java 8 target), JUnit4 + Robolectric + coroutines tests on session settings and the subscriber API."
+    },
+    {
+      "gradleArgs": [
+        "--no-daemon"
+      ],
+      "patch": null,
+      "kotlin": null,
+      "dsl": "kts",
+      "name": "davx5",
+      "url": "https://github.com/bitfireAT/davx5-ose",
+      "commit": "600af9bee38bfe26f25f95698c6d08cb4619b7d5",
+      "type": "android-lib",
+      "module": ":synctools",
+      "variant": "debug",
+      "jdk": 21,
+      "gradle": "9.9.3",
+      "apply": "init-script",
+      "tests": [
+        "vintage",
+        "robolectric"
+      ],
+      "mutkt": {
+        "targetClasses": [
+          "at.bitfire.synctools.icalendar.*"
+        ],
+        "threads": null,
+        "timeoutMs": 120000
+      },
+      "why": "DAVx5 sync tools: Android library (ical4j/ez-vcard mapping), included build-logic, test fixtures, ServiceLoader-registered ical4j zone providers, JUnit4 + MockK + Robolectric with Test-task system properties."
+    },
+    {
+      "name": "auto-dev",
+      "url": "https://github.com/phodal/auto-dev",
+      "commit": "d887dac224b65eec6c159221dcbba115386d1330",
+      "type": "jvm",
+      "module": ":mpp-server",
+      "moduleDir": "mpp-server",
+      "jdk": 21,
+      "gradle": null,
+      "agp": null,
+      "kotlin": null,
+      "dsl": "kts",
+      "tests": [
+        "vintage"
+      ],
+      "apply": "init-script",
+      "patch": null,
+      "gradleArgs": [
+        "--no-daemon"
+      ],
+      "mutkt": {
+        "threads": null,
+        "timeoutMs": 120000,
+        "targetClasses": [
+          "cc.unitmesh.server.**"
+        ]
+      },
+      "why": "Ktor server module with Jupiter tests; JVM target isolates the server from the IDE plugin."
+    },
+    {
+      "gradleArgs": [
+        "--no-daemon"
+      ],
+      "patch": null,
+      "kotlin": null,
+      "dsl": "groovy",
+      "name": "wordpress-fluxc",
+      "url": "https://github.com/wordpress-mobile/WordPress-Android",
+      "commit": "b9174032b3bd77cb385fa6d8119ad0b66b3c4f6a",
+      "type": "android-lib",
+      "module": ":libs:fluxc",
+      "variant": "debug",
+      "jdk": 21,
+      "gradle": "9.5.0",
+      "apply": "init-script",
+      "tests": [
+        "vintage",
+        "robolectric"
+      ],
+      "mutkt": {
+        "targetClasses": [
+          "org.wordpress.android.fluxc.utils.*"
+        ],
+        "threads": null,
+        "timeoutMs": 120000
+      },
+      "why": "WordPress Android FluxC: big Groovy Android library (Java+Kotlin), kapt WellSql + KSP Room/Dagger, Automattic private-group repos with exclusive content, JUnit4 + Mockito + Robolectric."
+    },
+    {
+      "kotlin": null,
+      "dsl": "kts",
+      "apply": "init-script",
+      "patch": null,
+      "name": "workflow-kotlin",
+      "url": "https://github.com/square/workflow-kotlin",
+      "commit": "6ca3ff15d76ed6b6bd4fb2068203fbd0bbc88834",
+      "type": "jvm-lib",
+      "module": ":workflow-testing",
+      "jdk": 21,
+      "gradle": "9.3.1",
+      "tests": [
+        "vintage"
+      ],
+      "mutkt": {
+        "targetClasses": [
+          "com.squareup.workflow1.testing.**"
+        ],
+        "threads": null,
+        "timeoutMs": null
+      },
+      "why": "Square Workflow: kotlin-jvm testing module inside a large KMP+Android build with build-logic conventions, friend paths to KMP internals, kotlin-test-junit + mockk/mockito."
+    },
+    {
+      "kotlin": null,
+      "dsl": "groovy",
+      "apply": "init-script",
+      "patch": null,
+      "gradle": "9.3.1",
+      "name": "antennapod",
+      "url": "https://github.com/AntennaPod/AntennaPod",
+      "commit": "9f4c8eec495a339118003e7d542815c4bbc66ca8",
+      "type": "android-lib",
+      "module": ":parser:feed",
+      "moduleDir": "parser/feed",
+      "variant": "debug",
+      "jdk": 21,
+      "tests": [
+        "vintage",
+        "robolectric"
+      ],
+      "mutkt": {
+        "targetClasses": [
+          "de.danoeh.antennapod.parser.feed.**"
+        ],
+        "threads": null,
+        "timeoutMs": null
+      },
+      "why": "AntennaPod: popular podcast app, Groovy-DSL multi-module build with shared common.gradle, Java RSS/Atom feed parser library with JUnit4 + Robolectric tests on XML fixtures.",
+      "gradleArgs": [
+        "--no-daemon"
+      ]
+    },
+    {
+      "name": "uhabits",
+      "url": "https://github.com/iSoron/uhabits",
+      "commit": "82c1ff287a8ac05321bfa95b61399fa8a2d1da5b",
+      "type": "jvm-lib",
+      "module": ":uhabits-core",
+      "moduleDir": "uhabits-core",
+      "jdk": 21,
+      "gradle": null,
+      "agp": null,
+      "kotlin": null,
+      "dsl": "kts",
+      "tests": [
+        "vintage"
+      ],
+      "apply": "init-script",
+      "patch": null,
+      "gradleArgs": [
+        "--no-daemon"
+      ],
+      "mutkt": {
+        "targetClasses": [
+          "org.isoron.uhabits.core.**"
+        ],
+        "threads": null,
+        "timeoutMs": null
+      },
+      "why": "Loop Habit Tracker core: multiplatform with a JVM test target, JUnit4 tests."
+    },
+    {
+      "name": "podroid",
+      "url": "https://github.com/ExTV/Podroid",
+      "commit": "7f2fa7bbb66ffc23c1b77add95b19f4ab892d295",
+      "type": "android-app",
+      "module": ":app",
+      "moduleDir": "app",
+      "jdk": 21,
+      "gradle": null,
+      "agp": null,
+      "kotlin": null,
+      "dsl": "kts",
+      "tests": [
+        "vintage"
+      ],
+      "apply": "init-script",
+      "patch": null,
+      "gradleArgs": [
+        "--no-daemon"
+      ],
+      "mutkt": {
+        "targetClasses": [
+          "com.excp.podroid.**"
+        ],
+        "threads": null,
+        "timeoutMs": null
+      },
+      "why": "Android app with 57 JUnit 4 unit test files."
+    },
+    {
+      "name": "quicknovel",
+      "url": "https://github.com/LagradOst/QuickNovel",
+      "commit": "2b427e7a52350ab4fe97c59e3869b95d943b52d4",
+      "type": "android-app",
+      "module": ":app",
+      "moduleDir": "app",
+      "jdk": 21,
+      "dsl": "kts",
+      "tests": [
+        "vintage"
+      ],
+      "why": "app with 241 Kotlin sources; a single JUnit4 test, so baseline is thin",
+      "apply": "init-script",
+      "patch": null,
+      "gradleArgs": [
+        "--no-daemon"
+      ],
+      "mutkt": {
+        "targetClasses": [
+          "com.lagradost.quicknovel.**"
+        ]
+      }
+    }
+  ]
+}

@@ -104,6 +104,21 @@ MutKt sees AGP's classes only when AGP is declared in the same or a parent `plug
 
 `tools/e2e/vs-pitest.sh <repo>...` runs MutKt and PITest on the same module of each corpus repo and keeps reports, logs and wall times under `~/.cache/mutkt-vs-pitest` (its own checkouts). `--corpus vs-pitest-extra.json` picks the repos outside `corpus.json`. `vs-pitest.py sample` prints a seeded sample of each tool's mutants with their source lines; the verdicts of the published audit are in `vs-pitest-audit.json`. Results and method: [docs/vs-pitest.md](../../docs/vs-pitest.md).
 
+## Performance set
+
+`perf/set.json` pins 12 repos of `perf/corpus.json` (3 per size bucket: small, medium, large, xlarge; why: its `selected` field) to measure run-to-run variance per phase. Every later performance change compares against a run of this set and counts only when it moves a phase beyond the noise band.
+
+```bash
+tools/e2e/perf-run.sh <out dir>                           # 12 repos x 3 repeats x cold and warm = 72 runs, one after another
+PERF_DRY_RUN=1 tools/e2e/perf-run.sh <out dir>            # prints the planned runs ("<name> <mode> <n>") and runs nothing
+python3 -I tools/e2e/phase_table.py --runs <out dir>      # markdown table
+python3 -I tools/e2e/phase_table.py --runs <new> --baseline <old>
+```
+
+Each run goes through `queue.sh` (so the timeout, the process kill and the single publish of MutKt are its), unsampled with a 60 minute budget. `cold` first deletes the checkout's ignored files (build outputs and the project's `.gradle` cache; the Gradle user home keeps downloaded dependencies); `warm` re-runs the same checkout straight after, with those present. Both build with `--no-daemon`. Results are `<out>/<name>/<mode>-<n>.timings.json` (plus the report and run.sh output); a run with a timings file is skipped on the next call, one without is run again. The runner prints `name mode n seconds` per run (wall time, checkout included).
+
+`phase_table.py` prints, per bucket, repo and mode, the median seconds of each phase and `wallSeconds` with the noise band `(max - min) / median` in percent. With `--baseline` a second table gives each median's change in seconds, `within noise` when it is at most the baseline's range (never less than 0.2 s), otherwise `faster` or `slower`. A file that is missing, malformed or lacks a phase shows `n/a`, is listed on stderr and makes the exit status 1. Its tests: `python3 -I -m unittest discover -s tools/e2e/selftest -p '*_test.py'`.
+
 ## Self-test
 
 `selftest/run.sh` turns `selftest/fixture` (a Kotlin JVM build with a `:lib` module, an included build with exclusive repository content and the Android plugin set whose buildscript classpath conflicts with a direct `mutkt-gradle` dependency) into a git repo with this repository's wrapper and runs `selftest/corpus.json` against it in a temporary cache with isolated projects on: `fixture-broken` (its build fails) must fail without stopping the run, `fixture-pass` must pass, `fixture-fail` (every expectation wrong) must fail, `fixture-leak` (its log fakes a scan upload) must fail with `build scan published`, `fixture-escape` (a `files` path outside the checkout) must fail with nothing written, `fixture-pass`'s checkout must hold its `files` and an `origin` remote, other escaping paths must be refused, and running `fixture-pass` alone must pass.
