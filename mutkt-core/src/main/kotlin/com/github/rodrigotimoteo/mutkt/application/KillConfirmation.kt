@@ -18,13 +18,14 @@ private val TIME_LIMIT =
  * the class can discover whole where those selectors cannot. This catches a test that fails alone or every time, not
  * every intermittent one. Each rerun waits until no other mutant run is active ([gate]). The whole class gets
  * the deadline its baseline time asks for ([classDeadline]), whichever mutant asks first, since a verdict is shared.
- * Once [budget] is spent no rerun starts: [BudgetSpent] is thrown instead.
+ * Its executions are counted in [tally]. Once [budget] is spent no rerun starts: [BudgetSpent] is thrown instead.
  */
 internal class KillConfirmation(
     private val executor: TestExecutor,
     private val originals: Map<String, ByteArray>,
     private val gate: RunGate,
     private val classDeadline: (String) -> Duration,
+    val tally: RunTally,
     private val budget: BudgetClock? = null,
 ) {
     // The lock covers only the lookup; the lazy reruns a set once even when several workers ask at the same time.
@@ -45,7 +46,7 @@ internal class KillConfirmation(
         val alone =
             gate.alone {
                 budget.requireUnspent()
-                executor.runIsolated(mutant, bytes, selection.deadline, selection.tests)
+                tally.confirmation { executor.runIsolated(mutant, bytes, selection.deadline, selection.tests) }
             }
         // Cut by the deadline this time: both failures were about time, and the first one names its test.
         return if (alone == Outcome.Timeout) outcome else alone
@@ -92,12 +93,9 @@ internal class KillConfirmation(
         try {
             gate.alone {
                 budget.requireUnspent()
-                executor.runIsolated(
-                    mutant,
-                    originals.getValue(mutant.className),
-                    deadline,
-                    tests,
-                )
+                tally.confirmation {
+                    executor.runIsolated(mutant, originals.getValue(mutant.className), deadline, tests)
+                }
             } is Outcome.Killed
         } catch (e: TestExecutionStopped) {
             throw e

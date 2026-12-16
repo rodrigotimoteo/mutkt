@@ -29,6 +29,9 @@ internal class BaselineRun(
     private val deadline: Duration,
     private val onWait: (Duration) -> Unit = {},
 ) {
+    var runs = 0
+        private set
+
     fun green(
         instrumented: Instrumented,
         onWarning: (String) -> Unit,
@@ -59,6 +62,7 @@ internal class BaselineRun(
 
     private fun attempt(instrumented: Instrumented?): Result<Baseline> =
         try {
+            runs++
             // A suite of many minutes would otherwise leave the build silent until the baseline ends.
             Result.success(withHeartbeat(WAIT_NOTICE_EVERY, onWait) { executor.baseline(deadline, instrumented) })
         } catch (e: IllegalStateException) {
