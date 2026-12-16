@@ -1,0 +1,15 @@
+{
+  "mutants": {
+    "min": 1,
+    "max": 1000000
+  },
+  "score": {
+    "min": 0,
+    "max": 1
+  },
+  "maxError": 1000000,
+  "operators": [],
+  "mustNotContain": [],
+  "files": [],
+  "risks": []
+}

@@ -93,17 +93,20 @@ limited() {
 }
 
 # Once for the whole queue, so every repo runs the same build of MutKt; retried, as a download can fail once.
-export MUTKT_E2E_PUBLISH=only
-for attempt in 1 2 3; do
-  echo "queue: publishing MutKt, attempt $attempt of 3"
-  limited publish "$reports/publish.txt" "$e2e/run.sh" --corpus "$corpus"
-  [[ -z $timed_out ]] && ((rc == 0)) && break
-  if ((attempt == 3)); then
-    echo "queue: stopped: MutKt was not published, see $reports/publish.txt" >&2
-    exit 4
-  fi
-  sleep 10
-done
+# A caller that published already (perf-run.sh) sets MUTKT_E2E_PUBLISH=skip.
+if [[ ${MUTKT_E2E_PUBLISH:-} != skip ]]; then
+  export MUTKT_E2E_PUBLISH=only
+  for attempt in 1 2 3; do
+    echo "queue: publishing MutKt, attempt $attempt of 3"
+    limited publish "$reports/publish.txt" "$e2e/run.sh" --corpus "$corpus"
+    [[ -z $timed_out ]] && ((rc == 0)) && break
+    if ((attempt == 3)); then
+      echo "queue: stopped: MutKt was not published, see $reports/publish.txt" >&2
+      exit 4
+    fi
+    sleep 10
+  done
+fi
 export MUTKT_E2E_PUBLISH=skip
 
 for name in "$@"; do
