@@ -98,3 +98,18 @@ private fun unpack(
         zip.getInputStream(entry).use { input -> Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING) }
     }
 }
+
+internal fun MutKtTask.stageClasses(): Triple<Staged, Staged, Staged> {
+    val production = stage(classesDirs.files, File(temporaryDir, "classes"))
+    val tests = stage(testClassesDirs.files, File(temporaryDir, "test-classes"))
+    return Triple(production, tests, projectClasses(production))
+}
+
+// Support classes from the base loader would call the original classes (or none: the main jar may be missing),
+// so the child JVMs load them next to the main classes; only the main classes are mutated.
+private fun MutKtTask.projectClasses(production: Staged): Staged {
+    val support = projectSupportClassesDirs.files
+    if (support.isEmpty()) return production
+    checkNoSharedClasses(classesDirs.files, support)
+    return stage(classesDirs.files + support, File(temporaryDir, "project-classes"))
+}

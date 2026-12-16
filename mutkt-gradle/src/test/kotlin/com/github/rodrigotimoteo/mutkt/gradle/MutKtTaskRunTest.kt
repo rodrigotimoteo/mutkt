@@ -36,6 +36,11 @@ class MutKtTaskRunTest {
         val summary = result.summary
 
         assertEquals(1.0, result.score)
+        assertTrue(
+            result.timings.executions.baseline >= 1 && result.timings.executions.mutants >= 2,
+            "${result.timings}",
+        )
+        assertTrue(result.staging.isPositive(), "${result.staging}")
 
         assertTrue("Mutants: 2" in summary, summary)
         assertTrue("KILLED       2" in summary, summary)

@@ -1,7 +1,9 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
+import com.github.rodrigotimoteo.mutkt.application.RunTimings
 import com.github.rodrigotimoteo.mutkt.application.Survivor
 import com.github.rodrigotimoteo.mutkt.domain.DeadlineCap
+import kotlin.time.Duration
 
 internal data class AnalysisResult(
     val summary: String,
@@ -17,6 +19,11 @@ internal data class AnalysisResult(
     val sarif: String,
     val markdown: String,
     val annotations: String,
+    val timings: RunTimings,
+    // Copying the class directories to the staging directories.
+    val staging: Duration,
+    // Rendering the reports, which the report writer does after the run's last phase.
+    val rendering: Duration,
     // Read only for the survivor baseline, after the reports are written.
     val survivors: () -> List<Survivor>,
 )
