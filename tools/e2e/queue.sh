@@ -118,14 +118,16 @@ for name in "$@"; do
   fi
   dir=$cache/repos/$name
   module_dir=$(python3 -I "$e2e/e2e.py" fields "$corpus" "$name" 2>/dev/null | awk -F'\t' '{ print $NF }')
-  report=$dir/${module_dir:+$module_dir/}build/reports/mutkt/mutation-report.json
+  report_dir=$dir/${module_dir:+$module_dir/}build/reports/mutkt
+  report=$report_dir/mutation-report.json timings=$report_dir/timings.json
   # build/ survives checkouts: a report left by an earlier run must not be taken for this one's.
-  rm -f "$report" "$reports/$name.json"
+  rm -f "$report" "$timings" "$reports/$name.json" "$reports/$name.timings.json"
 
   echo "queue: running $name"
   start=$SECONDS
   limited "$name" "$reports/$name.txt" "$e2e/run.sh" --corpus "$corpus" "$name"
-  minutes=$(((SECONDS - start) / 60))
+  seconds=$((SECONDS - start))
+  minutes=$((seconds / 60))
 
   status=PASS reason=
   if [[ -n $timed_out ]]; then
@@ -145,7 +147,8 @@ for name in "$@"; do
   fi
   copied=no
   [[ -f $report ]] && cp "$report" "$reports/$name.json" && copied=yes
-  echo "$name status=$status rc=$rc minutes=$minutes report=$copied reason=$reason" >>"$reports/queue.log"
+  [[ -f $timings ]] && cp "$timings" "$reports/$name.timings.json"
+  echo "$name status=$status rc=$rc minutes=$minutes seconds=$seconds report=$copied reason=$reason" >>"$reports/queue.log"
   # Only the repo that just finished is removed: its processes are gone, and the next checkout does not exist yet.
   if ((free < 30)); then rm -rf "${cache:?}/repos/${name:?}"; fi
 done

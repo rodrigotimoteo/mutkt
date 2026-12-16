@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-LINE = re.compile(r"^(\S+) status=(\w+) rc=\S+ minutes=(\d+) report=\w+ reason=(.*)$", re.M)
+LINE = re.compile(r"^(\S+) status=(\w+) rc=\S+ minutes=(\d+)(?: seconds=\d+)? report=\w+ reason=(.*)$", re.M)
 # First match wins; the patterns run on the repo's own log, which holds more than the truncated reason of the run log.
 CLASSES = [
     ("Git checkout or network failed", re.compile(r"fatal: unable to|Could not resolve host|early EOF|RPC failed")),
