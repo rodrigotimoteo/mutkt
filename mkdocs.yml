@@ -20,6 +20,7 @@ exclude_docs: |
   release.md
   requirements.txt
   benchmark-findings-0.6.1.md
+  benchmark-findings-0.7.0.md
 
 nav:
   - Overview: index.md
@@ -53,9 +54,10 @@ nav:
       - Changelog: changelog.md
       - Benchmark, 0.6.0: benchmark.md
       - Benchmark, 0.6.1: benchmark-0.6.1.md
+      - Benchmark, 0.7.0: benchmark-0.7.0.md
       - MutKt and PITest: vs-pitest.md
 
-copyright: Pages describe MutKt 0.6.1; anything marked 0.7.0 is not released yet.
+copyright: Pages describe MutKt 0.7.0; anything marked 0.7.0 is not in 0.6.1.
 
 theme:
   name: material

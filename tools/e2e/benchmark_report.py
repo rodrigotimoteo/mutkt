@@ -1,8 +1,11 @@
-"""Writes the corpus benchmark page (docs/benchmark-0.6.1.md) to stdout.
+"""Writes the corpus benchmark page (docs/benchmark-<version>.md) to stdout.
 
-Usage: python3 -I tools/e2e/benchmark_report.py --reports <dir> --corpus <corpus.json> --state <STATE.md> [--findings <md>]
-Reads one Stryker report per repo (<name>.json), the corpus entries (type, module, url) and the STATE.md results table
-(status PASS/FAIL/SKIP, notes). The hand-written sections come from the findings file. Exits 1 when the totals do not add up.
+Usage: python3 -I tools/e2e/benchmark_report.py --reports <dir>... --corpus <corpus.json> [--findings <md>] [--version <v>]
+           (--state <STATE.md> | --queue-log <queue.log>... [--logs <logs dir>...])
+Reads one Stryker report per repo (<name>.json, from the last --reports dir that has it), the corpus entries (type,
+module, url) and either the STATE.md results table (status PASS/FAIL/SKIP, notes) or the queue.log files of tools/e2e/queue.sh,
+whose repo logs (--logs) classify the runs that stopped. The hand-written sections come from the findings file.
+Exits 1 when the totals do not add up or the findings file still has [[placeholders]].
 """
 import argparse
 import json
@@ -13,6 +16,10 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from benchmark_queue import queue_rows  # noqa: E402 (python -I leaves the script's directory off the path)
+
 STATUSES = ["Killed", "Survived", "NoCoverage", "Timeout", "RuntimeError"]
 TIME = re.compile(r"(\d+)m\s*(\d+)s|(\d+(?:\.\d+)?)\s*min")
 
@@ -67,16 +74,17 @@ def score(counts):
     return (counts["Killed"] + counts["Timeout"]) / scorable if scorable else None
 
 
-def collect(reports, corpus, state):
+def collect(reports, corpus, source_rows):
     entries = {e["name"]: e for e in load(corpus)["repos"]}
     rows = []
-    for r in state_rows(Path(state).read_text(encoding="utf-8")):
+    for r in source_rows:
         entry = entries.get(r["name"], {})
-        path = Path(reports) / f"{r['name']}.json"
-        stats = report_stats(path) if path.exists() else (Counter(), Counter(), Counter(), {})
+        path = next((p for p in (Path(d) / f"{r['name']}.json" for d in reversed(list(reports))) if p.exists()), None)
+        stats = report_stats(path) if path else (Counter(), Counter(), Counter(), {})
         module = entry.get("module") or (re.search(r":[\w:.-]+", r["notes"]) or [""])[0]
         rows.append({**r, "type": entry.get("type") or r["type"], "module": module, "url": entry.get("url"),
-                     "counts": stats[0], "survivors": stats[1], "operators": stats[2], "config": stats[3], "minutes": minutes(r["notes"])})
+                     "counts": stats[0], "survivors": stats[1], "operators": stats[2], "config": stats[3],
+                     "minutes": r["minutes"] if r.get("minutes") is not None else minutes(r["notes"])})
     return rows
 
 
@@ -105,7 +113,7 @@ def tested_table(ran):
         counted = [str(c[s]) if n else "-" for s in STATUSES]
         s = score(c)
         body.append([repo_cell(r), r["type"], cell(r["module"]) or "-", str(n) if n else "-", *counted,
-                     f"{s:.1%}" if s is not None else "-", f"{r['minutes']:.1f}" if r["minutes"] else "-", r["status"]])
+                     f"{s:.1%}" if s is not None else "-", f"{r['minutes']:.1f}" if r["minutes"] is not None else "-", r["status"]])
     return table(head, body)
 
 
@@ -113,7 +121,7 @@ def aggregates(ran):
     total = sum((r["counts"] for r in ran), Counter())
     mutants = sum(total.values())
     scores = [score(r["counts"]) for r in ran if score(r["counts"]) is not None]
-    times = [r["minutes"] for r in ran if r["minutes"]]
+    times = [r["minutes"] for r in ran if r["minutes"] is not None]
     survivors = sum((r["survivors"] for r in ran), Counter())
     operators = sum((r["operators"] for r in ran), Counter())
     lines = [
@@ -183,28 +191,42 @@ def classify(rows, hand):
     """Splits the rows by outcome and returns the causes of the stopped runs; exits 1 when an input is incomplete."""
     by = {s: [r for r in rows if r["status"] == s] for s in ("PASS", "FAIL", "SKIP")}
     if sum(len(v) for v in by.values()) != len(rows):
-        fail("a STATE.md row is neither PASS, FAIL nor SKIP")
+        fail("a row is neither PASS, FAIL nor SKIP")
     if [r["name"] for r in by["PASS"] if not r["counts"]]:
         fail("a PASS row has no report")
     missing = [s for s in REQUIRED if not hand.get(s)]
     if missing:
         fail(f"the findings file has no section {missing}")
+    if any("[[" in body for body in hand.values()):
+        fail("the findings file still has [[placeholders]]")
     stopped = [r for r in by["FAIL"] if not r["counts"]]
-    causes = stopped_causes(hand["Runs that did not finish"])
-    if [r["name"] for r in stopped if r["name"] not in causes]:
-        fail(f"no cause for the stopped runs {[r['name'] for r in stopped if r['name'] not in causes]} in the findings file")
+    # A cause written in the findings file wins over the class found in the repo's log.
+    causes = {r["name"]: r.get("cause") for r in stopped} | stopped_causes(hand["Runs that did not finish"])
+    if [r["name"] for r in stopped if not causes[r["name"]]]:
+        fail(f"no cause for the stopped runs {[r['name'] for r in stopped if not causes[r['name']]]} in the findings file")
     return by, stopped, causes
 
 
-def build(reports, corpus, state, findings):
+def failure_classes(stopped, causes, note):
+    """The classes of a queue.log run, with the hand-written note on them; nothing for a STATE.md run."""
+    if not note:
+        return []
+    counts = Counter(causes[r["name"]] for r in stopped)
+    body = [[cell(c), str(n), pct(n, len(stopped))] for c, n in counts.most_common()]
+    return ["Failures by class:", "", *table(["Class", "Runs", "Share"], body), "", note, "", "Each run:", ""]
+
+
+def build(reports, corpus, state, findings, queue_logs=(), logs=(), version="0.6.1"):
     hand = sections(findings)
-    by, stopped, causes = classify(collect(reports, corpus, state), hand)
+    dirs = [reports] if isinstance(reports, (str, Path)) else reports
+    source = queue_rows(queue_logs, logs) if queue_logs else state_rows(Path(state).read_text(encoding="utf-8"))
+    by, stopped, causes = classify(collect(dirs, corpus, source), hand)
     ran = [r for r in by["PASS"] + by["FAIL"] if r["counts"]]
     types = Counter(r["type"] for r in ran)
     stopped_rows = [[r["name"], r["type"], cell(causes[r["name"]])] for r in stopped]
     skipped_rows = [[r["name"], r["type"], cell(short(r["notes"]))] for r in by["SKIP"]]
     out = [
-        "# Corpus benchmark, MutKt 0.6.1", "",
+        f"# Corpus benchmark, MutKt {version}", "",
         "MutKt run on popular open-source Kotlin JVM and Android projects, with each project's own tests and no change to them.", "",
         "## Method", "", *METHOD, "",
         "## Setup", "", hand["Setup"], "",
@@ -214,7 +236,9 @@ def build(reports, corpus, state, findings):
         f"Skipped: {len(by['SKIP'])}", "",
         "Types with a report: " + ", ".join(f"{t} {n}" for t, n in types.most_common()), "",
         "## Results", "", *tested_table(ran), "",
-        "### Ran but stopped before a report", "", *table(["Repo", "Type", "Cause"], stopped_rows), "",
+        "### Ran but stopped before a report", "",
+        *failure_classes(stopped, causes, hand["Runs that did not finish"] if queue_logs else ""),
+        *table(["Repo", "Type", "Cause"], stopped_rows), "",
         "### Skipped", "", *table(["Repo", "Type", "Reason"], skipped_rows), "",
         "## Aggregates", "", *aggregates(ran), "",
         "### Generated-code noise", "", hand["Noise"], "",
@@ -228,12 +252,18 @@ def build(reports, corpus, state, findings):
 
 def main(argv):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--reports", required=True)
+    p.add_argument("--reports", required=True, action="append")
     p.add_argument("--corpus", required=True)
-    p.add_argument("--state", required=True)
-    p.add_argument("--findings", default=str(ROOT / "docs" / "benchmark-findings-0.6.1.md"))
+    p.add_argument("--state")
+    p.add_argument("--queue-log", action="append", default=[])
+    p.add_argument("--logs", action="append", default=[])
+    p.add_argument("--version", default="0.6.1")
+    p.add_argument("--findings")
     a = p.parse_args(argv)
-    sys.stdout.write(build(a.reports, a.corpus, a.state, a.findings))
+    if bool(a.state) == bool(a.queue_log):
+        p.error("give exactly one of --state and --queue-log")
+    findings = a.findings or str(ROOT / "docs" / f"benchmark-findings-{a.version}.md")
+    sys.stdout.write(build(a.reports, a.corpus, a.state, findings, a.queue_log, a.logs, a.version))
 
 
 if __name__ == "__main__":

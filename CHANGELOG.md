@@ -4,34 +4,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ## [Unreleased]
 
-### Changed
-
-- Survivors in the copies of a project inline function are grouped by site in the console and Markdown reports and only noted on each copy in the HTML report, while the score still counts each copy ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
-- The `MarkdownReportWriter` constructor now also takes a `SourceLookup`, which names the files of survivors ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
-- `null-safety` no longer removes the null checks of `!!`, non-null casts and platform-type results, so its mutant totals drop and some ids shift ([migration](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/migration.md#survivor-baseline)).
-
-### Fixed
-
-- A reused test JVM no longer keeps the last run's classes loaded through its system class loader, which could start a new JVM for later kills without need ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-counts-as-killed)).
-- A Test task with `-XX:+ExitOnOutOfMemoryError` or `-XX:+CrashOnOutOfMemoryError` no longer changes how a mutant that runs out of memory is reported ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
-- A test JVM that runs out of memory before the tests start is reported as out of memory instead of exit code 117 ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
-- `mutation-report.md` says when its score covers only a part of the mutants (sampling, time budget, `since`), as the console summary does ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
-- The console and Markdown survivor lists name a file by the same path as the HTML and JSON reports ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#console-summary)).
-- `@SuppressMutations` on a project inline function now reaches its copies in callers ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
-- Under `since` or a mutant replay, the skipped-site counts cover only the classes the run analyses ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#skipped-site-counts)).
-- Under `since`, the warning for no mutant counts every class `targetClasses` matched, not only the changed ones ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#class-globs)).
-- `junit-vintage` beside another engine on a JUnit Platform too new for MutKt's vintage engine fails with the dependency to add instead of a linkage error ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#junit-platform-version)).
-- A `since` run that git refuses, such as for dubious ownership, shows git's own message ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
-- `timeBudgetMinutes` also stops TIMEOUT reruns and kill confirmations once spent, counting those mutants as not evaluated ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
-- The progress line keeps coming while no mutant finishes ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
-- A test that fails by a time limit only while other mutants run no longer counts as a kill ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-about-flaky-tests)).
-- A mutant that makes every selected test skip is SURVIVED, or, when the baseline already skipped tests of those classes, stays NO_COVERAGE and names the classes that reach it ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-is-code-a-passing-test-calls-no_coverage)).
-- A probe set by a background thread is far less likely to be lost, which could leave a reached class looking unreached ([coverage](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/coverage.md)).
-- `System.out` and `System.err` in test JVMs are subclasses of `PrintStream`, as under Gradle, so libraries such as Rhino behave as in the `test` task ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
-- A run stopped by `timeBudgetMinutes` ends with a progress line of the final counts ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
-- A sampled run that reaches no sampled mutant warns that `samplePercent` may have left out every mutant a test reaches ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
-
-## [0.7.0-rc.1] - 2026-12-13
+## [0.7.0] - 2026-12-15
 
 ### Added
 
@@ -50,13 +23,8 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - A guide to what to do with a survivor: read it, fix the test, mark it equivalent or baseline it, with four examples from public projects ([survivors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/survivors.md)).
 - The `includeTags` and `excludeTags` of the Test task's `useJUnitPlatform { }` apply to the tests the mutants run too, and include tags set in both the Test task and `mutkt` narrow each other ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#test-selection)).
 - A run in which tests ran but none reached a mutant warns that every mutant is NO_COVERAGE instead of ending as a quiet 0% ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-is-code-a-passing-test-calls-no_coverage)).
-
 - `since` (`mutkt { since = "origin/master" }` or `-Pmutkt.since=origin/master`): mutate only the classes whose source file changed against a git ref, plus uncommitted changes, so a pull request job costs what the pull request touches. The summary counts the classes left out (`Classes not changed since origin/master: 41`), a task with `since` is never up to date, and a missing git, a project outside a repository or an unknown ref fails with one message. Results of mutants that did not run stay in the history ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
-
 - New opt-in operators ([docs/operators.md](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md)):
-  - `logical-connectives`: swaps `&&` and `||` between two adjacent conditions of a compiled condition, by negating the first jump and sending it to the other exit. Only two operands joined by straight-line code are sites; nested conditions, ternary operands, range tests and operands with stores are not. A survivor shows no test makes one operand decide alone.
-  - `precondition-removal`: removes an inlined `require`, `check`, `requireNotNull` or `checkNotNull`: the condition always passes, and the `NotNull` forms still produce their value (null included). A survivor shows no test passes the input the precondition rejects. Hand-written `throw` and `error(...)` are not sites.
-
 - Progress while the mutants run: a plain line about every 15 seconds or 5% of the mutants, `MutKt: 340/1331 mutants (25%) | killed 250 survived 60 timeout 4 no coverage 20 | elapsed 4m12s, about 12m left`, and with `--info` one line per finished class, `Parser 23 mutants, 91% (2 survived)` ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
 
 ### Changed
@@ -71,10 +39,11 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - The score line says `N log-only sites skipped, not scored` ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#score-line)).
 - A run whose target classes all yield no mutant warns and points to the unmutated list instead of ending with `Mutants: 0` alone ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#class-globs)).
 - A survivor's `statusReason` names what the mutant changed and says `no test in FooTest failed` instead of `FooTest still passed`; consumers that match the text must change ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#statusreason)).
-
 - The console summary groups survivors by source file, the file with the most first, one line per survivor with its covering test classes (`line 42  negate-conditionals  ifeq -> ifne  covered by ParserTest`), lists at most 10 files and ends with `Next: add tests for` the three files with the most survivors. It was grouped by method. The `statusReason` wording is clearer: `Killed by <test> (assertion failed)` or `(threw an exception)` (was `(assertion)`, `(exception)`), `No test ran this code: add a test that calls it` and `No test ran the branch or call this mutant changes; other code on this line did run` (was `No test reached ...`).
-
 - Kotlin Multiplatform: `mutkt` mutates the JVM target of a build that applies `org.jetbrains.kotlin.multiplatform` (KGP 2.1.10 or later) and runs that target's `<target>Test` task against the mutants. The common source sets compiled into the target are mutated and their survivors show source. Until now MutKt registered no task on such a build and printed nothing. With several JVM targets, `mutkt { target = "desktop" }` picks one; a build with several and no `target`, or with no JVM target (native, JS and wasm are not supported), fails with the names of its targets. KGP must be declared in the same `plugins { }` block as MutKt or in a parent project's ([Kotlin Multiplatform](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/kmp.md), [ADR 0007](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0007-kmp.md)).
+- Survivors in the copies of a project inline function are grouped by site in the console and Markdown reports and only noted on each copy in the HTML report, while the score still counts each copy ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
+- The `MarkdownReportWriter` constructor now also takes a `SourceLookup`, which names the files of survivors ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
+- `null-safety` no longer removes the null checks of `!!`, non-null casts and platform-type results, so its mutant totals drop and some ids shift ([migration](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/migration.md#survivor-baseline)).
 
 ### Fixed
 
@@ -112,6 +81,24 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - A test class present in two class directories with identical bytes is staged once instead of failing the run ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
 - A custom URL protocol registered through `java.protocol.handler.pkgs` works in the test JVM ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
 - A test class that gets `@TestInstance(PER_CLASS)` or `@TestMethodOrder` from an interface or a meta-annotation no longer has its methods run one at a time, which could report a false kill ([ADR 0010](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0010-per-test-coverage.md#amendment-method-level-selection-rod-254)).
+- A reused test JVM no longer keeps the last run's classes loaded through its system class loader, which could start a new JVM for later kills without need ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-counts-as-killed)).
+- A Test task with `-XX:+ExitOnOutOfMemoryError` or `-XX:+CrashOnOutOfMemoryError` no longer changes how a mutant that runs out of memory is reported ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
+- A test JVM that runs out of memory before the tests start is reported as out of memory instead of exit code 117 ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
+- `mutation-report.md` says when its score covers only a part of the mutants (sampling, time budget, `since`), as the console summary does ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#markdown-for-pull-request-comments)).
+- The console and Markdown survivor lists name a file by the same path as the HTML and JSON reports ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#console-summary)).
+- `@SuppressMutations` on a project inline function now reaches its copies in callers ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#inline-functions-of-the-project)).
+- Under `since` or a mutant replay, the skipped-site counts cover only the classes the run analyses ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#skipped-site-counts)).
+- Under `since`, the warning for no mutant counts every class `targetClasses` matched, not only the changed ones ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#class-globs)).
+- `junit-vintage` beside another engine on a JUnit Platform too new for MutKt's vintage engine fails with the dependency to add instead of a linkage error ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#junit-platform-version)).
+- A `since` run that git refuses, such as for dubious ownership, shows git's own message ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
+- `timeBudgetMinutes` also stops TIMEOUT reruns and kill confirmations once spent, counting those mutants as not evaluated ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
+- The progress line keeps coming while no mutant finishes ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
+- A test that fails by a time limit only while other mutants run no longer counts as a kill ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-about-flaky-tests)).
+- A mutant that makes every selected test skip is SURVIVED, or, when the baseline already skipped tests of those classes, stays NO_COVERAGE and names the classes that reach it ([FAQ](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#why-is-code-a-passing-test-calls-no_coverage)).
+- A probe set by a background thread is far less likely to be lost, which could leave a reached class looking unreached ([coverage](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/coverage.md)).
+- `System.out` and `System.err` in test JVMs are subclasses of `PrintStream`, as under Gradle, so libraries such as Rhino behave as in the `test` task ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#child-jvms)).
+- A run stopped by `timeBudgetMinutes` ends with a progress line of the final counts ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#progress)).
+- A sampled run that reaches no sampled mutant warns that `samplePercent` may have left out every mutant a test reaches ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#sampling-and-time-budget)).
 
 ## [0.6.1] - 2026-12-02
 
