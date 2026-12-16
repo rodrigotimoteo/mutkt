@@ -79,6 +79,7 @@ class RunMutationAnalysisTimingsTest {
     @Test
     fun `measures each phase on the clock`() {
         run(three)
+        val phases = timings.single().phases
         assertEquals(
             mapOf(
                 Phase.GENERATE to 3.seconds,
@@ -86,12 +87,13 @@ class RunMutationAnalysisTimingsTest {
                 Phase.BASELINE to 10.seconds,
                 // The kill, the timeout and its rerun, and the survivor, 3 seconds each.
                 Phase.MUTATION to 12.seconds,
-                // Wall time from the start to the first mutant result: the first mutant's run and its confirmation.
-                Phase.TO_FIRST_MUTANT to 23.seconds,
                 Phase.KILL_CONFIRMATION to 4.seconds,
             ),
-            timings.single().phases,
+            phases - Phase.TO_FIRST_MUTANT,
         )
+        // Read when the caller takes the first result, by which time the worker may have started the next mutant on
+        // the fake clock: at least the first mutant's run and its confirmation, at most everything before the report.
+        assertTrue(phases.getValue(Phase.TO_FIRST_MUTANT) in 23.seconds..32.seconds, "${phases[Phase.TO_FIRST_MUTANT]}")
     }
 
     @Test
