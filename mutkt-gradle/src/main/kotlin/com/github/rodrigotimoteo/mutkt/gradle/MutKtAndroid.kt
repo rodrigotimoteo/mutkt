@@ -89,6 +89,7 @@ private fun Project.registerAndroidMutkt(
             )
             task.compileClasspath.from(variant.compileClasspath)
             task.sourceDirs.from(sources)
+            task.testSourceDirs.from(listOfNotNull(unitTest.sources.java?.all, unitTest.sources.kotlin?.all))
             task.buildDirectory.set(layout.buildDirectory)
             task.variant.set(variant.name)
             if (picked) {

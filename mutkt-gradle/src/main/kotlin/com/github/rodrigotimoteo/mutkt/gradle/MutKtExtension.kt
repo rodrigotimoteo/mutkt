@@ -112,6 +112,13 @@ public abstract class MutKtExtension {
      */
     public abstract val sinceScope: Property<String>
 
+    /**
+     * What [since] is selected by: `changes` (the default) the changed sources, `tests` the mutants the changed test
+     * classes cover, `both` either. `tests` and `both` probe every mutant and run the baseline first. Setting it
+     * without [since] fails.
+     */
+    public abstract val sinceMode: Property<String>
+
     /** Where the results are kept between runs, so mutants whose code and tests did not change are not run again. */
     public abstract val historyFile: RegularFileProperty
 

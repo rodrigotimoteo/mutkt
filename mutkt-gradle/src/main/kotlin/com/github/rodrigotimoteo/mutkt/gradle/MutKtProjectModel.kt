@@ -11,9 +11,11 @@ import org.gradle.jvm.tasks.Jar
 import java.io.File
 
 /** Lazy views of the project's source sets and of the Test task `testTask` names; they follow later changes. */
+@Suppress("LongParameterList")
 internal class MutKtProjectModel(
     val mainClasses: FileCollection,
     val mainSources: FileCollection,
+    val testSources: FileCollection,
     val testClasses: FileCollection,
     val supportClasses: FileCollection,
     val testRuntimeClasspath: FileCollection,
@@ -36,6 +38,7 @@ internal fun Project.registerMutktModel(testTaskName: Provider<String>) {
         MutKtProjectModel(
             mainClasses = files(main.map { it.output.classesDirs }),
             mainSources = files(main.map { it.allSource.sourceDirectories - it.resources.sourceDirectories }),
+            testSources = files(providers.provider { testSources(sourceSets, testTask.get()) }),
             testClasses = files(providers.provider { testTask.get().testClassesDirs }),
             supportClasses = files(providers.provider { supportClasses(sourceSets, testTask.get()) }),
             // The task's own classpath: builds may append entries to it that the source set never sees.
@@ -43,6 +46,16 @@ internal fun Project.registerMutktModel(testTaskName: Provider<String>) {
             mainCompileClasspath = files(main.map { it.compileClasspath }),
         ),
     )
+}
+
+// The sources of the source sets the Test task takes its test classes from.
+private fun Project.testSources(
+    sourceSets: SourceSetContainer,
+    test: Test,
+): FileCollection {
+    val tests = test.testClassesDirs.files
+    val owned = sourceSets.filter { set -> set.output.classesDirs.any { it in tests } }
+    return files(owned.map { it.allSource.sourceDirectories - it.resources.sourceDirectories })
 }
 
 // Classes of the source sets other than main and the Test task's own that the tests load (java-test-fixtures,

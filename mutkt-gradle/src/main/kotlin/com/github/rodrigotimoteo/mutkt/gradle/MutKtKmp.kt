@@ -46,6 +46,9 @@ internal fun Project.wireMultiplatform(extension: MutKtExtension) {
                 compilation.allKotlinSourceSets.map { it.kotlin.sourceDirectories }
             },
         )
+        task.testSourceDirs.from(
+            target.map { jvm -> jvm.compilation("test").allKotlinSourceSets.map { it.kotlin.sourceDirectories } },
+        )
     }
     afterEvaluate { target.get() }
 }

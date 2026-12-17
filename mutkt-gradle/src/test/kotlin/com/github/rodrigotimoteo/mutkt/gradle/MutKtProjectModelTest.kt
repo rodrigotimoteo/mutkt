@@ -54,6 +54,21 @@ class MutKtProjectModelTest {
     }
 
     @Test
+    fun `test sources are those of the source sets the test task takes its classes from`() {
+        val project = javaProject()
+        val sourceSets = project.extensions.getByType(JavaPluginExtension::class.java).sourceSets
+        project.sourceSet("test").java.setSrcDirs(listOf("src/test/kotlin"))
+        val model = requireNotNull(project.mutktModel())
+        val integration = sourceSets.create("integration")
+        integration.java.setSrcDirs(listOf("src/integration/kotlin"))
+
+        assertEquals(setOf("src/test/kotlin"), project.names(model.testSources.files))
+
+        project.testTask().testClassesDirs += integration.output.classesDirs
+        assertEquals(setOf("src/test/kotlin", "src/integration/kotlin"), project.names(model.testSources.files))
+    }
+
+    @Test
     fun `support classes are the other source sets on the test classpath, as a jar or as directories`() {
         val project = javaProject()
         val model = requireNotNull(project.mutktModel())

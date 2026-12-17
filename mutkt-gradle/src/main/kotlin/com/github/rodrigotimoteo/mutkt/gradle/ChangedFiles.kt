@@ -1,6 +1,8 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
 import com.github.rodrigotimoteo.mutkt.application.ChangeScope
+import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
+import com.github.rodrigotimoteo.mutkt.domain.SinceMode
 import com.github.rodrigotimoteo.mutkt.report.FileSourceLookup
 import org.gradle.api.GradleException
 import java.io.File
@@ -79,16 +81,21 @@ internal fun Git.output(
     }
 
 // A class is changed when the project file it was compiled from is, found as the report finds a survivor's source.
-// With [byLines], a mutant must also lie on a line its file changed (see [changedLines]).
+// With [byLines], a mutant must also lie on a line its file changed (see [changedLines]). A [mode] other than
+// `changes` also names the test classes [tests] finds among the changed files.
+@Suppress("LongParameterList")
 internal fun changeScope(
     ref: String,
     git: Git,
     lookup: FileSourceLookup,
     byLines: Boolean = false,
+    mode: SinceMode = SinceMode.CHANGES,
+    tests: (Set<Path>) -> Set<String> = { emptySet() },
 ): ChangeScope {
     val files = changedFiles(git, ref)
     val lines = if (byLines) changedLines(git, ref) else null
-    return ChangeScope(ref, lines?.let { it.rangesOf(lookup) }) { className, sourceFile ->
+    val changedTests = if (mode == SinceMode.CHANGES) emptySet() else tests(files)
+    return ChangeScope(ref, lines?.let { it.rangesOf(lookup) }, mode, changedTests) { className, sourceFile ->
         lookup.sourcePath(className, sourceFile)?.real() in files
     }
 }
@@ -102,9 +109,20 @@ private fun Map<Path, List<IntRange>>.rangesOf(lookup: FileSourceLookup): (Strin
             .orEmpty()
     }
 
-internal fun MutKtTask.sinceChanges(): ChangeScope? {
+internal fun MutKtTask.sinceChanges(testClasses: List<ClassFile> = emptyList()): ChangeScope? {
     val ref = since.orNull
     if (ref == null && sinceScope.isPresent) throw GradleException("sinceScope needs since: set it to a git ref")
+    if (ref == null && sinceMode.isPresent) throw GradleException("sinceMode needs since: set it to a git ref")
     val lookup = FileSourceLookup(sourceDirs.files.map(File::toPath))
-    return ref?.let { changeScope(it, processGit(projectDirectory.get().asFile), lookup, sinceByLines()) }
+    val testLookup = FileSourceLookup(testSourceDirs.files.map(File::toPath))
+    val git = processGit(projectDirectory.get().asFile)
+    return ref?.let {
+        changeScope(
+            it,
+            git,
+            lookup,
+            sinceByLines(),
+            sinceSelection(),
+        ) { files -> changedTests(testClasses, testLookup, files) }
+    }
 }

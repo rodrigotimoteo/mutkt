@@ -157,4 +157,43 @@ class MutKtSinceTest {
 
         assertTrue("sinceScope must be 'lines' or 'classes', not 'files'" in result.output, result.output)
     }
+
+    // Only a test file changes: the code it covers is mutated, the code it does not reach is not.
+    private fun changeGateTest(dsl: String): TestKitProject {
+        val project = project(dsl)
+        project.write("src/test/java/demo/GateTest.java", gateTest.replace("30", "40"))
+        return project
+    }
+
+    @Test
+    fun `sinceMode tests mutates the code a changed test covers and nothing else`() {
+        val project = changeGateTest("mutkt { since = 'HEAD'; sinceMode = 'tests' }")
+
+        project.build()
+
+        val report = project.report.readText()
+        assertTrue("demo.Gate" in report && "demo.Calc" !in report, report)
+        assertTrue(Regex("""Left out by since \(tests\): \d+""").containsMatchIn(report), report)
+        assertFalse("Classes not changed" in report, report)
+    }
+
+    @Test
+    fun `sinceMode both adds the changed sources to the code the changed tests cover`() {
+        val project = changeGateTest("mutkt { since = 'HEAD'; sinceMode = 'both' }")
+        project.write("src/main/java/demo/Calc.java", calc("b + a"))
+
+        project.build()
+
+        val report = project.report.readText()
+        assertTrue("demo.Gate" in report && "demo.Calc" in report, report)
+    }
+
+    @Test
+    fun `an unknown sinceMode fails with the three values`() {
+        val project = project("mutkt { since = 'HEAD'; sinceMode = 'test' }")
+
+        val result = project.buildAndFail()
+
+        assertTrue("sinceMode must be 'changes', 'tests' or 'both', not 'test'" in result.output, result.output)
+    }
 }
