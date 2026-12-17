@@ -20,6 +20,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - After 5 runs in a row on a reused test JVM that still held an earlier run, and when those runs took longer than starting a JVM, MutKt stops reusing test JVMs and runs each mutant on a fresh one, so a kill is no longer run twice ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-counts-as-killed)).
 - An ERROR for a test JVM that ended abnormally now ends with the last lines of that JVM's stderr, so the cause of an exit code 3 shows in the report ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
 - `since` now mutates by default only the mutants on added or modified lines instead of every mutant of a changed class, and `sinceScope = "classes"` restores the earlier behavior ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
+- The copied body of `mod` on a number (`a.mod(b)`) is no longer mutated, so a line without a `+` no longer gets an `iadd -> isub` mutant ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#noise-filters)).
 
 ## [0.7.0] - 2026-12-15
 
