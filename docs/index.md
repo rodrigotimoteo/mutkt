@@ -14,6 +14,7 @@ Kotlin compiles much more bytecode than you wrote, and a tool that sees only byt
 |---|---|
 | Compiler-generated members and checks | data class members, enum `values`/`valueOf`, `assert` guards, the suspend state machine, `when` dispatch on strings and enums, SAM wrappers, delegation and `@JvmOverloads` forwarders |
 | Compiler plugin and generated sources | kotlinx.serialization, Parcelize, Compose bookkeeping, classes from `build/generated` (KSP, kapt, protobuf) |
+| Koin definition lambdas (0.8.0) | the lambdas passed to `single`, `factory`, `scoped`, `viewModel` and `worker` |
 | Log-only code (0.7.0) | message lambdas and guards around slf4j, `android.util.Log`, Timber, kotlin-logging and `java.util.logging` calls |
 
 [Noise filters](operators.md#noise-filters) lists every rule and what is still mutated. From 0.7.0 the summary counts what was skipped (`Skipped as noise: ...`, [skipped-site counts](operators.md#skipped-site-counts)).
