@@ -1,6 +1,8 @@
 package com.github.rodrigotimoteo.mutkt.report
 
 import com.github.rodrigotimoteo.mutkt.application.port.SourceLookup
+import com.github.rodrigotimoteo.mutkt.domain.IgnoredMutant
+import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantId
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
@@ -83,12 +85,13 @@ private fun files(
     keys: ReportKeys,
     notes: Map<MutantId, String>,
 ): Map<String, Any?> {
+    val kept = report.results.groupBy { keys(it.mutant.className, it.mutant.sourceFile) }
+    val left = report.ignored.groupBy { keys(it.mutant.className, it.mutant.sourceFile) }
     val mutated =
-        report.results
-            .groupBy { keys(it.mutant.className, it.mutant.sourceFile) }
-            .mapValues { (_, results) ->
-                results.first().mutant.let { fileEntry(it.className, it.sourceFile, results, sources, notes) }
-            }
+        (kept.keys + left.keys).associateWith { key ->
+            val first = (kept[key]?.first()?.mutant ?: left.getValue(key).first().mutant)
+            fileEntry(first.className, first.sourceFile, kept[key].orEmpty(), sources, notes, left[key].orEmpty())
+        }
     val unmutated =
         report.unmutated
             .groupBy { keys(it.className, it.sourceFile) }
@@ -99,37 +102,40 @@ private fun files(
     return (mutated + unmutated).toSortedMap()
 }
 
+@Suppress("LongParameterList")
 private fun fileEntry(
     className: String,
     sourceFile: String?,
     results: List<MutantResult>,
     sources: SourceLookup,
     notes: Map<MutantId, String> = emptyMap(),
+    ignored: List<IgnoredMutant> = emptyList(),
 ): Map<String, Any?> {
     val source = sources.sourceText(className, sourceFile).orEmpty()
     val lines = source.split('\n')
-    val sorted = results.sortedWith(MUTANT_ORDER)
+    val sorted = results.sortedWith(compareBy(MUTANT_ORDER) { it.mutant })
     // A whole-suite mutant (coveredBy null) says nothing about its line, so only named covering tests count.
     val reached = results.filter { !it.coveredBy.isNullOrEmpty() }.mapNotNull { it.mutant.line }.toSet()
+    val shown =
+        sorted.zip(occurrences(sorted)) { result, occurrence ->
+            result.mutant to mutant(result, lines, occurrence, result.mutant.line in reached, notes[result.mutant.id])
+        } + ignored.map { it.mutant to ignoredMutant(it, lines) }
     return mapOf(
         "language" to if (sourceFile?.endsWith(".java") == true) "java" else "kotlin",
         "source" to source,
-        "mutants" to
-            sorted.zip(occurrences(sorted)) { result, occurrence ->
-                mutant(result, lines, occurrence, result.mutant.line in reached, notes[result.mutant.id])
-            },
+        "mutants" to shown.sortedWith(compareBy(MUTANT_ORDER) { it.first }).map { it.second },
     )
 }
 
 // By line, then id; the ordinal compares as a number, so the tenth site of a method sorts after the second.
 private val MUTANT_ORDER =
-    compareBy<MutantResult>(
-        { it.mutant.line ?: 0 },
-        { it.mutant.operator.value },
-        { it.mutant.className },
-        { it.mutant.methodName },
-        { it.mutant.methodDescriptor },
-        { it.mutant.id.ordinal },
+    compareBy<Mutant>(
+        { it.line ?: 0 },
+        { it.operator.value },
+        { it.className },
+        { it.methodName },
+        { it.methodDescriptor },
+        { it.id.ordinal },
     )
 
 // Bytecode has no columns, so mutants of one operator on one line would read alike: each gets "(n of m on this line)".
@@ -167,6 +173,21 @@ private fun mutant(
         result.coveredBy?.let { put("coveredBy", it) }
     }
 }
+
+// Not run, so no coverage or killer; the comment's reason is the statusReason.
+private fun ignoredMutant(
+    ignored: IgnoredMutant,
+    lines: List<String>,
+): Map<String, Any?> =
+    buildMap {
+        val mutant = ignored.mutant
+        put("id", mutant.id.toString())
+        put("mutatorName", mutant.operator.value)
+        put("description", mutant.description)
+        put("location", location(mutant.line, lines))
+        put("status", "Ignored")
+        ignored.reason?.let { put("statusReason", it) }
+    }
 
 // Bytecode only knows the line, so the mutant spans that line's text, at least one column (end is exclusive). A
 // missing line, a missing source (one empty line) or a line past the end is clamped so the viewer can place it.

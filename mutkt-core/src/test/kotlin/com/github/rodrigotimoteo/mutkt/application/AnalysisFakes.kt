@@ -13,6 +13,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.Probe
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
 import com.github.rodrigotimoteo.mutkt.application.port.ResultHistory
 import com.github.rodrigotimoteo.mutkt.application.port.RunSteps
+import com.github.rodrigotimoteo.mutkt.application.port.SourceLookup
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
@@ -61,6 +62,7 @@ internal class FakeClassSource(
     override fun classes() = classes.also { onCall() }
 }
 
+@Suppress("LongParameterList")
 internal class FakeGenerator(
     private val mutants: List<Mutant>,
     private val failing: Set<Mutant> = emptySet(),
@@ -68,6 +70,8 @@ internal class FakeGenerator(
     private val unplaced: Set<String> = emptySet(),
     private val skipped: Map<String, Int> = emptyMap(),
     private val onDiscover: () -> Unit = {},
+    override val knownOperators: Set<String> = emptySet(),
+    override val enabledOperators: Set<String> = knownOperators,
 ) : MutantGenerator {
     val counted = ConcurrentLinkedQueue<Set<String>>()
 
@@ -96,6 +100,27 @@ internal class FakeGenerator(
 
     override fun sourceFile(target: ClassFile): String? =
         if (target.name in unplaced) null else target.name.substringAfterLast('.') + ".kt"
+}
+
+/** The lines of one source file per class, whatever the file name. */
+internal class FakeSources(
+    private val lines: Map<String, List<String>>,
+) : SourceLookup {
+    override fun lineText(
+        className: String,
+        sourceFile: String?,
+        line: Int,
+    ) = lines[className]?.getOrNull(line - 1)
+
+    override fun sourceText(
+        className: String,
+        sourceFile: String?,
+    ) = lines[className]?.joinToString("\n")
+
+    override fun relativePath(
+        className: String,
+        sourceFile: String?,
+    ): String? = null
 }
 
 /** Returns [probes] and the [probed] classes, and records what it was asked to instrument. */

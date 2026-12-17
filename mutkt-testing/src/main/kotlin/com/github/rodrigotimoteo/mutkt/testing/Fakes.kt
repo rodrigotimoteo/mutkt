@@ -27,6 +27,8 @@ class FakeClassSource(
 class FakeMutantGenerator(
     private val mutants: List<Mutant> = emptyList(),
     private val bytes: Map<Mutant, ByteArray> = emptyMap(),
+    override val knownOperators: Set<String> = emptySet(),
+    override val enabledOperators: Set<String> = knownOperators,
 ) : MutantGenerator {
     override fun discover(
         classes: List<ClassFile>,

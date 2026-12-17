@@ -39,7 +39,7 @@ public class ConsoleReportWriter(
         val notes = scoreNotes(report)
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
         out.appendLine("Score: ${percent(report.score)}$suffix")
-        listOfNotNull(noise(report), skippedInBaseline(report)).forEach { out.appendLine(it) }
+        listOfNotNull(noise(report), ignoredByComment(report), skippedInBaseline(report)).forEach { out.appendLine(it) }
         report.deadlineCap?.let { out.appendLine(deadlineWarning(it)) }
         unmatchedLine(report)?.let { out.appendLine(it) }
         partialLines(report).forEach { out.appendLine(it) }

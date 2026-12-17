@@ -6,6 +6,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.CoverageInstrumenter
 import com.github.rodrigotimoteo.mutkt.application.port.MutantGenerator
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
+import com.github.rodrigotimoteo.mutkt.application.port.SourceLookup
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutionStopped
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
 import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
@@ -29,7 +30,8 @@ import kotlin.time.TimeSource
 /**
  * Discovers mutants, runs the tests that reach each one (all of them when coverage cannot tell) and writes the report.
  * With [history] it reuses the last run's KILLED, SURVIVED and TIMEOUT results of mutants whose key did not change, and
- * stores this run's results for the next one.
+ * stores this run's results for the next one. With [sources], target files are read for `// mutkt:ignore` comments, and
+ * the mutants on those lines are left out of the run (see [MutationReport.ignored]).
  */
 @Suppress("LongParameterList")
 public class RunMutationAnalysis(
@@ -40,6 +42,7 @@ public class RunMutationAnalysis(
     private val writer: ReportWriter,
     private val config: AnalysisConfig,
     private val history: HistoryReuse? = null,
+    private val sources: SourceLookup? = null,
     private val clock: TimeSource = TimeSource.Monotonic,
 ) {
     private val timeouts = TimeoutConfirmation(executor, config.timeout.ceiling().limit)
@@ -47,7 +50,8 @@ public class RunMutationAnalysis(
 
     /**
      * Runs the analysis; [onDeadlineCap] is called once before any mutant when the timeoutMs bound cuts the
-     * derived deadline, [onWarning] when `targetClasses` globs match no class, or when the instrumented classes fail
+     * derived deadline, [onWarning] when `targetClasses` globs match no class, when a `// mutkt:ignore` comment matches
+     * no site, or when the instrumented classes fail
      * tests the original ones pass (those test classes are left out, or coverage is not used when the failures cannot
      * be pinned on them),
      * [onBaselineWait] with the time since the baseline started, every minute it lasts, on another thread,
@@ -84,12 +88,12 @@ public class RunMutationAnalysis(
         val stored = history?.history?.read()
         val classes = classSource.classes()
         checkTargets(filters.includes, classes.map { it.name }, onWarning)
-        val scope = Scope.of(classes, config, generator)
+        val scope = Scope.of(classes, config, generator, sources).also { it.warnings.forEach(onWarning) }
         val (targets, mutants, omitted) = scope
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
         val bound = config.timeout.ceiling()
         val unmutated = unmutated(targets, scope.classesWithSites())
-        val extra = extras(scope, classes)
+        val extra = scope.extras(config, generator, classes)
         tally.end(Phase.GENERATE)
         if (mutants.isEmpty()) {
             if (targets.isNotEmpty()) {
@@ -119,18 +123,6 @@ public class RunMutationAnalysis(
         val budget = config.timeBudget?.let { TimeBudget(it, mutants.size - evaluated.size) }
         return extra.after(baseline).report(writer, evaluated.map { it.result }, omitted, cap, bound, unmutated, budget)
     }
-
-    private fun extras(
-        scope: Scope,
-        classes: List<ClassFile>,
-    ) = RunExtras(
-        config.since?.ref,
-        scope.notChanged,
-        generator.skippedIn(scope.targets.mapTo(HashSet()) { it.name }),
-        scope.sample,
-        scope.sampledOut,
-        config.describe(classes),
-    )
 
     // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
     // run never analysed. A class whose sites were all sampled out has sites, so it is not listed.

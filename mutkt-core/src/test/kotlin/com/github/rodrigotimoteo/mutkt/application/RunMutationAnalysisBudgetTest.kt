@@ -63,7 +63,7 @@ class RunMutationAnalysisBudgetTest {
                 RecordingWriter(),
                 AnalysisConfig(ClassFilters(), TimeoutSetting(7.seconds), 1, null, sampleRatio, timeBudget),
                 reuse.takeIf { withHistory },
-                clock,
+                clock = clock,
             ).run()
         return report to ran
     }

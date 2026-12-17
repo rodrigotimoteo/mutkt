@@ -107,6 +107,10 @@ public class AsmMutantGenerator internal constructor(
         return mutate(planned.original, planned.operator, planned.found, current.hierarchy, current.templates)
     }
 
+    override val knownOperators: Set<String> get() = Operators.all.mapTo(HashSet()) { it.id.value }
+
+    override val enabledOperators: Set<String> get() = operators.mapTo(HashSet()) { it.id.value }
+
     override fun skippedIn(classNames: Set<String>): Map<String, Int> {
         val total = SkippedSites()
         plan

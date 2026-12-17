@@ -51,5 +51,6 @@ internal fun noMutants(
     val matched = scope.targets.size + scope.notChanged
     val none = since?.let { "none of the ${scope.targets.size} changed since $it" } ?: "none"
     return "$subject $matched classes, but $none produced a mutant: they are generated classes (lambda adapters, " +
-        "serializers), excluded, suppressed or have no mutable code; the report lists them as unmutated"
+        "serializers), excluded, suppressed or have no mutable code; the report lists them as unmutated" +
+        if (scope.ignored.isEmpty()) "" else " (${scope.ignored.size} sites are left out by mutkt:ignore comments)"
 }

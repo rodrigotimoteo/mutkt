@@ -48,7 +48,8 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
     val config = analysisConfig(DirectoryClassSource(production.dir))
     val history = historyReuse(production, projectClasses, testShapes, dependencies, config)
     val texts = ReportTexts()
-    val writer = reportWriter(texts, testShapes)
+    val lookup = FileSourceLookup(sourceDirs.files.map(File::toPath))
+    val writer = reportWriter(texts, testShapes, lookup)
     // The generator resolves supertypes of the analysed classes, including the ones the filters left out. The compile
     // classpath comes last, so runtime versions win and compileOnly types still resolve for frame computation.
     val compileOnly = compileClasspath.files.map(File::toPath)
@@ -63,7 +64,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
             val settings = forkSettings(projectClasses, tests, classpath, config.parallelism, leftOut)
             ForkedTestExecutor(settings, infoLog).use { executor ->
                 try {
-                    RunMutationAnalysis(source, generator, instrumenter, executor, writer, config, history)
+                    RunMutationAnalysis(source, generator, instrumenter, executor, writer, config, history, lookup)
                         .runLogged(logger, { generator.skippedClasses }) { texts.timings = it }
                 } catch (e: TestExecutionStopped) {
                     throw GradleException(e.message.orEmpty(), e)
@@ -137,8 +138,8 @@ private class ReportTexts {
 private fun MutKtTask.reportWriter(
     texts: ReportTexts,
     tests: TestClassShapes,
+    lookup: FileSourceLookup,
 ): ReportWriter {
-    val lookup = FileSourceLookup(sourceDirs.files.map(File::toPath))
     val paths = repositoryPaths(lookup, Path.of(repositoryRoot.get()))
     val writers =
         listOf(
