@@ -50,6 +50,7 @@ private const val TMPDIR = "java.io.tmpdir"
  * [MAX_START_FAILURES] failed starts or [MAX_STALLS] runs with no Started within the preparation limit, each in a row,
  * stop the analysis ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared by
  * all children and only a run that gets past preparation resets it; failed starts do not.
+ * After 5 dirty first attempts in a row, none shorter than a child start, no child is reused ([DirtyStreak]).
  * [runTimed] adds the start of the child to the steps the child reports.
  * The first child's launch, and the launcher extensions, JDBC drivers and test classes a run skipped, go to [log] (see
  * [describeLaunch]); a null [log], when the build does not log at info level, skips describing them.
@@ -71,6 +72,7 @@ public class ForkedTestExecutor(
     private val forkDir = lazy { createForkDir() }
     private val startup = lazy { writeStartupFile(forkDir.value, settings, projectClasspath, token) }
     private val launchLogged = AtomicBoolean()
+    internal var dirtyStreak = DirtyStreak()
 
     private val shutdownHook = lazy { killOnShutdown(children, forkDir) }
 
@@ -79,6 +81,8 @@ public class ForkedTestExecutor(
     private val lock = Any()
 
     @Volatile private var closed = false
+
+    private val reusing get() = !robolectric && !dirtyStreak.exhausted
 
     internal val startedChildren: Int get() = started.get()
     internal val liveProcesses: List<Process> get() = children.map { it.process }.filter { it.isAlive }
@@ -149,9 +153,15 @@ public class ForkedTestExecutor(
             check(!closed) { CLOSED }
             // A run that held the permit may have stopped the executor while this one waited.
             stopped.throwIfSet()
-            // A fresh child takes an idle one's place, so the pool keeps its size.
-            if (fresh) idle.poll()?.let(::discard)
-            val pooled = if (fresh) null else idle.pollLive(::discard)
+            // A fresh child takes an idle one's place; once reuse has stopped, every idle child goes.
+            val dropped =
+                when {
+                    dirtyStreak.exhausted -> Int.MAX_VALUE
+                    fresh -> 1
+                    else -> 0
+                }
+            idle.pollAll().take(dropped).forEach(::discard)
+            val pooled = if (dropped == 0) idle.pollLive(::discard) else null
             val first =
                 try {
                     runOnChild(pooled, request(timeoutMillis), context, timeoutMillis)
@@ -159,6 +169,7 @@ public class ForkedTestExecutor(
                     // Like a leftover, a reused child's own failure may come from earlier runs: a fresh one decides.
                     if (pooled == null) throw e else null
                 }
+            if (pooled != null && first != null && dirtyStreak.record(first)) log?.invoke(ALWAYS_DIRTY)
             val outcome =
                 first?.takeUnless { pooled != null && it.mayBeLeftover() }
                     ?: runOnChild(null, request(timeoutMillis), context, timeoutMillis)
@@ -179,7 +190,7 @@ public class ForkedTestExecutor(
         context: String,
         timeoutMillis: Long,
     ): ForkReply.Result {
-        val child = pooled ?: start()
+        val child = pooled ?: start().also { dirtyStreak.started(it.startTime.inWholeMilliseconds) }
         var reusable = false
         try {
             val outcome =
@@ -195,7 +206,7 @@ public class ForkedTestExecutor(
                 }
             stalls.set(0)
             // A child that timed out may still be running the abandoned mutant thread; one that died is replaced.
-            reusable = !robolectric && child.isAlive && !child.retiring && outcome.keepsChild(pooled != null)
+            reusable = reusing && child.isAlive && !child.retiring && outcome.keepsChild(pooled != null)
             val start = if (pooled == null) child.startTime else Duration.ZERO
             return outcome.copy(steps = outcome.steps.copy(childStart = start))
         } finally {
@@ -286,13 +297,4 @@ public class ForkedTestExecutor(
     }
 
     private val classpath by lazy { childClasspathFor(settings.engineClasspath, settings.classpath, settings.engines) }
-}
-
-// Null when no live child is idle; a child goes idle only after a run, so a pooled one has served before.
-private fun ConcurrentLinkedDeque<ChildProcess>.pollLive(onDead: (ChildProcess) -> Unit): ChildProcess? {
-    while (true) {
-        val candidate = poll() ?: return null
-        if (candidate.isAlive) return candidate
-        onDead(candidate)
-    }
 }
