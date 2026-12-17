@@ -14,6 +14,10 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - A Kotlin or Java source file marked with `@javax.annotation.processing.Generated` (or the `jakarta.annotation` or `javax.annotation` one) has all its mutants left out of the run ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#sources-marked-generated)).
 - Opt-in operator `flow` swaps `flatMapConcat` for `flatMapLatest` and `flatMapMerge` for `flatMapConcat`, removes `take`, `drop`, `distinctUntilChanged`, `onEach`, `debounce` and `sample` calls on a Flow, and returns `emptyFlow()` from a method returning `Flow` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#flow)).
 
+### Changed
+
+- `since` now mutates by default only the mutants on added or modified lines instead of every mutant of a changed class, and `sinceScope = "classes"` restores the earlier behavior ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
+
 ## [0.7.0] - 2026-12-15
 
 ### Added

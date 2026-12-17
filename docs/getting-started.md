@@ -142,7 +142,7 @@ tasks.named('check') { dependsOn 'mutkt' }
 
 ## Mutate only what a pull request changes
 
-**Since 0.7.0.** `mutkt -Pmutkt.since=origin/master` mutates only the classes whose source file changed against that ref ([CI](ci.md#mutate-only-what-a-pull-request-changes)).
+**Since 0.7.0.** `mutkt -Pmutkt.since=origin/master` mutates only what changed against that ref: since 0.8.0 the mutants on the changed lines (`sinceScope = "lines"`, the default), before that every mutant of the changed classes (`sinceScope = "classes"` keeps that) ([CI](ci.md#mutate-only-what-a-pull-request-changes)).
 
 ## Keep results between CI runs
 

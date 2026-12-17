@@ -46,7 +46,7 @@ Details: [what counts as killed](faq.md#what-counts-as-killed).
 | `No test class matches the include patterns` | [Fix the Test task's filter](dsl.md#the-test-tasks-filter) |
 | `The test JVM arguments set java.system.class.loader` | Only 0.6.1 fails on this: [IntelliJ Platform](troubleshooting.md#intellij-platform-plugins) |
 | `Classes defined both in main and in another source set`, `Class <path> is in both` | Rename or remove one copy ([test JVMs](dsl.md#child-jvms)) |
-| `since needs git`, `since = '<ref>' ...` (0.7.0) | [Fetch the ref](dsl.md#changed-classes-only) |
+| `since needs git`, `since = '<ref>' ...` (0.7.0), `sinceScope must be 'lines' or 'classes'`, `sinceScope needs since` (0.8.0) | [Fetch the ref](dsl.md#changed-classes-only) |
 | `No such mutant`, `mutkt.mutants ...` (0.7.0) | [Copy an id from the latest JSON report](dsl.md#replaying-mutants) |
 
 ## Baseline and test JVMs

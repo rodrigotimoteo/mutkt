@@ -86,6 +86,22 @@ class MutKtTaskTest {
             .map { it.name.removePrefix("get").replaceFirstChar(Char::lowercase) }
             .toSet()
 
+    // What the task copies from the Test task and the environment.
+    private val testSettings =
+        setOf(
+            "testJvmArgs",
+            "testWorkingDir",
+            "testJavaExecutable",
+            "testJavaRuntime",
+            "testJavaVersion",
+            "testIncludePatterns",
+            "testExcludePatterns",
+            "testFailOnNoMatchingTests",
+            "testClassIncludes",
+            "testClassExcludes",
+            "repositoryRoot",
+        )
+
     @Test
     fun `declares the extension and test task settings as value inputs`() {
         val task = project("java").task()
@@ -104,6 +120,7 @@ class MutKtTaskTest {
                 "excludeTests",
                 "failBelowScore",
                 "since",
+                "sinceScope",
                 "onlyMutants",
                 "failOnNewSurvivors",
                 "threads",
@@ -112,18 +129,7 @@ class MutKtTaskTest {
                 "timeBudgetMinutes",
                 "timeoutMs",
                 "consoleReport",
-                "testJvmArgs",
-                "testWorkingDir",
-                "testJavaExecutable",
-                "testJavaRuntime",
-                "testJavaVersion",
-                "testIncludePatterns",
-                "testExcludePatterns",
-                "testFailOnNoMatchingTests",
-                "testClassIncludes",
-                "testClassExcludes",
-                "repositoryRoot",
-            ),
+            ) + testSettings,
             task.inputs.properties.keys,
         )
     }

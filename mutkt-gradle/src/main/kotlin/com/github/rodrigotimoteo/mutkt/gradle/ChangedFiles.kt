@@ -53,21 +53,23 @@ internal fun changedFiles(
         git.output(
             "since = '$ref' has no merge base with HEAD (fetch more history in a clone)",
             "diff",
+            "--no-relative",
             "--name-only",
             "-z",
             "$ref...HEAD",
         )
-    val uncommitted = git(listOf("diff", "--name-only", "-z", "HEAD")).getOrNull().orEmpty()
-    // --full-name and the top-level pathspec give repository-relative paths, as `diff` prints, from any directory.
-    val untrackedArgs = listOf("ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/")
-    val untracked = git(untrackedArgs).getOrNull().orEmpty()
-    return listOf(committed, uncommitted, untracked)
+    val uncommitted = git(listOf("diff", "--no-relative", "--name-only", "-z", "HEAD")).getOrNull().orEmpty()
+    return listOf(committed, uncommitted, git.untracked())
         .flatMap { it.split(Char(0)) }
         .filter(String::isNotEmpty)
         .mapTo(HashSet()) { Path.of(root.trim()).resolve(it).real() }
 }
 
-private fun Git.output(
+// --full-name and the top-level pathspec give repository-relative paths, as `diff` prints, from any directory.
+internal fun Git.untracked(): String =
+    invoke(listOf("ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":/")).getOrNull().orEmpty()
+
+internal fun Git.output(
     failure: String,
     vararg args: String,
 ): String =
@@ -77,16 +79,32 @@ private fun Git.output(
     }
 
 // A class is changed when the project file it was compiled from is, found as the report finds a survivor's source.
+// With [byLines], a mutant must also lie on a line its file changed (see [changedLines]).
 internal fun changeScope(
     ref: String,
     git: Git,
     lookup: FileSourceLookup,
+    byLines: Boolean = false,
 ): ChangeScope {
     val files = changedFiles(git, ref)
-    return ChangeScope(ref) { className, sourceFile -> lookup.sourcePath(className, sourceFile)?.real() in files }
+    val lines = if (byLines) changedLines(git, ref) else null
+    return ChangeScope(ref, lines?.let { it.rangesOf(lookup) }) { className, sourceFile ->
+        lookup.sourcePath(className, sourceFile)?.real() in files
+    }
 }
 
-internal fun MutKtTask.sinceScope(): ChangeScope? =
-    since.orNull?.let {
-        changeScope(it, processGit(projectDirectory.get().asFile), FileSourceLookup(sourceDirs.files.map(File::toPath)))
+private fun Map<Path, List<IntRange>>.rangesOf(lookup: FileSourceLookup): (String, String) -> List<IntRange> =
+    { className, sourceFile ->
+        lookup
+            .sourcePath(className, sourceFile)
+            ?.real()
+            ?.let(::get)
+            .orEmpty()
     }
+
+internal fun MutKtTask.sinceChanges(): ChangeScope? {
+    val ref = since.orNull
+    if (ref == null && sinceScope.isPresent) throw GradleException("sinceScope needs since: set it to a git ref")
+    val lookup = FileSourceLookup(sourceDirs.files.map(File::toPath))
+    return ref?.let { changeScope(it, processGit(projectDirectory.get().asFile), lookup, sinceByLines()) }
+}

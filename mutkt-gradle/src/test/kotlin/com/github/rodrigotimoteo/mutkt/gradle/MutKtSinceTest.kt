@@ -110,4 +110,51 @@ class MutKtSinceTest {
 
         assertTrue("needs the project to be in a git repository" in result.output, result.output)
     }
+
+    private val twoMethods =
+        "package demo;\npublic class Calc {\n    public int add(int a, int b) { return a + b; }\n" +
+            "    public int sub(int a, int b) { return a - b; }\n}\n"
+
+    // Commits a Calc with two methods on their own lines, then changes the line of `sub` only.
+    private fun changeSub(dsl: String): TestKitProject {
+        val project = project(dsl)
+        project.write("src/main/java/demo/Calc.java", twoMethods)
+        git("commit", "-q", "-am", "two methods")
+        project.write("src/main/java/demo/Calc.java", twoMethods.replace("a - b", "b - a"))
+        return project
+    }
+
+    private fun leftOut(report: String) = Regex("""Left out by since \(lines\): (\d+)""").find(report)!!.groupValues[1]
+
+    private fun mutants(report: String) = Regex("""Mutants: (\d+)""").find(report)!!.groupValues[1].toInt()
+
+    @Test
+    fun `by default only the mutants on the changed lines run`() {
+        val project = changeSub("mutkt { since = 'HEAD' }")
+
+        project.build()
+
+        val report = project.report.readText()
+        assertEquals("2 2", "${mutants(report)} ${leftOut(report)}", report)
+    }
+
+    @Test
+    fun `sinceScope classes mutates every mutant of a changed class`() {
+        val project = changeSub("mutkt { since = 'HEAD'; sinceScope = 'classes' }")
+
+        project.build()
+
+        val report = project.report.readText()
+        assertFalse("since (lines)" in report, report)
+        assertEquals(4, mutants(report), report)
+    }
+
+    @Test
+    fun `an unknown sinceScope fails with the two values`() {
+        val project = project("mutkt { since = 'HEAD'; sinceScope = 'files' }")
+
+        val result = project.buildAndFail()
+
+        assertTrue("sinceScope must be 'lines' or 'classes', not 'files'" in result.output, result.output)
+    }
 }

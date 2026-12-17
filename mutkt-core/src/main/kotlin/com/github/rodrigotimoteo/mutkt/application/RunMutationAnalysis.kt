@@ -96,7 +96,7 @@ public class RunMutationAnalysis(
         val extra = scope.extras(config, generator, classes)
         tally.end(Phase.GENERATE)
         if (mutants.isEmpty()) {
-            if (targets.isNotEmpty()) {
+            if (targets.isNotEmpty() && !scope.emptiedByLines()) {
                 onWarning(noMutants(scope, config.since?.ref, filters.includes.isNotEmpty()))
             }
             return extra.report(writer, emptyList(), omitted, null, bound, unmutated)
