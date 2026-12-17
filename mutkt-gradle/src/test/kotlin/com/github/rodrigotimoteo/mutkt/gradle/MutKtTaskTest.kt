@@ -70,7 +70,10 @@ class MutKtTaskTest {
             annotated(Classpath::class.java),
         )
         assertEquals(setOf("compileClasspath"), annotated(CompileClasspath::class.java))
-        assertEquals(setOf("sourceDirs", "survivorBaseline", "exclusionsFile"), annotated(InputFiles::class.java))
+        assertEquals(
+            setOf("sourceDirs", "testSourceDirs", "survivorBaseline", "exclusionsFile"),
+            annotated(InputFiles::class.java),
+        )
         assertEquals(
             PathSensitivity.RELATIVE,
             MutKtTask::class.java
@@ -121,6 +124,7 @@ class MutKtTaskTest {
                 "failBelowScore",
                 "since",
                 "sinceScope",
+                "sinceMode",
                 "onlyMutants",
                 "failOnNewSurvivors",
                 "threads",

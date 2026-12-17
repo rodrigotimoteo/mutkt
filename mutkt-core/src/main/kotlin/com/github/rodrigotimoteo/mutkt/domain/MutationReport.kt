@@ -14,7 +14,8 @@ public const val LOG_ONLY_RULE: String = "log-only"
  * all sampled out reads apart from one without sites ([unmutated]); [info] describes the run; [baselineAborted] counts
  * the tests a failed assumption cut short in the baseline; [ignored] lists the mutants `// mutkt:ignore` comments
  * or the exclusion file left out, which are in no result and no score. [outsideChangedLines] counts the mutants a
- * `since` run left out because their line did not change; null when it did not select by lines.
+ * `since` run left out because their line did not change; null when it did not select by lines. A run with a
+ * [sinceMode] other than [SinceMode.CHANGES] counts the mutants it left out in [outsideChangedTests] instead.
  */
 public data class MutationReport(
     val results: List<MutantResult>,
@@ -32,6 +33,8 @@ public data class MutationReport(
     val baselineAborted: Int = 0,
     val ignored: List<IgnoredMutant> = emptyList(),
     val outsideChangedLines: Int? = null,
+    val sinceMode: SinceMode = SinceMode.CHANGES,
+    val outsideChangedTests: Int? = null,
 ) {
     /** (KILLED + TIMEOUT) / (total - ERROR) as a fraction; null when nothing is scorable (empty or only ERROR). */
     val score: Double? =

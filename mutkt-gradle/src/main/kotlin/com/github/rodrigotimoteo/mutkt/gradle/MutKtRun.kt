@@ -8,6 +8,7 @@ import com.github.rodrigotimoteo.mutkt.application.RunMutationAnalysis
 import com.github.rodrigotimoteo.mutkt.application.RunTimings
 import com.github.rodrigotimoteo.mutkt.application.Survivor
 import com.github.rodrigotimoteo.mutkt.application.parseExclusions
+import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.ClassSource
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutionStopped
@@ -34,10 +35,6 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 import kotlin.time.measureTimedValue
 
-/** The files of the reports directory a run writes, besides the timings and baseline failures. */
-internal val REPORT_FILES =
-    listOf("mutkt.txt", "mutation-report.json", "mutation-report.html", "mutation-report.sarif", "mutation-report.md")
-
 internal fun MutKtTask.runAnalysis(): AnalysisResult {
     checkTestJava()
     checkRunLimits(this)
@@ -51,7 +48,7 @@ internal fun MutKtTask.runAnalysis(): AnalysisResult {
     val testShapes = testClassShapes(DirectoryClassSource(tests.dir).classes())
     val leftOut = testClassesLeftOut(tests.dir)
     checkTestSelection(testShapes, leftOut)
-    val config = analysisConfig(DirectoryClassSource(production.dir))
+    val config = analysisConfig(DirectoryClassSource(production.dir), testShapes.classes)
     val history = historyReuse(production, projectClasses, testShapes, dependencies, config)
     val texts = ReportTexts()
     val lookup = FileSourceLookup(sourceDirs.files.map(File::toPath))
@@ -174,7 +171,10 @@ private fun MutKtTask.generator(loader: ClassLoader) =
 private fun ClassLoader.classBytes(name: String): ByteArray? =
     getResourceAsStream("$name.class")?.use { it.readBytes() }
 
-private fun MutKtTask.analysisConfig(source: ClassSource): AnalysisConfig {
+private fun MutKtTask.analysisConfig(
+    source: ClassSource,
+    testClasses: List<ClassFile>,
+): AnalysisConfig {
     // A replay names its mutants, so nothing else narrows the run (and git is not needed).
     val replay = mutantIds(onlyMutants.orNull)
     return AnalysisConfig(
@@ -186,7 +186,7 @@ private fun MutKtTask.analysisConfig(source: ClassSource): AnalysisConfig {
         ),
         timeoutSetting(),
         threads.orNull ?: Runtime.getRuntime().availableProcessors(),
-        if (replay.isEmpty()) sinceChanges() else null,
+        if (replay.isEmpty()) sinceChanges(testClasses) else null,
         sampleRatio().takeIf { replay.isEmpty() },
         timeBudgetMinutes.orNull?.minutes,
         runInfo(),

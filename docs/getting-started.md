@@ -142,7 +142,7 @@ tasks.named('check') { dependsOn 'mutkt' }
 
 ## Mutate only what a pull request changes
 
-**Since 0.7.0.** `mutkt -Pmutkt.since=origin/master` mutates only what changed against that ref: since 0.8.0 the mutants on the changed lines (`sinceScope = "lines"`, the default), before that every mutant of the changed classes (`sinceScope = "classes"` keeps that) ([CI](ci.md#mutate-only-what-a-pull-request-changes)).
+**Since 0.7.0.** `mutkt -Pmutkt.since=origin/master` mutates only what changed against that ref: since 0.8.0 the mutants on the changed lines (`sinceScope = "lines"`, the default), before that every mutant of the changed classes (`sinceScope = "classes"` keeps that) ([CI](ci.md#mutate-only-what-a-pull-request-changes)). A pull request that only edits tests needs `sinceMode = "tests"` (or `"both"`), which mutates the code the changed tests cover ([dsl.md](dsl.md#changed-tests)).
 
 ## Keep results between CI runs
 

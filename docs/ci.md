@@ -53,6 +53,8 @@ To post the survivors as a pull request comment, add `pull-requests: write` to t
 
 A missing git, a project outside a repository or an unknown ref fails the task with one message instead of running everything. Combine it with the history cache below: results of unchanged mutants stay valid.
 
+A pull request that only changes tests mutates nothing under the default `sinceMode = "changes"`. Add `-Pmutkt.since=...` with `sinceMode = "tests"` in the build script (or `"both"` to also keep the changed sources) to run the mutants the changed tests cover; the baseline then probes every mutant, so the job costs the baseline of a full run ([dsl.md](dsl.md#changed-tests)).
+
 ## Keep results between CI runs
 
 `mutkt` stores its results in `build/mutkt/history.json` and the next run reuses those of mutants whose code, covering tests and reached classes did not change ([dsl.md](dsl.md#result-history)). A fresh CI checkout has no `build/`, so keep the file with your CI's cache. On GitHub Actions, restore the newest history before the run and save a new one after it:

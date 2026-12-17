@@ -59,6 +59,11 @@ public abstract class MutKtTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     public abstract val sourceDirs: ConfigurableFileCollection
 
+    /** Test source roots, read to find the test classes whose file changed (see [MutKtExtension.sinceMode]). */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    public abstract val testSourceDirs: ConfigurableFileCollection
+
     /**
      * `build/generated` (and `build/generated-src` beside it), searched for the sources of classes to skip (see
      * [MutKtExtension.excludedClasses]). Not an input: the classes compiled from it are, and declaring it would claim
@@ -141,6 +146,11 @@ public abstract class MutKtTask : DefaultTask() {
     @get:Input
     @get:Optional
     public abstract val sinceScope: Property<String>
+
+    /** See [MutKtExtension.sinceMode]. */
+    @get:Input
+    @get:Optional
+    public abstract val sinceMode: Property<String>
 
     /** The `mutkt.mutants` Gradle property: the comma-separated ids of the only mutants to run. */
     @get:Input
@@ -263,12 +273,7 @@ public abstract class MutKtTask : DefaultTask() {
         // Read first so a corrupt baseline fails before the run.
         val baselineFile = survivorBaseline.orNull?.asFile?.takeIf { failOnNewSurvivors.get() && !replay }
         val accepted = baselineFile?.let { it.path to readSurvivorBaseline(it) }
-        val dir = reportsDir.get().asFile.also(File::mkdirs)
-        val reports = REPORT_FILES.map { File(dir, it) }
-        // A run that fails before writing (a red baseline) must not leave the last run's reports looking current.
-        reports.forEach(File::delete)
-        File(dir, BASELINE_FAILURES).delete()
-        File(dir, TIMINGS_FILE).delete()
+        val (dir, reports) = clearReports()
         // As the Test task skips such a module, so the plugin can be applied to every subproject.
         if (testClassesDirs.asFileTree.matching { it.include("**/*.class") }.isEmpty) {
             logger.lifecycle("No test classes, nothing to analyse")
@@ -280,15 +285,9 @@ public abstract class MutKtTask : DefaultTask() {
         if (githubAnnotations.get() && !replay) warnLines(result.annotations)
         val update = updatedSurvivorBaseline.orNull?.asFile
         val survivors = if (update != null || accepted != null) result.survivors() else emptyList()
-        update?.let { file ->
-            writeSurvivorBaseline(file, survivors)
-            logger.lifecycle("Accepted ${survivors.size} survivors in ${file.path}")
-        }
+        update?.let { acceptSurvivors(it, survivors) }
         val newSurvivors = accepted?.let { (path, baseline) -> newSurvivorsFailure(baseline, survivors, path) }
         val threshold = failBelowScore.orNull.takeUnless { replay }
         failure(result, reports.first().path, threshold, newSurvivors)?.let { throw GradleException(it) }
     }
 }
-
-// One log call per line: GitHub reads a workflow command only at the start of a line.
-private fun MutKtTask.warnLines(text: String) = text.lines().forEach { if (it.isNotEmpty()) logger.warn(it) }

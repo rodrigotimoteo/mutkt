@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.report
 import com.github.rodrigotimoteo.mutkt.domain.IgnoreSource
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
 import com.github.rodrigotimoteo.mutkt.domain.Sample
+import com.github.rodrigotimoteo.mutkt.domain.SinceMode
 import com.github.rodrigotimoteo.mutkt.domain.TimeBudget
 import java.util.Locale
 
@@ -56,6 +57,11 @@ internal fun partialLines(report: MutationReport): List<String> =
         report.sample?.let { sampleLine(report, it) },
         sampledOutLine(report),
         report.budget?.takeIf { it.notEvaluated > 0 }?.let { budgetLine(report, it) },
-        report.since?.let { "Classes not changed since $it: ${report.notChanged}" },
+        report.since
+            ?.takeIf { report.sinceMode == SinceMode.CHANGES }
+            ?.let { "Classes not changed since $it: ${report.notChanged}" },
         report.outsideChangedLines?.takeIf { it > 0 }?.let { "Left out by since (lines): $it" },
+        report.outsideChangedTests?.takeIf { it > 0 }?.let { "Left out by since (${report.sinceMode.label()}): $it" },
     )
+
+private fun SinceMode.label() = if (this == SinceMode.BOTH) "changes and tests" else "tests"

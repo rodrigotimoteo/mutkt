@@ -12,6 +12,7 @@ import com.github.rodrigotimoteo.mutkt.domain.MutationReport
 import com.github.rodrigotimoteo.mutkt.domain.RunInfo
 import com.github.rodrigotimoteo.mutkt.domain.Sample
 import com.github.rodrigotimoteo.mutkt.domain.SampledOutClass
+import com.github.rodrigotimoteo.mutkt.domain.SinceMode
 import com.github.rodrigotimoteo.mutkt.domain.TimeBudget
 import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import com.github.rodrigotimoteo.mutkt.domain.UnmutatedClass
@@ -19,7 +20,8 @@ import com.github.rodrigotimoteo.mutkt.domain.UnmutatedClass
 /**
  * What a run analyses: the target classes, their mutants and what the cap, `since`, sampling, `// mutkt:ignore`
  * comments, the exclusion file and `@Generated` sources ([ignored], with a warning per stale one in [warnings])
- * left out. [outsideLines] holds the mutants of the targets off the changed lines; null unless `since` selects lines.
+ * left out. [outside] holds the mutants `since` left out: those off the changed lines, or, selecting by tests, those
+ * of no changed test or source; null when it counts none.
  */
 internal data class Scope(
     val targets: List<ClassFile>,
@@ -30,45 +32,40 @@ internal data class Scope(
     val sampledOut: List<SampledOutClass> = emptyList(),
     val ignored: List<IgnoredMutant> = emptyList(),
     val warnings: List<String> = emptyList(),
-    val outsideLines: List<Mutant>? = null,
+    val outside: List<Mutant>? = null,
 ) {
-    // The changed lines left every site out, which the report's count says; the classes are not to blame.
-    fun emptiedByLines(): Boolean = !outsideLines.isNullOrEmpty()
+    // `since` left every site out, which the report's count says; the classes are not to blame.
+    fun emptiedBySince(): Boolean = !outside.isNullOrEmpty()
 
     // Sites exist for these, so a class sampling, a comment or the changed lines emptied is not one without sites.
     fun classesWithSites(): Set<String> =
         mutants.mapTo(HashSet()) { it.className } + sampledOut.map { it.className } +
-            ignored.map { it.mutant.className } + outsideLines.orEmpty().map { it.className }
+            ignored.map { it.mutant.className } + outside.orEmpty().map { it.className }
 
     companion object {
-        // Discovered first: the generator knows a class's source file only afterwards.
         fun of(
-            classes: List<ClassFile>,
+            found: Discovery,
             config: AnalysisConfig,
             generator: MutantGenerator,
             sources: SourceLookup? = null,
+            tests: Set<Mutant> = emptySet(),
         ): Scope {
-            val filters = config.filters
-            val accepted = classes.filter { filters.acceptsClass(it.name) }
-            val discovered = generator.discover(classes, accepted)
-            val accepting = discovered.filter { filters.acceptsMethod(it.className, it.methodName) }
             // Named mutants win over comments: replaying one runs it.
-            if (config.onlyMutants.isNotEmpty()) return replay(accepted, accepting, config.onlyMutants)
-            val targets = config.since?.select(accepted, generator::sourceFile) ?: accepted
+            if (config.onlyMutants.isNotEmpty()) return replay(found.accepted, found.accepting, config.onlyMutants)
+            val (targets, matching, outside) = found.narrowed(config.since, generator, tests)
             val inScope = targets.mapTo(HashSet()) { it.name }
             // Before the ignores, so only a mutant on a changed line counts as ignored.
-            val (matching, outside) = config.since?.onChangedLines(accepting, inScope) ?: (accepting to emptyList())
             val texts = sources?.let { textsOf(targets, generator, it) }.orEmpty()
             val unignored =
-                withoutIgnored(matching, discovered, texts, generator)
-                    .excluding(config.exclusions, discovered, targets, classes, generator)
+                withoutIgnored(matching, found.discovered, texts, generator)
+                    .excluding(config.exclusions, found.discovered, targets, found.classes, generator)
                     .withoutGenerated(targets, texts)
             val eligible = unignored.kept
-            val (capped, omitted) = filters.limit(eligible.filter { it.className in inScope })
+            val (capped, omitted) = config.filters.limit(eligible.filter { it.className in inScope })
             val (mutants, leftOut) = capped.sample(config.sampleRatio)
             val sample = config.sampleRatio?.takeIf { leftOut > 0 }?.let { Sample(it, leftOut) }
             val dropped = if (leftOut == 0) emptyList() else capped.filterNot(mutants.toHashSet()::contains)
-            val notChanged = accepted.size - targets.size
+            val notChanged = found.accepted.size - targets.size
             return Scope(
                 targets,
                 mutants,
@@ -78,7 +75,7 @@ internal data class Scope(
                 sampledOut(dropped),
                 unignored.ignored,
                 unignored.warnings,
-                outside.takeIf { config.since?.byLines == true },
+                outside,
             )
         }
 
@@ -125,7 +122,8 @@ internal data class RunExtras(
     val info: RunInfo = RunInfo(),
     val baselineAborted: Int = 0,
     val ignored: List<IgnoredMutant> = emptyList(),
-    val outsideLines: Int? = null,
+    val sinceMode: SinceMode = SinceMode.CHANGES,
+    val outside: Int? = null,
 ) {
     fun after(baseline: GreenBaseline) = copy(baselineAborted = baseline.aborted.values.sum())
 
@@ -153,7 +151,9 @@ internal data class RunExtras(
         info,
         baselineAborted,
         ignored,
-        outsideLines,
+        outside.takeIf { sinceMode == SinceMode.CHANGES },
+        sinceMode,
+        outside.takeIf { sinceMode != SinceMode.CHANGES },
     ).also(writer::write)
 }
 
@@ -169,5 +169,6 @@ internal fun Scope.extras(
     sampledOut,
     config.describe(classes),
     ignored = ignored,
-    outsideLines = outsideLines?.size,
+    sinceMode = config.since?.takeIf { it.byTests }?.mode ?: SinceMode.CHANGES,
+    outside = outside?.size,
 )

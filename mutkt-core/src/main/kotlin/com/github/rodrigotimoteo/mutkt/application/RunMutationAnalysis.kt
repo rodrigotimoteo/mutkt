@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.application
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.ClassSource
 import com.github.rodrigotimoteo.mutkt.application.port.CoverageInstrumenter
+import com.github.rodrigotimoteo.mutkt.application.port.History
 import com.github.rodrigotimoteo.mutkt.application.port.MutantGenerator
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
@@ -16,14 +17,10 @@ import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
 import com.github.rodrigotimoteo.mutkt.domain.TimeBudget
-import com.github.rodrigotimoteo.mutkt.domain.UnmutatedClass
+import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import java.util.concurrent.Callable
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorCompletionService
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import java.util.concurrent.Future
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
@@ -88,29 +85,48 @@ public class RunMutationAnalysis(
         val stored = history?.history?.read()
         val classes = classSource.classes()
         checkTargets(filters.includes, classes.map { it.name }, onWarning)
-        val scope = Scope.of(classes, config, generator, sources).also { it.warnings.forEach(onWarning) }
-        val (targets, mutants, omitted) = scope
+        val found = Discovery.of(classes, config, generator)
+        // Picking by test needs the baseline's coverage of every accepted site: the scope is settled after it.
+        val late = config.since?.takeIf { it.byTests && it.changedTests.isNotEmpty() && found.accepting.isNotEmpty() }
+        val upFront = if (late == null) RunPlan.of(found, config, generator, sources, onWarning) else null
         // The report names the bound the run used, not the floor a default timeoutMs starts from.
         val bound = config.timeout.ceiling()
-        val unmutated = unmutated(targets, scope.classesWithSites())
-        val extra = scope.extras(config, generator, classes)
         tally.end(Phase.GENERATE)
-        if (mutants.isEmpty()) {
-            if (targets.isNotEmpty() && !scope.emptiedByLines()) {
-                onWarning(noMutants(scope, config.since?.ref, filters.includes.isNotEmpty()))
-            }
-            return extra.report(writer, emptyList(), omitted, null, bound, unmutated)
-        }
-        val instrumented = instrumenter.instrument(classes, mutants)
+        if (upFront != null && upFront.scope.mutants.isEmpty()) return upFront.empty(writer, config, bound, onWarning)
+        val instrumented = instrumenter.instrument(classes, upFront?.scope?.mutants ?: found.accepting)
         tally.end(Phase.INSTRUMENT)
         val baselineRun = BaselineRun(executor, config.timeout.baselineDeadline(), onBaselineWait)
         val baseline = baselineRun.green(instrumented, onWarning)
         tally.baselineRuns = baselineRun.runs
+        tally.end(Phase.BASELINE)
+        late?.excludedWarning(baseline)?.let(onWarning)
+        val tests = late?.selectedByTests(found.accepting, instrumented, baseline).orEmpty()
+        val plan = upFront ?: RunPlan.of(found, config, generator, sources, onWarning, tests)
+        return if (late != null && plan.scope.mutants.isEmpty()) {
+            plan.empty(writer, config, bound, onWarning, plan.extras.after(baseline))
+        } else {
+            val ready = Ready(plan, instrumented, baseline)
+            mutate(ready, stored, classes, bound, tally, onDeadlineCap, onMutants, onMutantWait, progress)
+        }
+    }
+
+    private fun mutate(
+        ready: Ready,
+        stored: History?,
+        classes: List<ClassFile>,
+        bound: TimeoutSetting,
+        tally: RunTally,
+        onDeadlineCap: (DeadlineCap) -> Unit,
+        onMutants: (List<Mutant>) -> Unit,
+        onMutantWait: () -> Unit,
+        progress: (MutantResult) -> Unit,
+    ): MutationReport {
+        val (plan, instrumented, baseline) = ready
+        val (_, mutants, omitted) = plan.scope
         val cap = deadlineCap(bound, baseline.elapsed)?.also(onDeadlineCap)
         val map = with(baseline) { CoverageMap(instrumented, coverage, bound, elapsed, excluded, aborted.keys) }
         val reuse = history?.let { ResultReuse(stored, it, classes, baseline.coverage, instrumented.unprobed) }
         val originals = classes.associate { it.name to it.bytes }
-        tally.end(Phase.BASELINE)
         onMutants(mutants)
         val analysed =
             analyse(mutants, map, reuse, originals, tally, onMutantWait) {
@@ -121,19 +137,9 @@ public class RunMutationAnalysis(
         val evaluated = analysed.withBaselineAborts(baseline)
         reuse?.let { history?.history?.write(it.next(evaluated)) }
         val budget = config.timeBudget?.let { TimeBudget(it, mutants.size - evaluated.size) }
-        return extra.after(baseline).report(writer, evaluated.map { it.result }, omitted, cap, bound, unmutated, budget)
+        val results = evaluated.map { it.result }
+        return plan.extras.after(baseline).report(writer, results, omitted, cap, bound, plan.unmutated, budget)
     }
-
-    // Listed so a target with nothing to mutate (no site, every method excluded, skipped) reads apart from a class the
-    // run never analysed. A class whose sites were all sampled out has sites, so it is not listed.
-    private fun unmutated(
-        targets: List<ClassFile>,
-        mutated: Set<String>,
-    ): List<UnmutatedClass> =
-        targets
-            .filter { it.name !in mutated }
-            .sortedBy { it.name }
-            .mapNotNull { target -> generator.sourceFile(target)?.let { UnmutatedClass(target.name, it) } }
 
     // Results are keyed by discovery index so completion order never leaks into the report. With a time budget the
     // mutants start class by class in turn, and one the spent budget gives no result is left out.
@@ -249,33 +255,5 @@ public class RunMutationAnalysis(
     }
 }
 
-private const val SHUTDOWN_WAIT_SECONDS = 5L
-
-private const val WAIT_NOTICE_SECONDS = 1L
-
-private fun <T> ExecutorCompletionService<T>.next(onWait: () -> Unit): T {
-    while (true) {
-        poll(WAIT_NOTICE_SECONDS, TimeUnit.SECONDS)?.let { return it.getOrRethrowCause() }
-        onWait()
-    }
-}
-
 private const val UNTRUSTED_KILL =
     " killed the mutant but also fails on the original classes when run alone, so the kill is not trusted"
-
-// Workers must not outlive run(); the interrupt flag is restored so the caller still sees it.
-private fun ExecutorService.stopAndAwait() {
-    shutdownNow()
-    try {
-        awaitTermination(SHUTDOWN_WAIT_SECONDS, TimeUnit.SECONDS)
-    } catch (e: InterruptedException) {
-        Thread.currentThread().interrupt()
-    }
-}
-
-internal fun <T> Future<T>.getOrRethrowCause(): T =
-    try {
-        get()
-    } catch (e: ExecutionException) {
-        throw e.cause ?: e
-    }
