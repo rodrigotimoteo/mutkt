@@ -16,6 +16,8 @@ Once `timeBudgetMinutes` is spent, a mutant whose kill still needs a solo run (i
 score = (KILLED + TIMEOUT) / (all mutants - ERROR)
 ```
 
+When some mutants are NO_COVERAGE, the console and Markdown reports add the score of the covered code, `(KILLED + TIMEOUT) / (all mutants - ERROR - NO_COVERAGE)`, to the score line (`Score: 62.0% (74.5% of covered code)`); it is left out when no mutant is covered, and the JSON and HTML reports do not carry it. `failBelowScore` gates the full score.
+
 The JSON report names them `Killed`, `Survived`, `Timeout`, `NoCoverage` and `RuntimeError` ([JSON schema](json-schema.md)).
 
 ## Gates

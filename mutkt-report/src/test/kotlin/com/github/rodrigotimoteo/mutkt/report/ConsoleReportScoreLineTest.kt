@@ -4,6 +4,7 @@ import com.github.rodrigotimoteo.mutkt.domain.DeadlineCap
 import com.github.rodrigotimoteo.mutkt.domain.KillKind.ASSERTION
 import com.github.rodrigotimoteo.mutkt.domain.KillKind.EXCEPTION
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus.KILLED
+import com.github.rodrigotimoteo.mutkt.domain.MutantStatus.NO_COVERAGE
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus.SURVIVED
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus.TIMEOUT
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
@@ -73,6 +74,25 @@ class ConsoleReportScoreLineTest : ConsoleReportTestBase() {
         assertTrue(
             "Skipped as noise" !in render(MutationReport(listOf(result(KILLED)), skipped = mapOf("log-only" to 1))),
         )
+    }
+
+    @Test
+    fun `score line gives the score of the covered code when some mutants have no coverage`() {
+        val results = listOf(result(KILLED), result(SURVIVED, method = "a"), result(NO_COVERAGE, method = "b"))
+        assertTrue("Score: 33.3% (50.0% of covered code)\n" in render(MutationReport(results)), "covered")
+        val withTimeout = results + result(TIMEOUT, method = "c")
+        assertTrue(
+            "Score: 50.0% (66.7% of covered code; 1 killed, 1 timed out)\n" in render(MutationReport(withTimeout)),
+            "timeout",
+        )
+    }
+
+    @Test
+    fun `score line has no covered-code score without NO_COVERAGE or when nothing is covered`() {
+        assertTrue("covered code" !in render(MutationReport(listOf(result(KILLED), result(SURVIVED, method = "a")))))
+        val none = render(MutationReport(listOf(result(NO_COVERAGE), result(NO_COVERAGE, method = "a"))))
+        assertTrue("Score: 0.0%\n" in none, none)
+        assertTrue("covered code" !in none, none)
     }
 
     @Test

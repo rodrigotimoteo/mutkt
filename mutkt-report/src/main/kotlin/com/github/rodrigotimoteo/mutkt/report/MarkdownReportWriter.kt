@@ -27,7 +27,7 @@ public class MarkdownReportWriter(
     }
 
     private fun head(report: MutationReport): String {
-        val notes = listOfNotNull(timeouts(report), omission(report), sampling(report), logOnly(report))
+        val notes = scoreNotes(report)
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
         val after = (listOfNotNull(noise(report)) + partialLines(report)).joinToString("") { "\n$it\n" }
         val run = listOfNotNull(runLine(report), unmatchedLine(report)).joinToString("") { "$it\n\n" }

@@ -36,6 +36,13 @@ public data class MutationReport(
             if (scorable == 0) null else detected.toDouble() / scorable
         }
 
+    /** (KILLED + TIMEOUT) / (total - ERROR - NO_COVERAGE): the score of the code the tests reach; null when none is. */
+    val coveredScore: Double? =
+        results.count { it.status != MutantStatus.ERROR && it.status != MutantStatus.NO_COVERAGE }.let { covered ->
+            val detected = results.count { it.status == MutantStatus.KILLED || it.status == MutantStatus.TIMEOUT }
+            if (covered == 0) null else detected.toDouble() / covered
+        }
+
     /** The sites left out because they only serve logging. */
     val logOnlySkipped: Int get() = skipped[LOG_ONLY_RULE] ?: 0
 

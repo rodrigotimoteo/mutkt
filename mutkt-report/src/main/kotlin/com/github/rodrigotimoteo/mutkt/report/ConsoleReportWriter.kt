@@ -36,7 +36,7 @@ public class ConsoleReportWriter(
             out.appendLine("  ${status.name.padEnd(STATUS_WIDTH)}$count")
         }
         killSplit(report)?.let { out.appendLine(it) }
-        val notes = listOfNotNull(timeouts(report), omission(report), sampling(report), logOnly(report))
+        val notes = scoreNotes(report)
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
         out.appendLine("Score: ${percent(report.score)}$suffix")
         listOfNotNull(noise(report), skippedInBaseline(report)).forEach { out.appendLine(it) }
