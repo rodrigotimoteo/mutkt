@@ -39,7 +39,8 @@ private fun hasCode(method: MethodNode) =
  * The [isMutable] methods of this class, minus the members kotlinc generates for a data class, data object, value
  * class, the members javac or kotlinc generates for an enum class, the forwarders of an interface implemented `by` a
  * delegate, the `@JvmOverloads` overloads, the kotlinx.serialization plugin's serializer accessors, the
- * kotlin-parcelize plugin's Parcelable members, the static wrappers that convert a function value to a Java SAM
+ * kotlin-parcelize plugin's Parcelable members, the lambdas of Koin definitions ([isKoinDefinition]), the static
+ * wrappers that convert a function value to a Java SAM
  * interface, the forwarders of callable references converted to a Java SAM and the static forwarders of
  * `@JvmStatic` companion members, and none of a SAM adapter, a
  * callable-reference class, a plugin-generated serializer or Parcelable creator, or a class declared in an inline
@@ -81,6 +82,7 @@ private const val ENUM_MEMBERS = "enum members"
 private const val FORWARDERS = "forwarders"
 private const val COROUTINE_PLUMBING = "coroutine plumbing"
 private const val INLINE_FUNCTIONS = "inline functions"
+private const val KOIN_DEFINITIONS = "Koin definitions"
 private const val PLUGIN_MEMBERS = "plugin members"
 private const val SAM_WRAPPERS = "SAM wrappers"
 
@@ -102,6 +104,7 @@ private fun ClassNode.rule(
         isPropertyAccessor(method) -> ACCESSORS
         isPluginMember(method) -> PLUGIN_MEMBERS
         isSamWrapper(method) -> SAM_WRAPPERS
+        isKoinDefinition(method) -> KOIN_DEFINITIONS
         isCompanionForwarder(name, method) || isReferenceForwarder(method) || isDefaultImplsBridge(name, method) ->
             FORWARDERS
         isSuspendLambdaPlumbing(method) -> COROUTINE_PLUMBING
