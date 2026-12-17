@@ -45,7 +45,7 @@ class MarkdownReportWriterTest {
             """
             ## MutKt mutation report
 
-            Score: **33.3%** (1 killed, 1 timed out; 7 evaluated, 2 omitted by the cap; 12 log-only sites skipped, not scored)
+            Score: **33.3%** (40.0% of covered code; 1 killed, 1 timed out; 7 evaluated, 2 omitted by the cap; 12 log-only sites skipped, not scored)
 
             Skipped as noise: 16 SAM wrappers, 4 forwarders
 
@@ -101,6 +101,18 @@ class MarkdownReportWriterTest {
         assertTrue("Score: **n/a**" in text, text)
         assertTrue("No survivors." in text, text)
         assertFalse("### Survivors" in text, text)
+    }
+
+    @Test
+    fun `the score gives the covered-code score only when some mutants have no coverage and some are covered`() {
+        fun status(status: MutantStatus) = survivor("A.kt", 1).copy(status = status)
+
+        val some = render(MutationReport(listOf(status(MutantStatus.KILLED), status(MutantStatus.NO_COVERAGE))))
+        assertTrue("Score: **50.0%** (100.0% of covered code)\n" in some, some)
+        val none = render(MutationReport(listOf(status(MutantStatus.NO_COVERAGE))))
+        assertTrue("Score: **0.0%**\n" in none, none)
+        assertFalse("covered code" in none, none)
+        assertFalse("covered code" in render(MutationReport(listOf(status(MutantStatus.KILLED)))))
     }
 
     @Test

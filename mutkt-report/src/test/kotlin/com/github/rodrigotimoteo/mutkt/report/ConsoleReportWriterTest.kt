@@ -56,7 +56,7 @@ class ConsoleReportWriterTest : ConsoleReportTestBase() {
               TIMEOUT      1
               NO_COVERAGE  1
               ERROR        0
-            Score: 60.0% (2 killed, 1 timed out)
+            Score: 60.0% (75.0% of covered code; 2 killed, 1 timed out)
 
             Class         Detected   Score
             com.acme.Foo       2/4   50.0%

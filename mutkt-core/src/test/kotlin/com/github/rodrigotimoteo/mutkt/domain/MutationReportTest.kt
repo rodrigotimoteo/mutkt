@@ -63,6 +63,23 @@ class MutationReportTest {
     }
 
     @Test
+    fun `covered score leaves out NO_COVERAGE and ERROR from the denominator`() {
+        val statuses = arrayOf(MutantStatus.KILLED, MutantStatus.SURVIVED, MutantStatus.NO_COVERAGE, MutantStatus.ERROR)
+        assertEquals(0.5, report(*statuses).coveredScore)
+        assertEquals(1.0 / 3, report(*statuses).score)
+    }
+
+    @Test
+    fun `covered score equals the score when no mutant lacks coverage`() =
+        assertEquals(0.5, report(MutantStatus.KILLED, MutantStatus.SURVIVED).coveredScore)
+
+    @Test
+    fun `covered score is null when no mutant is covered`() {
+        assertNull(MutationReport(emptyList()).coveredScore)
+        assertNull(report(MutantStatus.NO_COVERAGE, MutantStatus.ERROR).coveredScore)
+    }
+
+    @Test
     fun `byClass splits results and scores each class`() {
         val report =
             MutationReport(

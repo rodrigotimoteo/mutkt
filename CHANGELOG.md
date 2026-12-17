@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Added
 
+- The console and Markdown score line adds the score of the covered code when some mutants are NO_COVERAGE, `Score: 62.0% (74.5% of covered code)`; `failBelowScore` still gates the full score ([statuses](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/statuses.md#statuses-and-score)).
 - `build/reports/mutkt/timings.json` records how long each phase of a run took and how many test executions it made, for performance work ([json-schema](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/json-schema.md#timingsjson)).
 
 ## [0.7.0] - 2026-12-15
