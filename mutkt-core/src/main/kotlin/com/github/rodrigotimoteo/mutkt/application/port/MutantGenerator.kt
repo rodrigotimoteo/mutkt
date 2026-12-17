@@ -31,4 +31,10 @@ public interface MutantGenerator {
      * under `log-only`.
      */
     public fun skippedIn(classNames: Set<String>): Map<String, Int> = emptyMap()
+
+    /** Every operator id this generator knows, enabled or not: the ids a `// mutkt:ignore` comment may name. */
+    public val knownOperators: Set<String>
+
+    /** The operator ids this run enables. */
+    public val enabledOperators: Set<String>
 }

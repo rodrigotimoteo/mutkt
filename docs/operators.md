@@ -401,4 +401,21 @@ A function's lambda bodies (`f$lambda$N`) are suppressed with it; they match by 
 An inline function is mutated only in its callers' copies, which the annotation on it covers too ([Inline functions of the project](#inline-functions-of-the-project)).
 Limits: property accessors are suppressed only through their class.
 
+### Ignoring a line
+
+A comment at the end of a line of a Kotlin file leaves that line's mutants out of the run, without an annotation or a dependency:
+
+```kotlin
+val key = base * 1 // mutkt:ignore
+val total = price * qty // mutkt:ignore(arithmetic)
+val size = items.size + 0 // mutkt:ignore(arithmetic, return-vals: the offset keeps the call sites uniform)
+val id = count + 1 // mutkt:ignore(: reason without naming an operator)
+```
+
+- **Syntax.** `// mutkt:ignore`, optionally followed by parentheses, and nothing after them (trailing spaces are fine). Inside the parentheses, the text before the first `:` is a comma-separated list of operator ids (empty means every operator), and the text after it is a free-text reason, which may contain parentheses (the list ends at the last `)` of the line); without a `:` all of it is the list. Ids are checked against every operator, enabled or not, so one for a disabled operator is valid; an unknown id fails the run with `mutkt:ignore at File.kt:42 names unknown operator 'x'` and lists the valid ids. A comment that starts `// mutkt:ignore` but is not of this form (`// mutkt:ignore: reason`, `// mutkt:ignore arithmetic`, text after the parentheses) is not read and warns with `mutkt:ignore at File.kt:42 is not read` and the accepted syntax.
+- **Scope.** The mutants whose line is that line, of the operators it names. Ignored mutants are not run and are in no count or score; the summary and the Markdown report say `Ignored by comment: N` (only when N is above 0), and the [JSON report](json-schema.md) lists each with `"status": "Ignored"` and the reason as `statusReason`. Mutant ids, the [history](dsl.md#result-history) and the [survivor baseline](dsl.md#survivor-baseline) are not affected. Only the files of the classes the run targets are read (so `targetClasses`, `since` and the class filters apply), and a [replay](dsl.md#replaying-mutants) by id still runs a mutant whose line carries a comment.
+- **Which line.** The one the report shows for the mutant, which is where the compiler put the bytecode, not necessarily where the operator is written. In a multi-line expression (`a +` then `b` on the next line) the arithmetic mutant is on the line of `a +` and the return mutant on the last line, so put the comment on the line the report names. A mutant in a copy of a project `inline` function is on the line of the call, so a comment on the call ignores the copy as well.
+- **Stale comments.** A comment none of whose operators has a site on its line warns with `mutkt:ignore at File.kt:42 matches no mutation site`, so a comment does not outlive the code it excused; sites are counted before `excludedMethods`, so a comment in an excluded method does not warn, but code a noise filter or `@SuppressMutations` skips has no site and does. A comment that names only operators the run does not enable gives no warning, and a fully ignored class is not listed as unmutated.
+- **Limits.** The match is textual: a line of a raw string (`"""`) that ends in `// mutkt:ignore` counts as a comment. Block comments (`/* mutkt:ignore */`) and comments of other languages are not read. A file the sources do not hold (generated code) cannot carry comments.
+
 See also: [Parity with legacy 0.3.3](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/parity.md)

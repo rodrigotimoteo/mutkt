@@ -3,7 +3,9 @@ package com.github.rodrigotimoteo.mutkt.application
 import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.MutantGenerator
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
+import com.github.rodrigotimoteo.mutkt.application.port.SourceLookup
 import com.github.rodrigotimoteo.mutkt.domain.DeadlineCap
+import com.github.rodrigotimoteo.mutkt.domain.IgnoredMutant
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
@@ -14,7 +16,10 @@ import com.github.rodrigotimoteo.mutkt.domain.TimeBudget
 import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
 import com.github.rodrigotimoteo.mutkt.domain.UnmutatedClass
 
-/** What a run analyses: the target classes, their mutants and what the cap, `since` and sampling left out. */
+/**
+ * What a run analyses: the target classes, their mutants and what the cap, `since`, sampling and `// mutkt:ignore`
+ * comments ([ignored], with a warning per stale comment in [warnings]) left out.
+ */
 internal data class Scope(
     val targets: List<ClassFile>,
     val mutants: List<Mutant>,
@@ -22,9 +27,13 @@ internal data class Scope(
     val notChanged: Int,
     val sample: Sample? = null,
     val sampledOut: List<SampledOutClass> = emptyList(),
+    val ignored: List<IgnoredMutant> = emptyList(),
+    val warnings: List<String> = emptyList(),
 ) {
-    // Sites exist for these, so a class sampling emptied is not one without sites.
-    fun classesWithSites(): Set<String> = mutants.mapTo(HashSet()) { it.className } + sampledOut.map { it.className }
+    // Sites exist for these, so a class sampling or a comment emptied is not one without sites.
+    fun classesWithSites(): Set<String> =
+        mutants.mapTo(HashSet()) { it.className } + sampledOut.map { it.className } +
+            ignored.map { it.mutant.className }
 
     companion object {
         // Discovered first: the generator knows a class's source file only afterwards.
@@ -32,19 +41,35 @@ internal data class Scope(
             classes: List<ClassFile>,
             config: AnalysisConfig,
             generator: MutantGenerator,
+            sources: SourceLookup? = null,
         ): Scope {
             val filters = config.filters
             val accepted = classes.filter { filters.acceptsClass(it.name) }
             val discovered = generator.discover(classes, accepted)
-            val eligible = discovered.filter { filters.acceptsMethod(it.className, it.methodName) }
-            if (config.onlyMutants.isNotEmpty()) return replay(accepted, eligible, config.onlyMutants)
+            val matching = discovered.filter { filters.acceptsMethod(it.className, it.methodName) }
+            // Named mutants win over comments: replaying one runs it.
+            if (config.onlyMutants.isNotEmpty()) return replay(accepted, matching, config.onlyMutants)
             val targets = config.since?.select(accepted, generator::sourceFile) ?: accepted
+            val unignored =
+                sources?.let { withoutIgnored(matching, discovered, targets, generator, it) }
+                    ?: IgnoreResult(matching, emptyList(), emptyList())
+            val eligible = unignored.kept
             val inScope = targets.mapTo(HashSet()) { it.name }
             val (capped, omitted) = filters.limit(eligible.filter { it.className in inScope })
             val (mutants, leftOut) = capped.sample(config.sampleRatio)
             val sample = config.sampleRatio?.takeIf { leftOut > 0 }?.let { Sample(it, leftOut) }
             val dropped = if (leftOut == 0) emptyList() else capped.filterNot(mutants.toHashSet()::contains)
-            return Scope(targets, mutants, omitted, accepted.size - targets.size, sample, sampledOut(dropped))
+            val notChanged = accepted.size - targets.size
+            return Scope(
+                targets,
+                mutants,
+                omitted,
+                notChanged,
+                sample,
+                sampledOut(dropped),
+                unignored.ignored,
+                unignored.warnings,
+            )
         }
 
         // Only the named mutants' classes are targets, so no other class reads as one without mutants.
@@ -89,6 +114,7 @@ internal data class RunExtras(
     val sampledOut: List<SampledOutClass> = emptyList(),
     val info: RunInfo = RunInfo(),
     val baselineAborted: Int = 0,
+    val ignored: List<IgnoredMutant> = emptyList(),
 ) {
     fun after(baseline: GreenBaseline) = copy(baselineAborted = baseline.aborted.values.sum())
 
@@ -115,5 +141,20 @@ internal data class RunExtras(
         sampledOut,
         info,
         baselineAborted,
+        ignored,
     ).also(writer::write)
 }
+
+internal fun Scope.extras(
+    config: AnalysisConfig,
+    generator: MutantGenerator,
+    classes: List<ClassFile>,
+) = RunExtras(
+    config.since?.ref,
+    notChanged,
+    generator.skippedIn(targets.mapTo(HashSet()) { it.name }),
+    sample,
+    sampledOut,
+    config.describe(classes),
+    ignored = ignored,
+)

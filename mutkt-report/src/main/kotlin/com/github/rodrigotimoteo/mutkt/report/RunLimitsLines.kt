@@ -31,6 +31,11 @@ internal fun budgetLine(
         "mutants evaluated"
 }
 
+internal fun ignoredByComment(report: MutationReport): String? =
+    report.ignored.size
+        .takeIf { it > 0 }
+        ?.let { "Ignored by comment: $it" }
+
 // What makes the score one of a part of the mutants.
 internal fun partialLines(report: MutationReport): List<String> =
     listOfNotNull(
