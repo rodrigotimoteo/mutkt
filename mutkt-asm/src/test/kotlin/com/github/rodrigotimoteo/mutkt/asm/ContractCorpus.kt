@@ -7,6 +7,10 @@ import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 // through the inlined collection functions (map, filter, fold) used below.
 private val SOURCE =
     """
+    import kotlinx.coroutines.flow.Flow
+    import kotlinx.coroutines.flow.flatMapConcat
+    import kotlinx.coroutines.flow.flatMapMerge
+
     fun add(a: Int, b: Int) = a + b
     fun add(a: Int, b: Int, c: Int) = a + b + c
     fun add(a: Long, b: Long) = a + b
@@ -244,6 +248,14 @@ private val SOURCE =
     }
     // A delay call, with a coroutine library on the classpath.
     suspend fun pause(ms: Long): Long { kotlinx.coroutines.delay(ms); return ms + 1 }
+
+    // Flattening calls: one per strategy that is a call (flatMapLatest is inlined), merge with an explicit concurrency.
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    fun flatten(f: Flow<Int>): List<Flow<Int>> =
+        listOf(
+            f.flatMapConcat { kotlinx.coroutines.flow.flowOf(it) },
+            f.flatMapMerge(2) { kotlinx.coroutines.flow.flowOf(it) },
+        )
 
     fun pick(flag: Boolean, a: Int): Int {
         val pet: Animal = if (flag) Dog() else Cat()
