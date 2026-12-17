@@ -1,8 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.application
 
-import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
 import com.github.rodrigotimoteo.mutkt.application.port.MutantGenerator
-import com.github.rodrigotimoteo.mutkt.application.port.SourceLookup
 import com.github.rodrigotimoteo.mutkt.domain.IgnoredMutant
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 
@@ -74,36 +72,21 @@ internal data class IgnoreResult(
     val warnings: List<String>,
 )
 
-// A file by its package and name: two files of one name may sit in different packages.
-private data class Place(
-    val packageName: String,
-    val file: String,
-)
-
-private fun place(
-    className: String,
-    file: String,
-) = Place(className.substringBeforeLast('.', ""), file)
-
-private fun Mutant.place() = sourceFile?.let { place(className, it) }
-
 private const val SYNTAX =
     "write `// mutkt:ignore` or `// mutkt:ignore(operator, operator: reason)` at the end of the line"
 
 /**
- * Takes out the [eligible] mutants whose line carries an ignore comment of their operator, reading the files of
- * [targets] only. A comment none of whose operators has a site of [existing] (the sites before the method filter) on
+ * Takes out the [eligible] mutants whose line carries an ignore comment of their operator, reading the [texts] of the
+ * target files only. A comment none of whose operators has a site of [existing] (the sites before the method filter) on
  * its line is stale and warns, unless it names only operators this run does not enable; a comment that does not parse
  * warns too.
  */
 internal fun withoutIgnored(
     eligible: List<Mutant>,
     existing: List<Mutant>,
-    targets: List<ClassFile>,
+    texts: Map<Place, String>,
     generator: MutantGenerator,
-    sources: SourceLookup,
 ): IgnoreResult {
-    val texts = textsOf(targets, generator, sources)
     val comments = texts.mapValues { (place, text) -> lineIgnores(text, place.file, generator.knownOperators) }
     val enabled = generator.enabledOperators
 
@@ -127,14 +110,3 @@ internal fun withoutIgnored(
         }
     return IgnoreResult(kept, hit.map { IgnoredMutant(it, ignoreOf(it)?.reason) }, warnings)
 }
-
-private fun textsOf(
-    targets: List<ClassFile>,
-    generator: MutantGenerator,
-    sources: SourceLookup,
-): Map<Place, String> =
-    targets
-        .mapNotNull { target -> generator.sourceFile(target)?.let { place(target.name, it) to target.name } }
-        .distinctBy { it.first }
-        .mapNotNull { (place, className) -> sources.sourceText(className, place.file)?.let { place to it } }
-        .toMap()

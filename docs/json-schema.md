@@ -20,7 +20,7 @@
 | `mutatorName` | The [operator id](operators.md#reference) |
 | `description` | The change; several mutants of one operator on one line end with `(n of m on this line)` |
 | `location` | The text of the mutant's line (bytecode has no columns) |
-| `status` | `Killed`, `Survived`, `Timeout`, `NoCoverage` or `RuntimeError` (ERROR); `Ignored` for a mutant a [`// mutkt:ignore` comment](operators.md#ignoring-a-line) or the [exclusion file](operators.md#exclusion-file) left out: it was not run, is in none of the counts or the score, and has no `killedBy` or `coveredBy` |
+| `status` | `Killed`, `Survived`, `Timeout`, `NoCoverage` or `RuntimeError` (ERROR); `Ignored` for a mutant a [`// mutkt:ignore` comment](operators.md#ignoring-a-line), the [exclusion file](operators.md#exclusion-file) or a [source marked `@Generated`](operators.md#sources-marked-generated) left out: it was not run, is in none of the counts or the score, and has no `killedBy` or `coveredBy` |
 | `statusReason` | [Below](#statusreason) |
 | `killedBy` | The first test that failed, in run order |
 | `coveredBy` | The test classes that reached the mutant, absent when it ran every test class. For NO_COVERAGE it is empty, except when those classes reach the mutant but none of their tests started against it (a failed assumption): then it lists them |

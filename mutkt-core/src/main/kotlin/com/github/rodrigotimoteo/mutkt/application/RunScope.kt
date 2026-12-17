@@ -18,7 +18,8 @@ import com.github.rodrigotimoteo.mutkt.domain.UnmutatedClass
 
 /**
  * What a run analyses: the target classes, their mutants and what the cap, `since`, sampling, `// mutkt:ignore`
- * comments and the exclusion file ([ignored], with a warning per stale one in [warnings]) left out.
+ * comments, the exclusion file and `@Generated` sources ([ignored], with a warning per stale one in [warnings])
+ * left out.
  */
 internal data class Scope(
     val targets: List<ClassFile>,
@@ -50,11 +51,11 @@ internal data class Scope(
             // Named mutants win over comments: replaying one runs it.
             if (config.onlyMutants.isNotEmpty()) return replay(accepted, matching, config.onlyMutants)
             val targets = config.since?.select(accepted, generator::sourceFile) ?: accepted
+            val texts = sources?.let { textsOf(targets, generator, it) }.orEmpty()
             val unignored =
-                (
-                    sources?.let { withoutIgnored(matching, discovered, targets, generator, it) }
-                        ?: IgnoreResult(matching, emptyList(), emptyList())
-                ).excluding(config.exclusions, discovered, targets, classes, generator)
+                withoutIgnored(matching, discovered, texts, generator)
+                    .excluding(config.exclusions, discovered, targets, classes, generator)
+                    .withoutGenerated(targets, texts)
             val eligible = unignored.kept
             val inScope = targets.mapTo(HashSet()) { it.name }
             val (capped, omitted) = filters.limit(eligible.filter { it.className in inScope })
