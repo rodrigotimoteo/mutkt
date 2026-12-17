@@ -6,7 +6,9 @@ import com.github.rodrigotimoteo.mutkt.asm.Site
 import com.github.rodrigotimoteo.mutkt.domain.OperatorId
 import org.objectweb.asm.Opcodes.INVOKESTATIC
 import org.objectweb.asm.Opcodes.POP
+import org.objectweb.asm.Opcodes.POP2
 import org.objectweb.asm.Opcodes.SWAP
+import org.objectweb.asm.Type
 import org.objectweb.asm.tree.InsnList
 import org.objectweb.asm.tree.InsnNode
 import org.objectweb.asm.tree.MethodInsnNode
@@ -30,7 +32,17 @@ private const val MERGE = "(${FLOW}I$TRANSFORM)$FLOW"
 private val PARTNERS = mapOf("flatMapConcat" to "flatMapLatest", "flatMapMerge" to "flatMapConcat")
 private val SOURCES = mapOf("flatMapConcat" to PLAIN, "flatMapMerge" to MERGE)
 
-/** Swaps the flattening of a kotlinx.coroutines flow call: concat to latest, merge to concat. */
+// Intermediate operators that return a Flow of the receiver's element type and whose removal changes what is emitted.
+// conflate and buffer only change buffering, so removing them is mostly equivalent: they are not sites. Duration
+// overloads are mangled (`debounce-HG0u8IE`, `sample-HG0u8IE`) and `debounceDuration` has its own name, so the
+// mangled name is matched up to its `-`. Every overload takes the flow first and returns a Flow.
+private val REMOVABLE =
+    setOf("take", "drop", "distinctUntilChanged", "onEach", "debounce", "debounceDuration", "sample")
+
+/**
+ * Swaps the flattening of a kotlinx.coroutines flow call (concat to latest, merge to concat) and removes the
+ * intermediate calls `take`, `drop`, `distinctUntilChanged`, `onEach`, `debounce` and `sample`.
+ */
 internal object FlowOperator : Operator {
     override val id = OperatorId("flow")
 
@@ -40,16 +52,31 @@ internal object FlowOperator : Operator {
     ): List<Site> =
         method.instructions
             .filterIsInstance<MethodInsnNode>()
-            .filter { it.isFlattening() }
-            .map { Site(it, "FlowKt.${it.name} -> ${PARTNERS.getValue(it.name)}") }
+            .mapNotNull {
+                when {
+                    it.isFlattening() -> Site(it, "FlowKt.${it.name} -> ${PARTNERS.getValue(it.name)}")
+                    it.isRemovable() -> Site(it, "FlowKt.${it.name.substringBefore('-')} removed")
+                    else -> null
+                }
+            }
 
-    // Stack for flatMapMerge: flow, concurrency, lambda; the swap and the pop drop the concurrency under the lambda.
     override fun apply(
         method: MethodNode,
         site: Site,
-    ) = (site.instruction as MethodInsnNode).let { call ->
+    ) = (site.instruction as MethodInsnNode).let { if (it.isRemovable()) method.drop(it) else method.swap(it) }
+
+    // The flow stays on the stack as the result; the arguments above it are popped, last one first.
+    private fun MethodNode.drop(call: MethodInsnNode) {
+        Type.getArgumentTypes(call.desc).drop(1).reversed().forEach {
+            instructions.insertBefore(call, InsnNode(if (it.size == 2) POP2 else POP))
+        }
+        instructions.remove(call)
+    }
+
+    // Stack for flatMapMerge: flow, concurrency, lambda; the swap and the pop drop the concurrency under the lambda.
+    private fun MethodNode.swap(call: MethodInsnNode) {
         if (call.desc == MERGE) {
-            method.instructions.insertBefore(call, InsnList().apply { listOf(SWAP, POP).forEach { add(InsnNode(it)) } })
+            instructions.insertBefore(call, InsnList().apply { listOf(SWAP, POP).forEach { add(InsnNode(it)) } })
         }
         call.name = PARTNERS.getValue(call.name)
         call.desc = PLAIN
@@ -57,3 +84,10 @@ internal object FlowOperator : Operator {
 }
 
 private fun MethodInsnNode.isFlattening() = opcode == INVOKESTATIC && owner == OWNER && SOURCES[name] == desc
+
+private fun MethodInsnNode.isRemovable() =
+    opcode == INVOKESTATIC &&
+        owner == OWNER &&
+        name.substringBefore('-') in REMOVABLE &&
+        desc.startsWith("($FLOW") &&
+        desc.endsWith(")$FLOW")

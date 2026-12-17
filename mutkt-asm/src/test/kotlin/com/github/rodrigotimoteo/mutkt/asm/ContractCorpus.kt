@@ -10,6 +10,12 @@ private val SOURCE =
     import kotlinx.coroutines.flow.Flow
     import kotlinx.coroutines.flow.flatMapConcat
     import kotlinx.coroutines.flow.flatMapMerge
+    import kotlinx.coroutines.flow.take
+    import kotlinx.coroutines.flow.drop
+    import kotlinx.coroutines.flow.distinctUntilChanged
+    import kotlinx.coroutines.flow.onEach
+    import kotlinx.coroutines.flow.debounce
+    import kotlinx.coroutines.flow.sample
 
     fun add(a: Int, b: Int) = a + b
     fun add(a: Int, b: Int, c: Int) = a + b + c
@@ -256,6 +262,11 @@ private val SOURCE =
             f.flatMapConcat { kotlinx.coroutines.flow.flowOf(it) },
             f.flatMapMerge(2) { kotlinx.coroutines.flow.flowOf(it) },
         )
+
+    // Removable intermediate calls: an int argument, a lambda, none, and a long (POP2).
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    fun trimmed(f: Flow<Int>): List<Flow<Int>> =
+        listOf(f.take(1), f.drop(1), f.distinctUntilChanged(), f.onEach { }, f.debounce(5L), f.sample(5L))
 
     fun pick(flag: Boolean, a: Int): Int {
         val pet: Animal = if (flag) Dog() else Cat()
