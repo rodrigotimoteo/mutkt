@@ -173,7 +173,9 @@ public class AsmMutantGenerator internal constructor(
         hierarchy: Hierarchy,
     ): String {
         val plain = runCatching { rewritten(bytes, hierarchy) }.exceptionOrNull() ?: throw cause
-        return "${plain.javaClass.simpleName}: ${plain.message} (at ${plain.stackTrace.firstOrNull()})"
+        // A JIT-compiled, repeatedly failing site can throw without a stack trace (-XX:+OmitStackTraceInFastThrow).
+        val frame = plain.stackTrace.firstOrNull()?.let { "at $it" } ?: "no stack trace: the JVM omitted it"
+        return "${plain.javaClass.simpleName}: ${plain.message} ($frame)"
     }
 
     private fun rewritten(
