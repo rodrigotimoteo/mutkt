@@ -25,7 +25,14 @@ class TimingsJsonTest {
                 Phase.MUTATION to 61.seconds,
                 Phase.KILL_CONFIRMATION to Duration.ZERO,
             ),
-            Executions(baseline = 1, mutants = 42, confirmations = 3),
+            Executions(
+                baseline = 1,
+                mutants = 42,
+                confirmations = 3,
+                runsWithKnownTestTime = 40,
+                mutantRunTime = 61.seconds + 999_999.nanoseconds,
+                selectedTestTime = 12.seconds + 500.milliseconds,
+            ),
         )
 
     @Test
@@ -37,7 +44,8 @@ class TimingsJsonTest {
             """{"schemaVersion":1,"mutkt":"0.8.0","wallSeconds":70.250,""" +
                 """"phases":{"staging":1.500,"generate":0.120,"instrument":0.080,"baseline":2.005,""" +
                 """"toFirstMutant":2.400,"mutation":61.000,"killConfirmation":0.000,"reportWrite":0.009},""" +
-                """"executions":{"baseline":1,"mutants":42,"confirmations":3}}""" + "\n",
+                """"executions":{"baseline":1,"mutants":42,"confirmations":3,""" +
+                """"mutantRunMillis":61000,"selectedTestMillis":12500,"runsWithKnownTestTime":40}}""" + "\n",
             json,
         )
     }

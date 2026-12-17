@@ -29,6 +29,9 @@ internal data class Selection(
     val warmUp: Duration = Duration.ZERO,
     val cutShort: Boolean = false,
 ) {
+    // The suite minus left-out classes has no time of its own: [elapsed] then counts the left-out classes too.
+    val testTime: Duration? get() = elapsed.takeUnless { whole && tests != null }
+
     // A TIMEOUT tells a real hang from a tight deadline only when it names the deadlines and where they came from.
     fun timeoutReason(rerun: Duration): String {
         val basis = if (whole) "the whole suite" else "covering tests, set-up and warm-up"

@@ -48,5 +48,8 @@ internal fun timingsJson(
         """"toFirstMutant":${phase(Phase.TO_FIRST_MUTANT)},"mutation":${phase(Phase.MUTATION)},""" +
         """"killConfirmation":${phase(Phase.KILL_CONFIRMATION)},"reportWrite":${seconds(reportWrite)}},""" +
         """"executions":{"baseline":${executions.baseline},"mutants":${executions.mutants},""" +
-        """"confirmations":${executions.confirmations}}}""" + "\n"
+        """"confirmations":${executions.confirmations},""" +
+        """"mutantRunMillis":${executions.mutantRunTime.inWholeMilliseconds},""" +
+        """"selectedTestMillis":${executions.selectedTestTime.inWholeMilliseconds},""" +
+        """"runsWithKnownTestTime":${executions.runsWithKnownTestTime}}}""" + "\n"
 }
