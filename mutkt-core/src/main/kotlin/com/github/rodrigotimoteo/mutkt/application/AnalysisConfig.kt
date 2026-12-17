@@ -10,7 +10,8 @@ import kotlin.time.Duration.Companion.minutes
  * Settings of one analysis run; [timeout] bounds the per-mutant deadline, [since] limits it to changed classes,
  * [sampleRatio] keeps that fraction of the mutants and [timeBudget] stops starting mutants once it is spent. [info]
  * is what the caller knows about the run (version, commit, engines, variant); the report adds the rest. A non-empty
- * [onlyMutants] runs exactly the mutants with those ids, whatever the per-class cap.
+ * [onlyMutants] runs exactly the mutants with those ids, whatever the per-class cap. The [exclusions] leave the
+ * mutants their rows cover out of the run.
  */
 public data class AnalysisConfig(
     val filters: ClassFilters,
@@ -21,6 +22,7 @@ public data class AnalysisConfig(
     val timeBudget: Duration? = null,
     val info: RunInfo = RunInfo(),
     val onlyMutants: Set<String> = emptySet(),
+    val exclusions: List<Exclusion> = emptyList(),
 ) {
     init {
         require(timeout.limit.isPositive()) { "timeout must be positive: ${timeout.limit}" }

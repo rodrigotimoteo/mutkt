@@ -7,6 +7,7 @@ import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.CompileClasspath
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.LocalState
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.testfixtures.ProjectBuilder
@@ -69,7 +70,7 @@ class MutKtTaskTest {
             annotated(Classpath::class.java),
         )
         assertEquals(setOf("compileClasspath"), annotated(CompileClasspath::class.java))
-        assertEquals(setOf("sourceDirs", "survivorBaseline"), annotated(InputFiles::class.java))
+        assertEquals(setOf("sourceDirs", "survivorBaseline", "exclusionsFile"), annotated(InputFiles::class.java))
         assertEquals(
             PathSensitivity.RELATIVE,
             MutKtTask::class.java
@@ -279,6 +280,30 @@ class MutKtTaskTest {
         assertEquals(baseline, update.updatedSurvivorBaseline.get().asFile)
         assertFalse(update.failOnNewSurvivors.get() || update.failBelowScore.isPresent)
         assertEquals(80, project.task().failBelowScore.get())
+    }
+
+    @Test
+    fun `the exclusion file is an optional input in the project directory, for both tasks`() {
+        val project = project("java")
+        val file = project.file("mutkt-exclusions.txt")
+
+        assertEquals(
+            file,
+            project
+                .task()
+                .exclusionsFile
+                .get()
+                .asFile,
+        )
+        assertEquals(file, (project.tasks.getByName("mutktUpdateBaseline") as MutKtTask).exclusionsFile.get().asFile)
+        assertEquals(
+            PathSensitivity.RELATIVE,
+            MutKtTask::class.java
+                .getMethod("getExclusionsFile")
+                .getAnnotation(PathSensitive::class.java)
+                .value,
+        )
+        assertTrue(MutKtTask::class.java.getMethod("getExclusionsFile").isAnnotationPresent(Optional::class.java))
     }
 
     @Test
