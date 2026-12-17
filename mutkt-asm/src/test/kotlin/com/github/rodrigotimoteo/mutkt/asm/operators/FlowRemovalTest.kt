@@ -82,8 +82,10 @@ class FlowRemovalTest {
     private val noLookup: Hierarchy = { null }
     private val loader = IsolatedClasses(classes).type(FILE).classLoader
 
+    // The return family has its own test; the fixtures' Flow-returning methods would add a site to every list here.
     private fun sites(method: String) =
-        discover(classes.getValue(FILE), FlowOperator).filter { it.methodName == method }
+        discover(classes.getValue(FILE), FlowOperator)
+            .filter { it.methodName == method && !it.description.startsWith("areturn") }
 
     private fun mutant(
         method: String,

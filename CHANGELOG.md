@@ -12,7 +12,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 - A `// mutkt:ignore` or `// mutkt:ignore(arithmetic: reason)` comment at the end of a line leaves that line's mutants out of the run ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#ignoring-a-line)).
 - A `mutkt-exclusions.txt` file in the project directory lists mutants to leave out of the run by class, method, operator and lines, each with a reason ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#exclusion-file)).
 - A Kotlin or Java source file marked with `@javax.annotation.processing.Generated` (or the `jakarta.annotation` or `javax.annotation` one) has all its mutants left out of the run ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#sources-marked-generated)).
-- Opt-in operator `flow` swaps `flatMapConcat` for `flatMapLatest` and `flatMapMerge` for `flatMapConcat`, and removes `take`, `drop`, `distinctUntilChanged`, `onEach`, `debounce` and `sample` calls on a Flow ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#flow)).
+- Opt-in operator `flow` swaps `flatMapConcat` for `flatMapLatest` and `flatMapMerge` for `flatMapConcat`, removes `take`, `drop`, `distinctUntilChanged`, `onEach`, `debounce` and `sample` calls on a Flow, and returns `emptyFlow()` from a method returning `Flow` ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#flow)).
 
 ## [0.7.0] - 2026-12-15
 
