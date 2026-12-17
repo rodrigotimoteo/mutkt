@@ -12,8 +12,10 @@ import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.Probe
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
 import com.github.rodrigotimoteo.mutkt.application.port.ResultHistory
+import com.github.rodrigotimoteo.mutkt.application.port.RunSteps
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
+import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantId
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
@@ -131,6 +133,8 @@ internal class FakeExecutor(
     private val probedFailures: List<Outcome.Killed> = emptyList(),
     private val probedTraces: Map<String, String> = emptyMap(),
     private val baselineAborted: Map<String, Int> = emptyMap(),
+    private val steps: (Mutant) -> RunSteps = { RunSteps.NONE },
+    private val isolatedSteps: RunSteps? = null,
     private val behavior: (Mutant) -> Outcome = { Outcome.Survived },
 ) : TestExecutor {
     val baselines = ConcurrentLinkedQueue<Duration>()
@@ -160,6 +164,17 @@ internal class FakeExecutor(
     ): Outcome {
         isolated += mutant to tests
         return run(mutant, bytes, deadline, tests)
+    }
+
+    override fun runTimed(
+        mutant: Mutant,
+        bytes: ByteArray,
+        deadline: Duration,
+        tests: List<TestId>?,
+        isolated: Boolean,
+    ): TimedOutcome {
+        val outcome = if (isolated) runIsolated(mutant, bytes, deadline, tests) else run(mutant, bytes, deadline, tests)
+        return TimedOutcome(outcome, Duration.ZERO, if (isolated) isolatedSteps ?: steps(mutant) else steps(mutant))
     }
 
     override fun baseline(

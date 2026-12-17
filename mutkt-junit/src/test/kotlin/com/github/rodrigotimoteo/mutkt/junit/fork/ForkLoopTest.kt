@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.junit.fork
 
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
+import com.github.rodrigotimoteo.mutkt.application.port.RunSteps
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
 import com.github.rodrigotimoteo.mutkt.junit.BROKEN_DISCOVERY_TEST
@@ -22,6 +23,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import kotlin.time.Duration
 
 private val KILLED = Outcome.Killed("CalcTest.adds", KillKind.ASSERTION, test = TestId("CalcTest"))
 
@@ -57,8 +59,20 @@ class ForkLoopTest {
         return generateSequence { readReply(stream) }
             .map {
                 if (it !is ForkReply.Result) return@map it
-                it.copy(outcome = it.outcome.withoutCause(), elapsedMillis = 0, dirty = false)
+                it.copy(outcome = it.outcome.withoutCause(), elapsedMillis = 0, dirty = false, steps = RunSteps.NONE)
             }.toList()
+    }
+
+    @Test
+    fun `a run's result carries the child's steps, none of them the parent's child start`() {
+        val buffer = ByteArrayOutputStream()
+        val requests = input(run(mutantBytes(CALC_MUTANT)), ForkRequest.Shutdown)
+        runForkLoop(requests, DataOutputStream(buffer), executor(), exposeMutant = {}) { false }
+        val stream = DataInputStream(ByteArrayInputStream(buffer.toByteArray()))
+        val steps = generateSequence { readReply(stream) }.filterIsInstance<ForkReply.Result>().single().steps
+
+        assertEquals(Duration.ZERO, steps.childStart)
+        listOf(steps.loader, steps.discovery, steps.execute).forEach { assertTrue(it >= Duration.ZERO, "$steps") }
     }
 
     @Test

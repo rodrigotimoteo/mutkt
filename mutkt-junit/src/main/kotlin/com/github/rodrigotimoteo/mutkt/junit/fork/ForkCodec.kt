@@ -1,10 +1,12 @@
 package com.github.rodrigotimoteo.mutkt.junit.fork
 
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
+import com.github.rodrigotimoteo.mutkt.application.port.RunSteps
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.OutputStream
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.nanoseconds
 
 // Messages inside frames (ForkFraming.kt); a payload starts with a one-byte tag. No Java serialization.
 private const val REQUEST_RUN: Int = 1
@@ -104,6 +106,7 @@ private fun DataOutputStream.writeReplyBody(reply: ForkReply) {
             }
             writeList(reply.skipped) { writeString(it) }
             writeCounts(reply.aborted)
+            writeSteps(reply.steps)
         }
     }
 }
@@ -132,5 +135,17 @@ private fun DataInputStream.readResult(): ForkReply.Result {
         readList { readOutcome() as? Outcome.Killed ?: throw ForkProtocolException("A failure must be a kill") }
     val traces = if (failures.isEmpty()) emptyMap() else readList { readString() to readString() }.toMap()
     val skipped = readList { readString() }
-    return ForkReply.Result(outcome, elapsed, retire, coverage, failures, traces, skipped, readCounts(), dirty)
+    val aborted = readCounts()
+    return ForkReply.Result(outcome, elapsed, retire, coverage, failures, traces, skipped, aborted, dirty, readSteps())
 }
+
+// Nanoseconds, so that the parent's sums are not off by a truncated millisecond per run.
+private fun DataOutputStream.writeSteps(steps: RunSteps) {
+    writeLong(steps.childStart.inWholeNanoseconds)
+    writeLong(steps.loader.inWholeNanoseconds)
+    writeLong(steps.discovery.inWholeNanoseconds)
+    writeLong(steps.execute.inWholeNanoseconds)
+}
+
+private fun DataInputStream.readSteps() =
+    RunSteps(readLong().nanoseconds, readLong().nanoseconds, readLong().nanoseconds, readLong().nanoseconds)

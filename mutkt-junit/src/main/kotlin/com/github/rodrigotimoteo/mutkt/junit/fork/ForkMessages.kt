@@ -2,11 +2,13 @@ package com.github.rodrigotimoteo.mutkt.junit.fork
 
 import com.github.rodrigotimoteo.mutkt.application.port.Coverage
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
+import com.github.rodrigotimoteo.mutkt.application.port.RunSteps
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
+import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import java.nio.file.Path
 
-internal const val PROTOCOL_VERSION: Int = 21
+internal const val PROTOCOL_VERSION: Int = 22
 
 internal sealed interface ForkRequest {
     /**
@@ -86,7 +88,8 @@ internal sealed interface ForkReply {
      * class in [failures], and their stack traces by test class in [traces], which travel only with failures; [skipped]
      * names the launcher extensions a baseline and the JDBC drivers a run could not load; a baseline counts the tests
      * a failed assumption cut short, by test class, in [aborted] (a run carries them in its outcome); [dirty]: an
-     * earlier run's class loader was still reachable when this run began.
+     * earlier run's class loader was still reachable when this run began; [steps] where a run spent its time (the child
+     * sends all but the start of the child, which the parent adds).
      */
     data class Result(
         val outcome: Outcome,
@@ -98,6 +101,7 @@ internal sealed interface ForkReply {
         val skipped: List<String> = emptyList(),
         val aborted: Map<String, Int> = emptyMap(),
         val dirty: Boolean = false,
+        val steps: RunSteps = RunSteps.NONE,
     ) : ForkReply
 }
 
@@ -120,3 +124,10 @@ internal fun ForkReply.Result.mayBeLeftover(): Boolean =
 /** False when the child is not worth reusing: it timed out, or it is reused and its result is rerun on a fresh one. */
 internal fun ForkReply.Result.keepsChild(reused: Boolean): Boolean =
     outcome != Outcome.Timeout && !(reused && mayBeLeftover())
+
+/** The reply to a mutant run that took [this]. */
+internal fun TimedOutcome.toReply(
+    skipped: List<String>,
+    dirty: Boolean,
+    retire: Boolean,
+) = ForkReply.Result(outcome, elapsed.inWholeMilliseconds, retire, skipped = skipped, dirty = dirty, steps = steps)

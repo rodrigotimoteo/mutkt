@@ -6,6 +6,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutionStopped
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
+import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.junit.fork.ChildFailed
 import com.github.rodrigotimoteo.mutkt.junit.fork.ChildProcess
@@ -26,7 +27,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.concurrent.thread
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -48,9 +48,9 @@ private const val TMPDIR = "java.io.tmpdir"
  * own ([ForkReply.Failed]) or kills while an earlier run's loader is reachable ([ForkReply.Result.dirty]) is discarded,
  * and that mutant runs again on a fresh child, whose outcome counts.
  * [MAX_START_FAILURES] failed starts or [MAX_STALLS] runs with no Started within the preparation limit, each in a row,
- * stop the analysis ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared
- * by all children
- * and only a run that gets past preparation resets it; failed starts do not.
+ * stop the analysis ([TestExecutionStopped]): every later mutant would fail the same way. The stall count is shared by
+ * all children and only a run that gets past preparation resets it; failed starts do not.
+ * [runTimed] adds the start of the child to the steps the child reports.
  * The first child's launch, and the launcher extensions, JDBC drivers and test classes a run skipped, go to [log] (see
  * [describeLaunch]); a null [log], when the build does not log at info level, skips describing them.
  */
@@ -72,15 +72,7 @@ public class ForkedTestExecutor(
     private val startup = lazy { writeStartupFile(forkDir.value, settings, projectClasspath, token) }
     private val launchLogged = AtomicBoolean()
 
-    // A daemon that exits mid-run (a cancelled build) closes no executor. Each child's watchdog ends that child, but
-    // not the processes its tests forked; this kills the whole trees, then deletes the staging directory.
-    private val shutdownHook =
-        lazy {
-            thread(start = false, name = "mutkt-fork-shutdown") {
-                children.forEach(ChildProcess::kill)
-                forkDir.deleteIfCreated()
-            }.also(Runtime.getRuntime()::addShutdownHook)
-        }
+    private val shutdownHook = lazy { killOnShutdown(children, forkDir) }
 
     // Checked here so a missing engine fails before any child JVM starts.
     private val projectClasspath = projectClasspathFor(settings.engines, settings.classpath, settings.engineClasspath)
@@ -96,18 +88,27 @@ public class ForkedTestExecutor(
         bytes: ByteArray,
         deadline: Duration,
         tests: List<TestId>?,
-    ): Outcome =
-        onChild(deadline, "running a mutant") { ForkRequest.Run(mutant, bytes, it, tests) }
-            .also { reply -> reply.skipped.forEach { log?.invoke(it) } }
-            .outcome
+    ): Outcome = runTimed(mutant, bytes, deadline, tests).outcome
 
     override fun runIsolated(
         mutant: Mutant,
         bytes: ByteArray,
         deadline: Duration,
         tests: List<TestId>?,
-    ): Outcome =
-        onChild(deadline, "rerunning tests", fresh = true) { ForkRequest.Run(mutant, bytes, it, tests) }.outcome
+    ): Outcome = runTimed(mutant, bytes, deadline, tests, isolated = true).outcome
+
+    override fun runTimed(
+        mutant: Mutant,
+        bytes: ByteArray,
+        deadline: Duration,
+        tests: List<TestId>?,
+        isolated: Boolean,
+    ): TimedOutcome {
+        val context = if (isolated) "rerunning tests" else "running a mutant"
+        val reply = onChild(deadline, context, fresh = isolated) { ForkRequest.Run(mutant, bytes, it, tests) }
+        if (!isolated) reply.skipped.forEach { log?.invoke(it) }
+        return TimedOutcome(reply.outcome, reply.elapsedMillis.milliseconds, reply.steps)
+    }
 
     override fun baseline(
         deadline: Duration,
@@ -150,17 +151,17 @@ public class ForkedTestExecutor(
             stopped.throwIfSet()
             // A fresh child takes an idle one's place, so the pool keeps its size.
             if (fresh) idle.poll()?.let(::discard)
-            val pooled = if (fresh) null else pooled()
+            val pooled = if (fresh) null else idle.pollLive(::discard)
             val first =
                 try {
-                    runOnChild(pooled ?: start(), request(timeoutMillis), context, timeoutMillis, pooled != null)
+                    runOnChild(pooled, request(timeoutMillis), context, timeoutMillis)
                 } catch (e: ChildFailed) {
                     // Like a leftover, a reused child's own failure may come from earlier runs: a fresh one decides.
                     if (pooled == null) throw e else null
                 }
             val outcome =
                 first?.takeUnless { pooled != null && it.mayBeLeftover() }
-                    ?: runOnChild(start(), request(timeoutMillis), context, timeoutMillis, false)
+                    ?: runOnChild(null, request(timeoutMillis), context, timeoutMillis)
             // A child that close() killed mid-run looks like a kill by the mutant.
             check(!closed) { CLOSED }
             return outcome
@@ -173,12 +174,12 @@ public class ForkedTestExecutor(
     }
 
     private fun runOnChild(
-        child: ChildProcess,
+        pooled: ChildProcess?,
         request: ForkRequest,
         context: String,
         timeoutMillis: Long,
-        reused: Boolean,
     ): ForkReply.Result {
+        val child = pooled ?: start()
         var reusable = false
         try {
             val outcome =
@@ -194,8 +195,9 @@ public class ForkedTestExecutor(
                 }
             stalls.set(0)
             // A child that timed out may still be running the abandoned mutant thread; one that died is replaced.
-            reusable = !robolectric && child.isAlive && !child.retiring && outcome.keepsChild(reused)
-            return outcome
+            reusable = !robolectric && child.isAlive && !child.retiring && outcome.keepsChild(pooled != null)
+            val start = if (pooled == null) child.startTime else Duration.ZERO
+            return outcome.copy(steps = outcome.steps.copy(childStart = start))
         } finally {
             if (reusable) idle.push(child)
             // A close() that raced with the push may already have taken its snapshot.
@@ -217,15 +219,6 @@ public class ForkedTestExecutor(
                 if (shutdownHook.isInitialized()) removeShutdownHook(shutdownHook.value)
                 forkDir.deleteIfCreated()
             }
-        }
-    }
-
-    // Null when no live child is idle; a child goes idle only after a run, so a pooled one has served before.
-    private fun pooled(): ChildProcess? {
-        while (true) {
-            val candidate = idle.poll() ?: return null
-            if (candidate.isAlive) return candidate
-            discard(candidate)
         }
     }
 
@@ -293,4 +286,13 @@ public class ForkedTestExecutor(
     }
 
     private val classpath by lazy { childClasspathFor(settings.engineClasspath, settings.classpath, settings.engines) }
+}
+
+// Null when no live child is idle; a child goes idle only after a run, so a pooled one has served before.
+private fun ConcurrentLinkedDeque<ChildProcess>.pollLive(onDead: (ChildProcess) -> Unit): ChildProcess? {
+    while (true) {
+        val candidate = poll() ?: return null
+        if (candidate.isAlive) return candidate
+        onDead(candidate)
+    }
 }

@@ -7,6 +7,7 @@ import java.io.IOException
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
 
 private const val OUTPUT_TAIL_BYTES = 4096
@@ -39,6 +40,10 @@ internal class ChildProcess private constructor(
     }
 
     val isAlive: Boolean get() = process.isAlive
+
+    /** From launching the process until it reported Ready. */
+    var startTime: Duration = Duration.ZERO
+        private set
 
     /** True once a result asked not to reuse this child: its memory is past the limits. */
     val retiring: Boolean get() = channel.retiring
@@ -203,10 +208,12 @@ internal class ChildProcess private constructor(
             tmpDir: Path?,
             token: String,
         ): ChildProcess {
+            val began = System.nanoTime()
             val child = spawn(command, environment, workingDir, tmpDir, token)
             var ready = false
             try {
                 child.handshake()
+                child.startTime = (System.nanoTime() - began).nanoseconds
                 ready = true
             } catch (e: IOException) {
                 throw child.failure("starting", e)

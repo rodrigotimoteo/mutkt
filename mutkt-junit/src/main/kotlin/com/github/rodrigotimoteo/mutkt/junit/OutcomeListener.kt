@@ -10,6 +10,8 @@ import org.junit.platform.launcher.TestExecutionListener
 import org.junit.platform.launcher.TestIdentifier
 import org.junit.platform.launcher.TestPlan
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.nanoseconds
 
 // The first FAILED result is kept: the executor stops after the class that has it, so this is the first observed
 // failure, not every test that could kill the mutant.
@@ -41,14 +43,28 @@ internal class OutcomeListener(
         plan = testPlan
     }
 
+    // From the first test starting to the last finishing as the launcher reports them, zero when none ran.
+    val testSpan: Duration
+        get() = synchronized(this) { lastFinish?.let { maxOf(0L, it - firstStart).nanoseconds } ?: Duration.ZERO }
+    private var firstStart = 0L
+    private var lastFinish: Long? = null
+
     override fun executionStarted(id: TestIdentifier) {
-        if (id.isTest) startedTests += id.uniqueId
+        if (!id.isTest) return
+        synchronized(this) {
+            if (startedTests.isEmpty()) firstStart = System.nanoTime()
+            startedTests += id.uniqueId
+        }
     }
 
     override fun executionFinished(
         id: TestIdentifier,
         result: TestExecutionResult,
     ) {
+        if (id.isTest) {
+            // Tests can finish in any order when the engine runs them in parallel.
+            synchronized(this) { lastFinish = maxOf(lastFinish ?: Long.MIN_VALUE, System.nanoTime()) }
+        }
         // A class whose assumption fails starts none of its tests (@BeforeAll) or has run them all (@AfterAll), and a
         // template has none in the plan yet: what was cut short counts as one at least.
         if (result.status == TestExecutionResult.Status.ABORTED) {

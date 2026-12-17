@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.application
 import com.github.rodrigotimoteo.mutkt.application.port.Coverage
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.Probe
+import com.github.rodrigotimoteo.mutkt.application.port.RunSteps
 import com.github.rodrigotimoteo.mutkt.application.port.TestCoverage
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
@@ -43,7 +44,12 @@ class RunMutationAnalysisOverheadTest {
     private fun executions(
         executor: (behavior: (Mutant) -> Outcome) -> FakeExecutor,
         outcome: (Mutant) -> Outcome = { Outcome.Survived },
-    ): Executions {
+    ): Executions = timings(executor, outcome).executions
+
+    private fun timings(
+        executor: (behavior: (Mutant) -> Outcome) -> FakeExecutor,
+        outcome: (Mutant) -> Outcome = { Outcome.Survived },
+    ): RunTimings {
         var timings: RunTimings? = null
         RunMutationAnalysis(
             FakeClassSource(listOf("a.Foo", "a.Bar").map(::classFile)),
@@ -57,7 +63,7 @@ class RunMutationAnalysisOverheadTest {
             AnalysisConfig(ClassFilters(), TimeoutSetting(20.seconds), 1),
             clock = clock,
         ).run(onWarning = {}, onTimings = { timings = it })
-        return checkNotNull(timings).executions
+        return checkNotNull(timings)
     }
 
     @Test
@@ -123,5 +129,53 @@ class RunMutationAnalysisOverheadTest {
         // The baseline ran twice, on probed and on original classes. add runs ATest (1 s); sub is reached only by
         // BTest, left out; other runs ATest and CTest, of unknown time.
         assertEquals(Executions(2, 2, 0, 1, 4.seconds, 1.seconds), counts)
+    }
+
+    // Each mutant's steps are its run time in milliseconds times a different factor per step.
+    private fun stepsOf(mutant: Mutant): RunSteps {
+        val time = runTime.getValue(mutant)
+        return RunSteps(time, time * 2, time * 3, time * 4)
+    }
+
+    @Test
+    fun `sums the steps of the survivors with a known test time and leaves a killed run's out`() {
+        runTime = runTime + (add to 500.milliseconds)
+        val timings =
+            timings(
+                { FakeExecutor(baselineElapsed = 3.seconds, coverage = coverage, behavior = it, steps = ::stepsOf) },
+                { if (it == add) killed else Outcome.Survived },
+            )
+
+        // Only sub (2 s) and other (5 s) count: 7000 ms of steps in the ratio 1:2:3:4.
+        assertEquals(RunSteps(7.seconds, 14.seconds, 21.seconds, 28.seconds), timings.executions.steps)
+    }
+
+    @Test
+    fun `a run without steps adds none`() {
+        val counts = executions({ FakeExecutor(baselineElapsed = 3.seconds, coverage = coverage, behavior = it) })
+
+        assertEquals(RunSteps.NONE, counts.steps)
+    }
+
+    @Test
+    fun `a timeout rerun that survives counts its own steps once and the timed out run's not at all`() {
+        var first = true
+        val timedOut = RunSteps(9.seconds, 9.seconds, 9.seconds, 9.seconds)
+        val rerun = RunSteps(1.seconds, 2.seconds, 3.seconds, 4.seconds)
+        val timings =
+            timings(
+                {
+                    FakeExecutor(
+                        baselineElapsed = 3.seconds,
+                        coverage = coverage,
+                        steps = { if (it == sub) timedOut else RunSteps.NONE },
+                        isolatedSteps = rerun,
+                        behavior = it,
+                    )
+                },
+                { if (it == sub && first.also { _ -> first = false }) Outcome.Timeout else Outcome.Survived },
+            )
+
+        assertEquals(rerun, timings.executions.steps)
     }
 }
