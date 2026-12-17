@@ -18,7 +18,8 @@ import org.objectweb.asm.tree.MethodNode
  * that repeat is on another line and the copy keeps its sites. The calls it adds that no source can name
  * (`Result.constructor-impl`, `createFailure`) go with it. Shapes: [emptinessTests] (`isEmpty`, `isNotEmpty`,
  * `isNullOrEmpty`, `isNullOrBlank`), [resultTests] (`getOrNull`, `getOrElse` of a `Result`), [lambdaTails]
- * (`takeIf`, `takeUnless`, `ifEmpty`, `ifBlank`, `getOrElse` of a list) and [charRangeChecks] (`Char(Int)`).
+ * (`takeIf`, `takeUnless`, `ifEmpty`, `ifBlank`, `getOrElse` of a list), [charRangeChecks] (`Char(Int)`) and
+ * [modBodies] (`mod` of a number).
  */
 internal object InlineOnlyIdioms : SiteFilter {
     override val rule = "inlined bodies"
@@ -29,7 +30,7 @@ internal object InlineOnlyIdioms : SiteFilter {
     ): Set<AbstractInsnNode> =
         (
             emptinessTests(method) + resultTests(method) + lambdaTails(method) + charRangeChecks(method) +
-                hiddenCalls(method)
+                modBodies(method) + hiddenCalls(method)
         ).toSet()
 }
 
