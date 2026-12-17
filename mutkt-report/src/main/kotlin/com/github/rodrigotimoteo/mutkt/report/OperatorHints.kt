@@ -30,7 +30,9 @@ internal val operatorHints: Map<String, String> =
         "precondition-removal" to "no test passes the input or state this precondition rejects",
         "constants" to "no test depends on the exact value of this number",
         "delay-zero" to "no test depends on how long this delay waits",
-        "flow" to "no test depends on how this flow call orders, drops, repeats or delays values, or sees its action",
+        "flow" to
+            "no test depends on how this flow call orders, drops, repeats or delays values, or sees its action; " +
+            "or no test asserts what the returned flow emits",
     )
 
 /** What a surviving mutant of [operator] usually says is missing from the tests; null for an operator without one. */

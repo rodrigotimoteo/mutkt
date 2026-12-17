@@ -66,7 +66,9 @@ class FlowOperatorTest {
     private fun sites(
         method: String,
         cls: String = FILE,
-    ) = discover(classes.getValue(cls), FlowOperator).filter { it.methodName == method }
+    ) = discover(classes.getValue(cls), FlowOperator)
+        // The return family has its own test; the fixtures' Flow-returning methods would add a site to every list here.
+        .filter { it.methodName == method && !it.description.startsWith("areturn") }
 
     private fun mutant(
         method: String,

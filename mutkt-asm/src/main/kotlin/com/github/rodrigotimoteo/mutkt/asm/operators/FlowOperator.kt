@@ -4,6 +4,7 @@ import com.github.rodrigotimoteo.mutkt.asm.ClassInfo
 import com.github.rodrigotimoteo.mutkt.asm.Operator
 import com.github.rodrigotimoteo.mutkt.asm.Site
 import com.github.rodrigotimoteo.mutkt.domain.OperatorId
+import org.objectweb.asm.Opcodes.ARETURN
 import org.objectweb.asm.Opcodes.INVOKESTATIC
 import org.objectweb.asm.Opcodes.POP
 import org.objectweb.asm.Opcodes.POP2
@@ -41,7 +42,8 @@ private val REMOVABLE =
 
 /**
  * Swaps the flattening of a kotlinx.coroutines flow call (concat to latest, merge to concat) and removes the
- * intermediate calls `take`, `drop`, `distinctUntilChanged`, `onEach`, `debounce` and `sample`.
+ * intermediate calls `take`, `drop`, `distinctUntilChanged`, `onEach`, `debounce` and `sample`; replaces the value a
+ * method declared to return exactly `Flow` returns with `emptyFlow()`.
  */
 internal object FlowOperator : Operator {
     override val id = OperatorId("flow")
@@ -49,21 +51,27 @@ internal object FlowOperator : Operator {
     override fun sites(
         method: MethodNode,
         cls: ClassInfo,
-    ): List<Site> =
-        method.instructions
-            .filterIsInstance<MethodInsnNode>()
-            .mapNotNull {
-                when {
-                    it.isFlattening() -> Site(it, "FlowKt.${it.name} -> ${PARTNERS.getValue(it.name)}")
-                    it.isRemovable() -> Site(it, "FlowKt.${it.name.substringBefore('-')} removed")
-                    else -> null
-                }
+    ): List<Site> {
+        val values by lazy { ReturnedValues(method) }
+        return method.instructions.mapNotNull {
+            when {
+                it is MethodInsnNode && it.isFlattening() ->
+                    Site(it, "FlowKt.${it.name} -> ${PARTNERS.getValue(it.name)}")
+                it is MethodInsnNode && it.isRemovable() -> Site(it, "FlowKt.${it.name.substringBefore('-')} removed")
+                it.opcode == ARETURN && method.returnsFlow() && !isEquivalentFlow(it, values) ->
+                    Site(it, "areturn -> emptyFlow()")
+                else -> null
             }
+        }
+    }
 
     override fun apply(
         method: MethodNode,
         site: Site,
-    ) = (site.instruction as MethodInsnNode).let { if (it.isRemovable()) method.drop(it) else method.swap(it) }
+    ) = when (val insn = site.instruction) {
+        is MethodInsnNode -> if (insn.isRemovable()) method.drop(insn) else method.swap(insn)
+        else -> method.replaceReturnedFlow(insn)
+    }
 
     // The flow stays on the stack as the result; the arguments above it are popped, last one first.
     private fun MethodNode.drop(call: MethodInsnNode) {
