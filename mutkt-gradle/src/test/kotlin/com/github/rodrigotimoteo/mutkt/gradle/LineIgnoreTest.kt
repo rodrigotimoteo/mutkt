@@ -1,86 +1,23 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
-import com.github.rodrigotimoteo.mutkt.application.AnalysisConfig
-import com.github.rodrigotimoteo.mutkt.application.ClassFilters
-import com.github.rodrigotimoteo.mutkt.application.RunMutationAnalysis
-import com.github.rodrigotimoteo.mutkt.application.port.ClassFile
-import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
-import com.github.rodrigotimoteo.mutkt.asm.AsmCoverageInstrumenter
-import com.github.rodrigotimoteo.mutkt.asm.AsmMutantGenerator
-import com.github.rodrigotimoteo.mutkt.domain.MutationReport
-import com.github.rodrigotimoteo.mutkt.domain.TimeoutSetting
-import com.github.rodrigotimoteo.mutkt.junit.JUnitTestExecutor
-import com.github.rodrigotimoteo.mutkt.junit.PROBE_REGISTRY
-import com.github.rodrigotimoteo.mutkt.report.ConsoleReportWriter
-import com.github.rodrigotimoteo.mutkt.report.FileSourceLookup
-import com.github.rodrigotimoteo.mutkt.report.StrykerReportWriter
-import com.github.rodrigotimoteo.mutkt.testing.FakeClassSource
-import com.github.rodrigotimoteo.mutkt.testing.compileKotlin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.nio.file.Files
-import kotlin.time.Duration.Companion.seconds
 
 /** `// mutkt:ignore` comments through the real compiler, generator, report writers and JUnit executor. */
 class LineIgnoreTest {
-    private class Run(
-        val report: MutationReport,
-        val warnings: List<String>,
-        val console: String,
-        val json: String,
-    )
-
-    private fun run(
-        source: String,
-        operators: Set<String> = emptySet(),
-    ): Run {
-        val dir = Files.createTempDirectory("mutkt-ignore")
-        Files.writeString(dir.resolve("Calc.kt"), source)
-        val compiled = compileKotlin(source, inheritClassPath = true, fileName = "Calc.kt")
-        val (tests, production) = compiled.map { ClassFile(it.key, it.value) }.partition { it.name.endsWith("Test") }
-        val lookup = FileSourceLookup(listOf(dir))
-        val console = StringBuilder()
-        val json = StringBuilder()
-        val writer =
-            ConsoleReportWriter(console, lookup).let { first ->
-                val second = StrykerReportWriter(json, StringBuilder(), lookup)
-                object : ReportWriter {
-                    override fun write(report: MutationReport) {
-                        first.write(report)
-                        second.write(report)
-                    }
-                }
-            }
-        val warnings = mutableListOf<String>()
-        val report =
-            JUnitTestExecutor(production, tests, runtimeJars()).use { executor ->
-                RunMutationAnalysis(
-                    FakeClassSource(production),
-                    AsmMutantGenerator(operators, ::error, ::systemClass),
-                    AsmCoverageInstrumenter(PROBE_REGISTRY, ::systemClass),
-                    executor,
-                    writer,
-                    AnalysisConfig(ClassFilters(), TimeoutSetting(60.seconds), parallelism = 2),
-                    sources = lookup,
-                ).run(onWarning = { warnings += it })
-            }
-        dir.toFile().deleteRecursively()
-        return Run(report, warnings, console.toString(), json.toString())
-    }
-
-    private fun Run.lineOf(
+    private fun IgnoreRun.lineOf(
         source: String,
         text: String,
     ) = source.lines().indexOfFirst { text in it } + 1
 
-    private fun Run.resultLines(method: String) =
+    private fun IgnoreRun.resultLines(method: String) =
         report.results.filter { it.mutant.methodName == method }.groupBy(
             { "${it.mutant.operator}" },
             { it.mutant.line },
         )
 
-    private fun Run.ignoredLines(method: String) =
+    private fun IgnoreRun.ignoredLines(method: String) =
         report.ignored.filter { it.mutant.methodName == method }.groupBy(
             { "${it.mutant.operator}" },
             { it.mutant.line },
@@ -147,18 +84,18 @@ class LineIgnoreTest {
                 "mutkt:ignore at Calc.kt:$named matches no mutation site",
                 "mutkt:ignore at Calc.kt:$comment matches no mutation site",
             ),
-            run(STALE).warnings,
+            runIgnorePipeline(STALE).warnings,
         )
         assertEquals(
             listOf("mutkt:ignore at Calc.kt:$comment matches no mutation site"),
-            run(STALE, setOf("arithmetic")).warnings,
+            runIgnorePipeline(STALE, setOf("arithmetic")).warnings,
         )
     }
 
     // The copy's line is the call line (SMAP), so the comment on the call also ignores the inlined function's mutants.
     @Test
     fun `a comment on the call of a project inline function ignores the inlined copy`() {
-        val run = run(INLINE)
+        val run = runIgnorePipeline(INLINE)
         val call = INLINE.lines().indexOfFirst { "fun use" in it } + 1
 
         assertEquals(listOf(call, call), run.report.ignored.map { it.mutant.line })
@@ -171,7 +108,7 @@ class LineIgnoreTest {
         )
     }
 
-    private val main by lazy { run(SOURCE) }
+    private val main by lazy { runIgnorePipeline(SOURCE) }
 
     private companion object {
         val SOURCE =

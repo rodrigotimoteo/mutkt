@@ -56,12 +56,16 @@ private fun parse(
             .filter(String::isNotEmpty)
             .toSet()
     val unknown = names - known
-    require(unknown.isEmpty()) {
-        "mutkt:ignore at $at names unknown operator ${unknown.joinToString { "'$it'" }}; " +
-            "valid operators: ${known.sorted().joinToString { "'$it'" }}"
-    }
+    require(unknown.isEmpty()) { unknownOperators("mutkt:ignore at $at", unknown, known) }
     return LineIgnore(names, inside.substringAfter(':', "").trim().ifEmpty { null })
 }
+
+internal fun unknownOperators(
+    subject: String,
+    unknown: Set<String>,
+    known: Set<String>,
+) = "$subject names unknown operator ${unknown.joinToString { "'$it'" }}; " +
+    "valid operators: ${known.sorted().joinToString { "'$it'" }}"
 
 /** What the comments left of the discovered mutants: [kept], the [ignored] ones and a warning per stale comment. */
 internal data class IgnoreResult(

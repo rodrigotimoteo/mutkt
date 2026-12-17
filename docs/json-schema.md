@@ -20,7 +20,7 @@
 | `mutatorName` | The [operator id](operators.md#reference) |
 | `description` | The change; several mutants of one operator on one line end with `(n of m on this line)` |
 | `location` | The text of the mutant's line (bytecode has no columns) |
-| `status` | `Killed`, `Survived`, `Timeout`, `NoCoverage` or `RuntimeError` (ERROR); `Ignored` for a mutant a [`// mutkt:ignore` comment](operators.md#ignoring-a-line) left out: it was not run, is in none of the counts or the score, and has no `killedBy` or `coveredBy` |
+| `status` | `Killed`, `Survived`, `Timeout`, `NoCoverage` or `RuntimeError` (ERROR); `Ignored` for a mutant a [`// mutkt:ignore` comment](operators.md#ignoring-a-line) or the [exclusion file](operators.md#exclusion-file) left out: it was not run, is in none of the counts or the score, and has no `killedBy` or `coveredBy` |
 | `statusReason` | [Below](#statusreason) |
 | `killedBy` | The first test that failed, in run order |
 | `coveredBy` | The test classes that reached the mutant, absent when it ran every test class. For NO_COVERAGE it is empty, except when those classes reach the mutant but none of their tests started against it (a failed assumption): then it lists them |
@@ -73,7 +73,7 @@ Since 0.7.0 the keys of `files` and `sampledOutByFile` are the path of the sourc
 | KILLED | `Killed by <test> (assertion failed)` or `(threw an exception)`: whether that test failed with an `AssertionError` or any other throwable; the first failing test is also `killedBy`. A kill by a test class that failed discovery reads `Discovering <test class> failed: ...` instead, up to 4096 characters (`Reused: discovering ...` when reused from the history; see the [FAQ](faq.md)) |
 | TIMEOUT | Both deadlines and where the first came from (see [TIMEOUT confirmation](dsl.md#timeout-confirmation)) |
 | ERROR | The cause |
-| Ignored | The reason in the comment, absent when it has none |
+| Ignored | The reason in the comment or the row of the exclusion file, absent when a comment has none |
 
 A survivor's reason reads, for example: `` The boundary of the `<` / `>=` test moved to `<=` / `>`: equal values take the other branch; no test in demo.RangeTest failed. Hint: no test checks the value exactly at the boundary. `` A comparison is named in both forms, its own and its negation, since bytecode cannot tell which one the source wrote: the compiled jump tests the negation of an `if` or `while` condition but the condition itself for a `||` operand or a `do-while`. A mutant has no `replacement`: bytecode knows the line, not the column, so the viewer would place the text over the whole line; the change is in `statusReason` and `description` instead. The `(2 of 3 on this line)` suffix of a `description` counts the mutants of the report, so a site the noise filters or sampling left out is not counted. A return replaced inside a lambda starts its reason with `in a lambda body,`.
 

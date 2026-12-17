@@ -13,7 +13,7 @@ public const val LOG_ONLY_RULE: String = "log-only"
  * and so not in the [score]. [sampledOut] lists the classes sampling left mutants out of, so a class whose sites were
  * all sampled out reads apart from one without sites ([unmutated]); [info] describes the run; [baselineAborted] counts
  * the tests a failed assumption cut short in the baseline; [ignored] lists the mutants `// mutkt:ignore` comments
- * left out, which are in no result and no score.
+ * or the exclusion file left out, which are in no result and no score.
  */
 public data class MutationReport(
     val results: List<MutantResult>,

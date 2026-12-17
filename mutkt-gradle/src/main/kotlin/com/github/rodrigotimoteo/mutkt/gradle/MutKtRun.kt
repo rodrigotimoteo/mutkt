@@ -2,10 +2,12 @@ package com.github.rodrigotimoteo.mutkt.gradle
 
 import com.github.rodrigotimoteo.mutkt.application.AnalysisConfig
 import com.github.rodrigotimoteo.mutkt.application.ClassFilters
+import com.github.rodrigotimoteo.mutkt.application.Exclusion
 import com.github.rodrigotimoteo.mutkt.application.Glob
 import com.github.rodrigotimoteo.mutkt.application.RunMutationAnalysis
 import com.github.rodrigotimoteo.mutkt.application.RunTimings
 import com.github.rodrigotimoteo.mutkt.application.Survivor
+import com.github.rodrigotimoteo.mutkt.application.parseExclusions
 import com.github.rodrigotimoteo.mutkt.application.port.ClassSource
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutionStopped
@@ -185,8 +187,20 @@ private fun MutKtTask.analysisConfig(source: ClassSource): AnalysisConfig {
         timeBudgetMinutes.orNull?.minutes,
         runInfo(),
         replay,
+        exclusions(),
     )
 }
+
+private fun MutKtTask.exclusions(): List<Exclusion> =
+    try {
+        exclusionsFile.orNull
+            ?.asFile
+            ?.takeIf(File::isFile)
+            ?.let { parseExclusions(it.readText()) }
+            .orEmpty()
+    } catch (e: IllegalArgumentException) {
+        throw GradleException(e.message.orEmpty(), e)
+    }
 
 // Each generated class is excluded by its exact name, which escapes '$' like any other literal.
 private fun MutKtTask.classExcludes(source: ClassSource): List<Glob> {

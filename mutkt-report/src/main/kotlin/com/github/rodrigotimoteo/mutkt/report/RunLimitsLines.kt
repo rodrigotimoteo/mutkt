@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.report
 
+import com.github.rodrigotimoteo.mutkt.domain.IgnoreSource
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
 import com.github.rodrigotimoteo.mutkt.domain.Sample
 import com.github.rodrigotimoteo.mutkt.domain.TimeBudget
@@ -31,10 +32,22 @@ internal fun budgetLine(
         "mutants evaluated"
 }
 
-internal fun ignoredByComment(report: MutationReport): String? =
-    report.ignored.size
-        .takeIf { it > 0 }
-        ?.let { "Ignored by comment: $it" }
+// One mechanism reads `Ignored by comment: 3`; several split the count, so none is mistaken for the total.
+internal fun ignoredLine(report: MutationReport): String? {
+    val counts = report.ignored.groupingBy { it.source }.eachCount()
+    val by = IgnoreSource.entries.mapNotNull { source -> counts[source]?.let { source.label() to it } }
+    return when (by.size) {
+        0 -> null
+        1 -> "Ignored by ${by.single().first}: ${by.single().second}"
+        else -> "Ignored: " + by.joinToString { (label, count) -> "$count by $label" }
+    }
+}
+
+private fun IgnoreSource.label() =
+    when (this) {
+        IgnoreSource.COMMENT -> "comment"
+        IgnoreSource.EXCLUSION_FILE -> "exclusion file"
+    }
 
 // What makes the score one of a part of the mutants.
 internal fun partialLines(report: MutationReport): List<String> =

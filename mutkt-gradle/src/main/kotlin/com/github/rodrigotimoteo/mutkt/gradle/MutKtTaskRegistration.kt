@@ -1,5 +1,6 @@
 package com.github.rodrigotimoteo.mutkt.gradle
 
+import com.github.rodrigotimoteo.mutkt.application.EXCLUSIONS_FILE
 import org.gradle.api.Project
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.provider.Provider
@@ -98,22 +99,27 @@ private fun <T : MutKtTask> Project.configureMutkt(
     task.failBelowScore.set(extension.failBelowScore)
     task.since.set(extension.since)
     task.onlyMutants.set(providers.gradleProperty(REPLAY_PROPERTY))
-    task.projectDirectory.set(layout.projectDirectory)
     // What changed is in git, not in the task's inputs.
     val since = task.since
     task.outputs.upToDateWhen { !since.isPresent }
     task.consoleReport.set(extension.reports.console)
+    setPaths(task)
     task.readTestSettings(test)
     // What the tests need (generated resources, a local repository) is built first; Test tasks among the
     // declared dependencies would run tests, which mutkt replaces.
     task.dependsOn(test.map { tests -> listOf(tests.inputs.files, withoutTestTasks(tests.dependsOn)) })
     task.historyFile.set(extension.historyFile)
+    task.githubAnnotations.set(providers.environmentVariable("GITHUB_ACTIONS").map { it == "true" }.orElse(false))
+}
+
+private fun Project.setPaths(task: MutKtTask) {
+    task.projectDirectory.set(layout.projectDirectory)
+    task.exclusionsFile.set(layout.projectDirectory.file(EXCLUSIONS_FILE))
     task.generatedSourcesDir.set(layout.buildDirectory.dir("generated"))
     task.reportsDir.set(layout.buildDirectory.dir("reports/mutkt"))
     task.repositoryRoot.set(
         providers.environmentVariable("GITHUB_WORKSPACE").orElse(layout.projectDirectory.asFile.absolutePath),
     )
-    task.githubAnnotations.set(providers.environmentVariable("GITHUB_ACTIONS").map { it == "true" }.orElse(false))
 }
 
 // Reading Test.taskDependencies from the build logic is not allowed with isolated projects, so what it holds is

@@ -161,6 +161,12 @@ public abstract class MutKtTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     public abstract val survivorBaseline: RegularFileProperty
 
+    /** The project's `mutkt-exclusions.txt`, optional; a missing file is tracked, so adding it reruns the task. */
+    @get:InputFiles
+    @get:Optional
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    public abstract val exclusionsFile: RegularFileProperty
+
     /** Set on `mutktUpdateBaseline` only: receives this run's survivors as the new baseline. */
     @get:OutputFile
     @get:Optional

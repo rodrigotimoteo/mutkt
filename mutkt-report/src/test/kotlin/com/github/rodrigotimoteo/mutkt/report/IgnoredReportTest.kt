@@ -1,6 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.report
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.github.rodrigotimoteo.mutkt.domain.IgnoreSource
 import com.github.rodrigotimoteo.mutkt.domain.IgnoredMutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantStatus
 import com.github.rodrigotimoteo.mutkt.domain.MutationReport
@@ -28,6 +29,32 @@ class IgnoredReportTest : ConsoleReportTestBase() {
         val markdown = StringBuilder().also { MarkdownReportWriter(it, FakeSourceLookup()).write(report) }.toString()
         assertTrue("\nIgnored by comment: 2\n" in markdown, markdown)
         assertFalse("Ignored by comment" in render(MutationReport(listOf(kept))))
+    }
+
+    @Test
+    fun `the count names each mechanism that ignored some, and only those`() {
+        val filed =
+            IgnoredMutant(result(MutantStatus.SURVIVED, line = 7).mutant, "generated", IgnoreSource.EXCLUSION_FILE)
+        val both = MutationReport(listOf(kept), ignored = listOf(withReason, bare, filed))
+        val markdown = StringBuilder().also { MarkdownReportWriter(it, FakeSourceLookup()).write(both) }.toString()
+
+        assertTrue("\nIgnored: 2 by comment, 1 by exclusion file\n" in render(both), render(both))
+        assertTrue("\nIgnored: 2 by comment, 1 by exclusion file\n" in markdown, markdown)
+        assertTrue("\nIgnored by exclusion file: 1\n" in render(MutationReport(listOf(kept), ignored = listOf(filed))))
+    }
+
+    @Test
+    fun `the JSON statusReason of an excluded mutant is the row's reason`() {
+        val filed =
+            IgnoredMutant(result(MutantStatus.SURVIVED, line = 7).mutant, "generated", IgnoreSource.EXCLUSION_FILE)
+        val text = json(MutationReport(listOf(kept), ignored = listOf(filed)))
+        val ignored =
+            ObjectMapper().readTree(text).get("files").flatMap { it.get("mutants") }.single {
+                it.get("status").asText() ==
+                    "Ignored"
+            }
+
+        assertEquals("generated", ignored.get("statusReason").asText())
     }
 
     @Test

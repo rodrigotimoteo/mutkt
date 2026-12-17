@@ -29,7 +29,7 @@ public class MarkdownReportWriter(
     private fun head(report: MutationReport): String {
         val notes = scoreNotes(report)
         val suffix = if (notes.isEmpty()) "" else " (${notes.joinToString("; ")})"
-        val lines = listOfNotNull(noise(report), ignoredByComment(report)) + partialLines(report)
+        val lines = listOfNotNull(noise(report), ignoredLine(report)) + partialLines(report)
         val after = lines.joinToString("") { "\n$it\n" }
         val run = listOfNotNull(runLine(report), unmatchedLine(report)).joinToString("") { "$it\n\n" }
         return "## MutKt mutation report\n\n${run}Score: **${percent(report.score)}**$suffix\n$after"
