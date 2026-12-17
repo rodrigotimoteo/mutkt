@@ -57,4 +57,5 @@ internal fun partialLines(report: MutationReport): List<String> =
         sampledOutLine(report),
         report.budget?.takeIf { it.notEvaluated > 0 }?.let { budgetLine(report, it) },
         report.since?.let { "Classes not changed since $it: ${report.notChanged}" },
+        report.outsideChangedLines?.takeIf { it > 0 }?.let { "Left out by since (lines): $it" },
     )

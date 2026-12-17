@@ -39,7 +39,8 @@ On this page: [Settings](#settings), [Class selection](#class-globs), [Test sele
 | `includeTests` | List<String> | empty (all) | Test class globs to run, as in `targetClasses` (see [Test classes](#test-classes)); they narrow what the `test` task's `filter` selects |
 | `excludeTests` | List<String> | empty | Test class globs never run; they win over `includeTests` |
 | `historyFile` | RegularFile | `build/mutkt/history.json` | Where results are kept between runs; a mutant whose code, covering tests and reached classes did not change keeps its result without running (see [Result history](#result-history)) |
-| `since` | String | unset (all classes); `-Pmutkt.since=<ref>` when that property is set | A git ref (`origin/master`): only classes whose source file changed since it, uncommitted changes included, are mutated (see [Changed classes only](#changed-classes-only)) |
+| `since` | String | unset (all classes); `-Pmutkt.since=<ref>` when that property is set | A git ref (`origin/master`): only what changed since it, uncommitted changes included, is mutated; `sinceScope` says whether that is the changed lines or the whole changed classes (see [Changed classes only](#changed-classes-only)) |
+| `sinceScope` | String | `lines` | With `since`: `lines` mutates only the mutants on added or modified lines, `classes` every mutant of a class whose source file changed. **Since 0.8.0 `since` runs `lines` by default**; set `classes` for the earlier behavior. Setting it without `since` fails |
 | `testTask` | String | `test` (Android: the `variant`'s unit-test task, `testDebugUnitTest`; Kotlin Multiplatform: the `target`'s, `jvmTest`) | The Test task of this project whose JVM arguments, system properties, working directory, Java launcher, classpath, test classes, test `filter` and `include`/`exclude` patterns the mutants' test runs use (see [Test task](#test-task)); a name that is not a Test task of the project fails the build with the names of those that are |
 | `variant` | String | the only variant of the `debug` build type (`debug` without flavors) | Android only: the variant whose classes are mutated and whose unit tests run against the mutants (`freeDebug` in a flavored build). Unset in a build with several debug variants, or naming a variant that does not exist or has no unit tests, it fails the build with the variants that have unit tests and the `mutkt { variant = "..." }` line to set. A variant picked this way is named in the console (`MutKt tests variant freeDebug, the only debug variant`). AGP 9 gives unit tests to the tested build type only, so `release` needs `android.onlyEnableUnitTestForTheTestedBuildType=false` in `gradle.properties` |
 | `target` | String | the only JVM target | Kotlin Multiplatform only: the JVM target whose main classes are mutated and whose `<target>Test` task runs against the mutants ([kmp.md](kmp.md)); a build with several JVM targets and no `target`, a name that is not a JVM target, or no JVM target at all fails with the names of the targets |
@@ -360,23 +361,31 @@ mutkt {
 
 ### Changed classes only
 
-`since` limits a run to the classes whose source file changed against a git ref, so a pull request job mutates what the pull request touches:
+`since` limits a run to what changed against a git ref, so a pull request job mutates what the pull request touches. By default (`sinceScope = "lines"`) that is the mutants on the lines the change added or modified; `sinceScope = "classes"` mutates every mutant of each class whose source file changed, which is what `since` did before 0.8.0:
 
 ```kotlin
 mutkt { since = "origin/master" }
+```
+
+```kotlin
+mutkt {
+    since = "origin/master"
+    sinceScope = "classes" // the whole class of each changed file
+}
 ```
 
 ```bash
 ./gradlew mutkt -Pmutkt.since=origin/master
 ```
 
-The DSL value wins over the property when both are set.
+The DSL value wins over the property when both are set. `sinceScope` has no Gradle property.
 
 - **What changed.** The files in `git diff --name-only <ref>...HEAD` (this branch's commits since its merge base with the ref), plus staged, modified and untracked files. Git runs in the project directory when the task executes, so the configuration cache holds no git state, and a task with `since` is never up to date.
-- **Which classes.** A class is changed when the file it was compiled from is: the file is found as the survivor snippets find it (see [Reports](#reports)), so a Kotlin file outside its package directory or an `@file:JvmName` facade maps too. A class with no project source file (a copy kotlinc regenerated for an inline function, or no `SourceFile` attribute) is out of scope. A change in a test file or in a class's dependency does not select it.
+- **Which lines (`lines`, the default).** After the classes are chosen as below, a mutant runs only when its line is an added or modified line of the new version of its file, taken from `git diff -U0` against the merge base of the ref and `HEAD`, so staged and unstaged edits count and a branch's commits count from where it left the ref. A file git sees as new or untracked has all its lines changed (an untracked file counts only the lines it has); a deleted line selects nothing (the lines around it are not changed); a pure rename or a binary file has no changed line, so its mutants do not run; a rename with edits counts its edited lines. A mutant with no line or source file (a class without debug info) cannot be placed and is left out. The summary and the Markdown report count what was left out, `Left out by since (lines): 12`, next to the class count (only when above 0); those mutants are in no result, score or count of ignored mutants. A mutant carries the line the compiler attributes its code to, usually the first line of its statement, so editing only a continuation line of a multi-line statement selects nothing: edit the first line or use `sinceScope = "classes"`. A mutant of a project inline function is located like a survivor: at its own line when the function is declared in the same file as the call, otherwise in the caller's file at the line of the call (a copy whose call line cannot be read has no line and is left out). So a changed inline function in another file does not select its call sites unless the call line itself changed; `classes` does not select them either, since a class is changed only by its own file. A [replay](#replaying-mutants) by id ignores `since` and `sinceScope` and does not check them.
+- **Which classes.** A class is changed when the file it was compiled from is: the file is found as the survivor snippets find it (see [Reports](#reports)), so a Kotlin file outside its package directory or an `@file:JvmName` facade maps too. A class with no project source file (a copy kotlinc regenerated for an inline function, or no `SourceFile` attribute) is out of scope. A change in a test file or in a class's dependency does not select it. A run where the changed files hold no mutant on a changed line analyses nothing, without the `none ... produced a mutant` warning.
 - **The rest.** Classes left out are not mutated and not in the report's mutants, `unmutated` list or score. The summary counts them, `Classes not changed since origin/master: 41`. `targetClasses`, `excludedClasses` and `excludedMethods` still apply first. The baseline still runs the whole test suite once, and a run where nothing changed analyses nothing and still writes the reports.
 - **History.** `since` is not part of the history's fingerprint: a mutant that was not run keeps its stored result, and one that runs is reused or stored by the usual key, so results are shared between full and change-scoped runs. The keys a change-scoped run stores can differ from a full run's (fewer classes are probed), so the next full run may rerun some of them.
-- **Failures.** One message and no analysis when git cannot start (`since needs git on the PATH`), the project is not in a repository (`since = 'origin/master' needs the project to be in a git repository`), the ref is not a commit (`... is not a commit of this repository (fetch it in a shallow clone)`) or has no merge base with `HEAD`. When git wrote an error, the message ends with it (`; git says: fatal: detected dubious ownership in repository at '...'`). A shallow CI checkout needs `fetch-depth: 0` or the ref fetched.
+- **Failures.** `sinceScope` other than `lines` or `classes` fails with `sinceScope must be 'lines' or 'classes', not 'x'`, and `sinceScope` without `since` with `sinceScope needs since: set it to a git ref`. One message and no analysis when git cannot start (`since needs git on the PATH`), the project is not in a repository (`since = 'origin/master' needs the project to be in a git repository`), the ref is not a commit (`... is not a commit of this repository (fetch it in a shallow clone)`) or has no merge base with `HEAD`. When git wrote an error, the message ends with it (`; git says: fatal: detected dubious ownership in repository at '...'`). A shallow CI checkout needs `fetch-depth: 0` or the ref fetched.
 
 For CI, see [getting-started.md](getting-started.md#mutate-only-what-a-pull-request-changes).
 

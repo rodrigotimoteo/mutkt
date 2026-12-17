@@ -19,7 +19,7 @@ import com.github.rodrigotimoteo.mutkt.domain.UnmutatedClass
 /**
  * What a run analyses: the target classes, their mutants and what the cap, `since`, sampling, `// mutkt:ignore`
  * comments, the exclusion file and `@Generated` sources ([ignored], with a warning per stale one in [warnings])
- * left out.
+ * left out. [outsideLines] holds the mutants of the targets off the changed lines; null unless `since` selects lines.
  */
 internal data class Scope(
     val targets: List<ClassFile>,
@@ -30,11 +30,15 @@ internal data class Scope(
     val sampledOut: List<SampledOutClass> = emptyList(),
     val ignored: List<IgnoredMutant> = emptyList(),
     val warnings: List<String> = emptyList(),
+    val outsideLines: List<Mutant>? = null,
 ) {
-    // Sites exist for these, so a class sampling or a comment emptied is not one without sites.
+    // The changed lines left every site out, which the report's count says; the classes are not to blame.
+    fun emptiedByLines(): Boolean = !outsideLines.isNullOrEmpty()
+
+    // Sites exist for these, so a class sampling, a comment or the changed lines emptied is not one without sites.
     fun classesWithSites(): Set<String> =
         mutants.mapTo(HashSet()) { it.className } + sampledOut.map { it.className } +
-            ignored.map { it.mutant.className }
+            ignored.map { it.mutant.className } + outsideLines.orEmpty().map { it.className }
 
     companion object {
         // Discovered first: the generator knows a class's source file only afterwards.
@@ -47,17 +51,19 @@ internal data class Scope(
             val filters = config.filters
             val accepted = classes.filter { filters.acceptsClass(it.name) }
             val discovered = generator.discover(classes, accepted)
-            val matching = discovered.filter { filters.acceptsMethod(it.className, it.methodName) }
+            val accepting = discovered.filter { filters.acceptsMethod(it.className, it.methodName) }
             // Named mutants win over comments: replaying one runs it.
-            if (config.onlyMutants.isNotEmpty()) return replay(accepted, matching, config.onlyMutants)
+            if (config.onlyMutants.isNotEmpty()) return replay(accepted, accepting, config.onlyMutants)
             val targets = config.since?.select(accepted, generator::sourceFile) ?: accepted
+            val inScope = targets.mapTo(HashSet()) { it.name }
+            // Before the ignores, so only a mutant on a changed line counts as ignored.
+            val (matching, outside) = config.since?.onChangedLines(accepting, inScope) ?: (accepting to emptyList())
             val texts = sources?.let { textsOf(targets, generator, it) }.orEmpty()
             val unignored =
                 withoutIgnored(matching, discovered, texts, generator)
                     .excluding(config.exclusions, discovered, targets, classes, generator)
                     .withoutGenerated(targets, texts)
             val eligible = unignored.kept
-            val inScope = targets.mapTo(HashSet()) { it.name }
             val (capped, omitted) = filters.limit(eligible.filter { it.className in inScope })
             val (mutants, leftOut) = capped.sample(config.sampleRatio)
             val sample = config.sampleRatio?.takeIf { leftOut > 0 }?.let { Sample(it, leftOut) }
@@ -72,6 +78,7 @@ internal data class Scope(
                 sampledOut(dropped),
                 unignored.ignored,
                 unignored.warnings,
+                outside.takeIf { config.since?.byLines == true },
             )
         }
 
@@ -118,6 +125,7 @@ internal data class RunExtras(
     val info: RunInfo = RunInfo(),
     val baselineAborted: Int = 0,
     val ignored: List<IgnoredMutant> = emptyList(),
+    val outsideLines: Int? = null,
 ) {
     fun after(baseline: GreenBaseline) = copy(baselineAborted = baseline.aborted.values.sum())
 
@@ -145,6 +153,7 @@ internal data class RunExtras(
         info,
         baselineAborted,
         ignored,
+        outsideLines,
     ).also(writer::write)
 }
 
@@ -160,4 +169,5 @@ internal fun Scope.extras(
     sampledOut,
     config.describe(classes),
     ignored = ignored,
+    outsideLines = outsideLines?.size,
 )

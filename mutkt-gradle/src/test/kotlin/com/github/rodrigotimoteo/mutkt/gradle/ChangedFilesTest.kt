@@ -36,8 +36,8 @@ class ChangedFilesTest {
     ) = git(
         "rev-parse --show-toplevel" to "$root\n",
         "rev-parse --verify --quiet origin/master^{commit}" to "abc\n",
-        "diff --name-only -z origin/master...HEAD" to committed,
-        "diff --name-only -z HEAD" to uncommitted,
+        "diff --no-relative --name-only -z origin/master...HEAD" to committed,
+        "diff --no-relative --name-only -z HEAD" to uncommitted,
         "ls-files --others --exclude-standard --full-name -z -- :/" to untracked,
     )
 

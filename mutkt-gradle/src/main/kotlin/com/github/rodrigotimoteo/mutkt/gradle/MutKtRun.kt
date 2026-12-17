@@ -34,6 +34,10 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 import kotlin.time.measureTimedValue
 
+/** The files of the reports directory a run writes, besides the timings and baseline failures. */
+internal val REPORT_FILES =
+    listOf("mutkt.txt", "mutation-report.json", "mutation-report.html", "mutation-report.sarif", "mutation-report.md")
+
 internal fun MutKtTask.runAnalysis(): AnalysisResult {
     checkTestJava()
     checkRunLimits(this)
@@ -182,7 +186,7 @@ private fun MutKtTask.analysisConfig(source: ClassSource): AnalysisConfig {
         ),
         timeoutSetting(),
         threads.orNull ?: Runtime.getRuntime().availableProcessors(),
-        if (replay.isEmpty()) sinceScope() else null,
+        if (replay.isEmpty()) sinceChanges() else null,
         sampleRatio().takeIf { replay.isEmpty() },
         timeBudgetMinutes.orNull?.minutes,
         runInfo(),

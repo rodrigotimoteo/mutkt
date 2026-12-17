@@ -106,6 +106,12 @@ public abstract class MutKtExtension {
      */
     public abstract val since: Property<String>
 
+    /**
+     * What [since] selects: `lines` (the default) only the mutants on lines that changed, `classes` every mutant of a
+     * class whose source file changed. Setting it without [since] fails.
+     */
+    public abstract val sinceScope: Property<String>
+
     /** Where the results are kept between runs, so mutants whose code and tests did not change are not run again. */
     public abstract val historyFile: RegularFileProperty
 

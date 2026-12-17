@@ -98,6 +98,7 @@ private fun <T : MutKtTask> Project.configureMutkt(
     task.excludeTests.set(extension.excludeTests)
     task.failBelowScore.set(extension.failBelowScore)
     task.since.set(extension.since)
+    task.sinceScope.set(extension.sinceScope)
     task.onlyMutants.set(providers.gradleProperty(REPLAY_PROPERTY))
     // What changed is in git, not in the task's inputs.
     val since = task.since

@@ -42,7 +42,7 @@ To post the survivors as a pull request comment, add `pull-requests: write` to t
 
 **Since 0.7.0** (not in 0.6.1).
 
-`mutkt -Pmutkt.since=origin/master` (or `since = "origin/master"` in the `mutkt { }` block) mutates only the classes whose source file changed against that git ref, uncommitted changes included, so a pull request job costs what the pull request touches ([dsl.md](dsl.md#changed-classes-only)). The checkout needs the ref and the history up to the merge base:
+`mutkt -Pmutkt.since=origin/master` (or `since = "origin/master"` in the `mutkt { }` block) mutates only the mutants on the lines that changed against that git ref, uncommitted changes included, so a pull request job costs what the pull request touches. Since 0.8.0 this is the default (`sinceScope = "lines"`); `sinceScope = "classes"` mutates every mutant of each changed class, as 0.7.0 did ([dsl.md](dsl.md#changed-classes-only)). The checkout needs the ref and the history up to the merge base:
 
 ```yaml
 - uses: actions/checkout@v4

@@ -137,6 +137,11 @@ public abstract class MutKtTask : DefaultTask() {
     @get:Optional
     public abstract val since: Property<String>
 
+    /** See [MutKtExtension.sinceScope]. */
+    @get:Input
+    @get:Optional
+    public abstract val sinceScope: Property<String>
+
     /** The `mutkt.mutants` Gradle property: the comma-separated ids of the only mutants to run. */
     @get:Input
     @get:Optional
@@ -259,15 +264,7 @@ public abstract class MutKtTask : DefaultTask() {
         val baselineFile = survivorBaseline.orNull?.asFile?.takeIf { failOnNewSurvivors.get() && !replay }
         val accepted = baselineFile?.let { it.path to readSurvivorBaseline(it) }
         val dir = reportsDir.get().asFile.also(File::mkdirs)
-        val names =
-            listOf(
-                "mutkt.txt",
-                "mutation-report.json",
-                "mutation-report.html",
-                "mutation-report.sarif",
-                "mutation-report.md",
-            )
-        val reports = names.map { File(dir, it) }
+        val reports = REPORT_FILES.map { File(dir, it) }
         // A run that fails before writing (a red baseline) must not leave the last run's reports looking current.
         reports.forEach(File::delete)
         File(dir, BASELINE_FAILURES).delete()
