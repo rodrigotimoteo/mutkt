@@ -10,6 +10,11 @@ private const val MAX_CAUSE = 200
 
 private const val OUTPUT_MARKER = ". Last output:"
 
+private const val STDERR_MARKER = ". Last stderr:"
+
+// The executor caps its block at 2048 characters after a space; this bounds a message from any other source.
+private const val MAX_STDERR = 2048 + 1
+
 internal fun List<Keyed>.withBaselineAborts(baseline: GreenBaseline) =
     map { it.copy(result = it.result.withBaselineAborts(baseline)) }
 
@@ -41,10 +46,14 @@ internal fun cause(text: String): String? =
     text
         .lineSequence()
         .firstOrNull { it.isNotBlank() }
-        // The output tail of a crashed child is long and may hold paths; the exit state before it is the cause.
+        // The output tail of a crashed child is long and may hold paths; the exit state before it is the cause. The
+        // child's last stderr lines, already bounded by the executor, follow it whole: their tail names the failure.
         ?.substringBefore(OUTPUT_MARKER)
-        ?.trim()
-        ?.take(MAX_CAUSE)
+        ?.let { line ->
+            val head = line.substringBefore(STDERR_MARKER).trim().take(MAX_CAUSE)
+            val stderr = line.substringAfter(STDERR_MARKER, "").take(MAX_STDERR)
+            if (stderr.isEmpty()) head else "$head$STDERR_MARKER$stderr".trimEnd()
+        }
 
 // Tests of the suite reached a mutant only left-out classes reach, so it is not uncovered, just untested in this run.
 internal fun untested(

@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.junit
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
@@ -72,13 +73,122 @@ class ForkedChildFailureTest {
         assertEquals(Outcome.LoadError("the test JVM ran out of memory"), outcome)
     }
 
+    @Test
+    fun `the child's own throwable reaches the reason of an exit code 3`() {
+        val error = assertThrows<IllegalStateException> { pool().run(mutantOf(), mutantBytes(), 60.seconds) }
+        assertTrue(
+            ". Last stderr: " in
+                error.message
+                    .orEmpty()
+                    .lineSequence()
+                    .first(),
+            error.message,
+        )
+        val block = stderrBlock(error.message.orEmpty())
+        assertTrue("session listener failed" in block, error.message)
+        assertFalse(" at " in block || "\tat " in block, block)
+    }
+
+    @Test
+    fun `control characters and stack frames are dropped from the stderr lines`() {
+        val block =
+            stderrBlock(
+                haltMessage(
+                    "System.err.println(\"\\u001b[31mred\\u001b[0m\\r\"); " +
+                        "System.err.println(\"\\tat A.b(A.java:1)\"); System.err.println(\"  ... 3 more\")",
+                ),
+            )
+        assertEquals("[31mred[0m", block)
+    }
+
+    // The idle child's stderr from earlier mutants says nothing about the one that kills it.
+    @Test
+    fun `a reused child shows only the stderr of its last run`() {
+        val pool = pool(PLAIN_CALC_TEST)
+        val noisy =
+            mutantBytes(
+                "class Calc { fun add(a: Int, b: Int): Int { System.err.println(\"stale-line\"); return a + b } }",
+            )
+        assertEquals(Outcome.Survived, pool.run(mutantOf(), noisy, 60.seconds))
+        val halt =
+            mutantBytes("class Calc { fun add(a: Int, b: Int): Int { Runtime.getRuntime().halt(200); return 0 } }")
+        val message = assertThrows<IllegalStateException> { pool.run(mutantOf(), halt, 60.seconds) }.message.orEmpty()
+        assertEquals(1, pool.startedChildren)
+        assertFalse("stale-line" in message.lineSequence().first().substringBefore(". Last output:"), message)
+    }
+
+    @Test
+    fun `the last stderr lines end the reason on one line, stdout stays out`() {
+        val message =
+            haltMessage("println(\"stdout-only\"); System.err.println(\"boom-1\"); System.err.println(\"boom-2\")")
+        assertTrue(
+            message.lineSequence().first().contains(
+                "(killed by signal 72) while running a mutant. Last stderr: boom-1 | boom-2. Last output:",
+            ),
+            message,
+        )
+        assertFalse("stdout-only" in stderrBlock(message), message)
+    }
+
+    @Test
+    fun `more than 20 stderr lines are cut from the front`() {
+        val block = stderrBlock(haltMessage("repeat(30) { System.err.println(\"line-\" + it) }"))
+        assertEquals((10..29).joinToString(" | ") { "line-$it" }, block)
+    }
+
+    @Test
+    fun `more than 2 KB of stderr is cut from the front`() {
+        val block = stderrBlock(haltMessage("System.err.println(\"x\".repeat(5000) + \"-end\")"))
+        assertTrue(block.length <= 2048 && block.endsWith("x-end"), block)
+    }
+
+    @Test
+    fun `an empty stderr leaves the reason as it was`() {
+        val message = haltMessage("")
+        assertTrue(
+            message.lineSequence().first().startsWith(
+                "Forked test JVM failed (killed by signal 72) while running a mutant. Last output:",
+            ),
+            message,
+        )
+    }
+
+    // A pipe nobody drains blocks the child at about 64 KB.
+    @Test
+    fun `a child that floods stderr is not blocked`() {
+        val test =
+            "class CalcTest { @Test fun adds() { repeat(200) { System.err.println(\"e\".repeat(100_000)) }; " +
+                "assertEquals(5, Calc().add(2, 3)) } }"
+        assertEquals(Outcome.Survived, pool(test).run(mutantOf(), mutantBytes(CALC), 60.seconds))
+    }
+
+    // Halting past 128 reads as a signal: an ERROR, with only what the child wrote before it.
+    private fun haltMessage(before: String): String {
+        val halt =
+            mutantBytes(
+                "class Calc { fun add(a: Int, b: Int): Int { $before; Runtime.getRuntime().halt(200); return 0 } }",
+            )
+        return assertThrows<IllegalStateException> {
+            pool(
+                PLAIN_CALC_TEST,
+            ).run(mutantOf(), halt, 60.seconds)
+        }.message.orEmpty()
+    }
+
+    private fun stderrBlock(message: String) =
+        message
+            .lineSequence()
+            .first()
+            .substringAfter(". Last stderr: ")
+            .substringBefore(". Last output:")
+
     // The first line, before the output tail, is what an ERROR's statusReason shows.
     private fun assertFirstLineNames(
         error: IllegalStateException,
         expected: String,
     ) {
         val message = error.message.orEmpty()
-        assertTrue(message.lineSequence().first().startsWith("$expected. Last output:"), message)
+        assertTrue(message.lineSequence().first().startsWith("$expected. Last "), message)
     }
 
     private companion object {

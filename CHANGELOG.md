@@ -17,6 +17,7 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Changed
 
+- An ERROR for a test JVM that ended abnormally now ends with the last lines of that JVM's stderr, so the cause of an exit code 3 shows in the report ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
 - `since` now mutates by default only the mutants on added or modified lines instead of every mutant of a changed class, and `sinceScope = "classes"` restores the earlier behavior ([dsl](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/dsl.md#changed-classes-only)).
 
 ## [0.7.0] - 2026-12-15

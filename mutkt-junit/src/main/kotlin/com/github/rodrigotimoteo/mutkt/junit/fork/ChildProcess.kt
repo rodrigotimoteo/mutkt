@@ -11,6 +11,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
 
 private const val OUTPUT_TAIL_BYTES = 4096
+private const val STDERR_TAIL_BYTES = 2048
 private const val READY_WAIT_MILLIS = 60_000L
 private const val EXIT_WAIT_MILLIS = 2_000L
 private const val KILL_WAIT_MILLIS = 5_000L
@@ -30,9 +31,18 @@ internal class ChildProcess private constructor(
     private val channel: FrameChannel,
     private val tmpDir: Path?,
 ) : Closeable {
-    // Stdout and stderr, merged.
+    // Stdout and stderr, merged (interleaved by read-sized chunk); stderr alone for the reason, since a test's stdout
+    // says nothing about a crash. That one starts over with each request, so a reused child shows only its last run.
     private val lastOutput = OutputTail(OUTPUT_TAIL_BYTES)
-    private val outputDrain = thread(isDaemon = true, name = "mutkt-fork-output") { drainOutput() }
+    private val lastStderr = OutputTail(STDERR_TAIL_BYTES)
+    private val drains =
+        listOf(
+            thread(isDaemon = true, name = "mutkt-fork-output") { process.inputStream.drainInto(lastOutput) },
+            thread(
+                isDaemon = true,
+                name = "mutkt-fork-stderr",
+            ) { process.errorStream.drainInto(lastOutput, lastStderr) },
+        )
 
     init {
         // A child that exits before it connects must not leave the channel waiting for it.
@@ -64,6 +74,7 @@ internal class ChildProcess private constructor(
         prepareMillis: Long,
     ): ForkReply.Result =
         try {
+            lastStderr.clear()
             channel.send(request)
             // A mutant or test class that cannot link answers Result without a Started.
             val first =
@@ -151,19 +162,7 @@ internal class ChildProcess private constructor(
     override fun close() {
         channel.close()
         closeQuietly(process.inputStream)
-    }
-
-    private fun drainOutput() {
-        val buffer = ByteArray(OUTPUT_TAIL_BYTES)
-        try {
-            while (true) {
-                val read = process.inputStream.read(buffer)
-                if (read < 0) return
-                lastOutput.append(buffer, read)
-            }
-        } catch (_: IOException) {
-            // Stream closed by kill().
-        }
+        closeQuietly(process.errorStream)
     }
 
     // [exitCode] null: the child was still running and is now killed.
@@ -180,8 +179,9 @@ internal class ChildProcess private constructor(
             }
         // A protocol error says what the child sent; an I/O error only that the channel ended.
         val detail = if (cause is ForkProtocolException) ": ${cause.message}" else ""
+        val stderr = lastStderr.stderrBlock()?.let { ". Last stderr: $it" }.orEmpty()
         return IllegalStateException(
-            "Forked test JVM failed ($state) while $context$detail. Last output: ${lastOutput.shown()}",
+            "Forked test JVM failed ($state) while $context$detail$stderr. Last output: ${lastOutput.shown()}",
             cause,
         )
     }
@@ -191,7 +191,7 @@ internal class ChildProcess private constructor(
     private fun awaitExit(): Int? {
         val exited = process.waitFor(EXIT_WAIT_MILLIS, TimeUnit.MILLISECONDS)
         if (!exited) process.destroyTree()
-        outputDrain.join(EXIT_WAIT_MILLIS)
+        drains.forEach { it.join(EXIT_WAIT_MILLIS) }
         close()
         return if (exited) process.exitValue() else null
     }
@@ -246,8 +246,8 @@ internal class ChildProcess private constructor(
             var spawned = false
             try {
                 val opened = FrameChannel(token).also { channel = it }
-                // Stdout joins stderr as plain output; stdin ends at once, as under Gradle's test task.
-                val builder = ProcessBuilder(command + opened.address).redirectErrorStream(true)
+                // Stdin ends at once, as under Gradle's test task.
+                val builder = ProcessBuilder(command + opened.address)
                 builder.environment().putAll(environment)
                 builder.directory(workingDir?.toFile())
                 val started = builder.start().also { process = it }

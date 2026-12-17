@@ -13,6 +13,8 @@ MutKt defines no exit codes of its own: a failed task fails the build, and Gradl
 | A signal (code above 128, such as 137) | ERROR `killed by signal <n>` |
 | `OutOfMemoryError` (0.7.0) | ERROR `the test JVM ran out of memory` |
 
+An ERROR for a child that ended abnormally (an exit code 3, a signal, a child that fails to start) ends with `. Last stderr: <line> | <line> | ...`: the last 20 lines the child wrote to stderr since the mutant started, without stack frames (`\tat ...`, `... n more`) or control characters, at most 2048 characters with the oldest cut first, joined with ` | ` so the report keeps it on one line. Nothing is added when the child wrote nothing to stderr, and a test's stdout is never included. The child's stderr may hold whatever the tests print there, such as paths.
+
 An `OutOfMemoryError` reads the same before or after the tests start (0.7.0); a child that served earlier mutants runs that mutant once more on a fresh one first. A Test task's `-XX:+ExitOnOutOfMemoryError` and `-XX:+CrashOnOutOfMemoryError` are turned off in child JVMs (0.7.0), since either ends the JVM before MutKt sees the error.
 
 `-XX:OnOutOfMemoryError=<cmd>` stays in place: the child runs the command at its first `OutOfMemoryError`, even one a test catches. A command that kills the JVM, such as `kill -9 %p`, reads as ERROR `killed by signal <n>`; remove the flag from the Test task for MutKt runs to get the results above.
