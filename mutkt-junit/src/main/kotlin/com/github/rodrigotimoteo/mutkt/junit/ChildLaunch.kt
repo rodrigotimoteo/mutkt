@@ -22,8 +22,11 @@ internal fun mainArgs(
     )
 
 // CDS warnings (JDK 21 warns that a custom system loader disables part of the archive) are only noise.
+// Soft references are cleared at the first collection after their last use, so a cache that only holds an earlier run's
+// loader softly (kotlin-reflect's KClass cache) does not make the child look dirty (EarlierLoaders). This goes before
+// the build's arguments, where the last of two settings wins: a build that sets its own policy keeps it.
 internal fun jvmLogArgs(jvmArgs: List<String>): List<String> =
-    listOf("-Xlog:disable", "-Xlog:all=warning,cds=off:stderr") + jvmArgs
+    listOf("-Xlog:disable", "-Xlog:all=warning,cds=off:stderr", "-XX:SoftRefLRUPolicyMSPerMB=0") + jvmArgs
 
 // Either flag ends the JVM at the first OutOfMemoryError, before the child can report it: a mutant's run would read as
 // a kill. They go after the build's arguments, so they win, over JAVA_TOOL_OPTIONS too.

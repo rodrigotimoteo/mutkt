@@ -63,6 +63,11 @@ internal class EarlierLoaders(
             clearAnnotationCache()
             collect()
             loaders.removeIf { it.refersTo(null) }
+            // A soft reference survives a collection that sees it used since the one before, so one more clears it.
+            if (loaders.isNotEmpty()) {
+                collect()
+                loaders.removeIf { it.refersTo(null) }
+            }
         }
         return loaders.isNotEmpty()
     }

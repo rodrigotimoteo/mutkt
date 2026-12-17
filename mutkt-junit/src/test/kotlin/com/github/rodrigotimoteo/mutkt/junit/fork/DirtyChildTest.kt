@@ -42,7 +42,8 @@ class DirtyChildTest {
         val loader = URLClassLoader(arrayOf())
         val earlier = EarlierLoaders { collections++ }.apply { add(loader) }
         assertTrue(earlier.anyReachable())
-        assertEquals(1, collections)
+        // The second collection is for a soft reference, which survives a collection that sees it newly used.
+        assertEquals(2, collections)
         loader.close()
     }
 
