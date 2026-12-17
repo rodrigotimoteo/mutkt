@@ -42,6 +42,7 @@ internal fun timingsJson(
 
     fun phase(phase: Phase) = seconds(timings.phases[phase] ?: Duration.ZERO)
     val executions = timings.executions
+    val steps = executions.steps
     return """{"schemaVersion":1,"mutkt":${JsonOutput.toJson(version)},"wallSeconds":${seconds(wall)},""" +
         """"phases":{"staging":${seconds(staging)},"generate":${phase(Phase.GENERATE)},""" +
         """"instrument":${phase(Phase.INSTRUMENT)},"baseline":${phase(Phase.BASELINE)},""" +
@@ -51,5 +52,9 @@ internal fun timingsJson(
         """"confirmations":${executions.confirmations},""" +
         """"mutantRunMillis":${executions.mutantRunTime.inWholeMilliseconds},""" +
         """"selectedTestMillis":${executions.selectedTestTime.inWholeMilliseconds},""" +
-        """"runsWithKnownTestTime":${executions.runsWithKnownTestTime}}}""" + "\n"
+        """"runsWithKnownTestTime":${executions.runsWithKnownTestTime},""" +
+        """"childStartMillis":${steps.childStart.inWholeMilliseconds},""" +
+        """"loaderMillis":${steps.loader.inWholeMilliseconds},""" +
+        """"discoveryMillis":${steps.discovery.inWholeMilliseconds},""" +
+        """"executeMillis":${steps.execute.inWholeMilliseconds}}}""" + "\n"
 }

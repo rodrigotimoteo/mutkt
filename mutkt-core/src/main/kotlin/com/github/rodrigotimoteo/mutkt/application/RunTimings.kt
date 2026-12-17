@@ -1,6 +1,8 @@
 package com.github.rodrigotimoteo.mutkt.application
 
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
+import com.github.rodrigotimoteo.mutkt.application.port.RunSteps
+import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
@@ -18,7 +20,8 @@ public enum class Phase { GENERATE, INSTRUMENT, BASELINE, TO_FIRST_MUTANT, MUTAT
  * confirmations and reruns after a class was unloaded). Of the mutant runs, [runsWithKnownTestTime] are those that
  * survived (the only outcome where every selected test ran) and whose tests' baseline time is known: [mutantRunTime]
  * is the wall time of those runs and [selectedTestTime] the baseline time of the tests each selected, so their
- * difference over [runsWithKnownTestTime] is what a run costs beyond its tests.
+ * difference over [runsWithKnownTestTime] is what a run costs beyond its tests, of which [steps] (summed over the same
+ * runs) attributes the part an executor measures.
  */
 public data class Executions(
     val baseline: Int,
@@ -27,6 +30,7 @@ public data class Executions(
     val runsWithKnownTestTime: Int = 0,
     val mutantRunTime: Duration = Duration.ZERO,
     val selectedTestTime: Duration = Duration.ZERO,
+    val steps: RunSteps = RunSteps.NONE,
 )
 
 /** How long each [Phase] took, in [Phase] order, and the test [executions]; writing the report is not a phase. */
@@ -47,6 +51,7 @@ internal class RunTally(
     private var knownRuns = 0
     private var runTime = Duration.ZERO
     private var testTime = Duration.ZERO
+    private var stepTime = RunSteps.NONE
     private var confirming = Duration.ZERO
     var baselineRuns = 0
 
@@ -65,17 +70,18 @@ internal class RunTally(
     // empty run did not run them all.
     fun mutantRun(
         testTime: Duration?,
-        run: () -> Outcome,
+        run: () -> TimedOutcome,
     ): Outcome {
         synchronized(this) { mutantRuns++ }
         val at = clock.markNow()
-        val outcome = run()
+        val (outcome, _, steps) = run()
         val took = at.elapsedNow()
         if (testTime != null && outcome == Outcome.Survived) {
             synchronized(this) {
                 knownRuns++
                 runTime += took
                 this.testTime += testTime
+                stepTime += steps
             }
         }
         return outcome
@@ -105,6 +111,9 @@ internal class RunTally(
                         else -> lap
                     }
                 }
-            RunTimings(phases, Executions(baselineRuns, mutantRuns, confirmationRuns, knownRuns, runTime, testTime))
+            RunTimings(
+                phases,
+                Executions(baselineRuns, mutantRuns, confirmationRuns, knownRuns, runTime, testTime, stepTime),
+            )
         }
 }

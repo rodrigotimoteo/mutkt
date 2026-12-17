@@ -1,7 +1,7 @@
 package com.github.rodrigotimoteo.mutkt.application
 
-import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
+import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import kotlin.time.Duration
 
@@ -18,7 +18,7 @@ internal class TimeoutConfirmation(
         mutant: Mutant,
         bytes: ByteArray,
         selection: Selection,
-    ): Outcome = executor.runIsolated(mutant, bytes, deadline(selection), selection.tests)
+    ): TimedOutcome = executor.runTimed(mutant, bytes, deadline(selection), selection.tests, isolated = true)
 
     fun reason(selection: Selection): String = selection.timeoutReason(deadline(selection))
 

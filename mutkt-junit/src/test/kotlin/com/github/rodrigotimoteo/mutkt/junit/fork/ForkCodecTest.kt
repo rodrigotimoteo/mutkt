@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.junit.fork
 import com.github.rodrigotimoteo.mutkt.application.port.Coverage
 import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.Probe
+import com.github.rodrigotimoteo.mutkt.application.port.RunSteps
 import com.github.rodrigotimoteo.mutkt.application.port.TestCoverage
 import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.domain.KillKind
@@ -20,7 +21,9 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.nio.file.Path
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.Duration.Companion.seconds
 
 class ForkCodecTest {
     private val operator = OperatorId("math")
@@ -260,6 +263,13 @@ class ForkCodecTest {
         val dirty = ForkReply.Result(Outcome.Survived, 7L, dirty = true)
         assertEquals(dirty, roundTrip(dirty))
         val reply = ForkReply.Result(Outcome.Survived, 7L, retire = true)
+        assertEquals(reply, roundTrip(reply))
+    }
+
+    @Test
+    fun `the steps of a run round-trip to the nanosecond`() {
+        val steps = RunSteps(1.nanoseconds, 2_000_003.nanoseconds, 3.seconds, 4.milliseconds)
+        val reply = ForkReply.Result(Outcome.Survived, 7L, steps = steps)
         assertEquals(reply, roundTrip(reply))
     }
 

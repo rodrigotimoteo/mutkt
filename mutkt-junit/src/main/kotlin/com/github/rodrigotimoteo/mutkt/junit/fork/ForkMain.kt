@@ -184,9 +184,7 @@ internal fun runForkLoop(
                     } finally {
                         exposeMutant(null)
                     }
-                val elapsed = result.elapsed.inWholeMilliseconds
-                val reply = ForkReply.Result(result.outcome, elapsed, retire(), skipped = skipped, dirty = dirty)
-                writeReply(output, reply)
+                writeReply(output, result.toReply(skipped, dirty, retire()))
             }
             is ForkRequest.Baseline -> {
                 val started = { writeReply(output, ForkReply.Started) }

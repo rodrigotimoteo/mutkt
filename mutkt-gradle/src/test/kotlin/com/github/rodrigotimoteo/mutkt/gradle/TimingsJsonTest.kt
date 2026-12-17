@@ -3,6 +3,7 @@ package com.github.rodrigotimoteo.mutkt.gradle
 import com.github.rodrigotimoteo.mutkt.application.Executions
 import com.github.rodrigotimoteo.mutkt.application.Phase
 import com.github.rodrigotimoteo.mutkt.application.RunTimings
+import com.github.rodrigotimoteo.mutkt.application.port.RunSteps
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -32,6 +33,7 @@ class TimingsJsonTest {
                 runsWithKnownTestTime = 40,
                 mutantRunTime = 61.seconds + 999_999.nanoseconds,
                 selectedTestTime = 12.seconds + 500.milliseconds,
+                steps = RunSteps(1.seconds + 999_999.nanoseconds, 2.milliseconds, 30.milliseconds, 4.seconds),
             ),
         )
 
@@ -45,7 +47,8 @@ class TimingsJsonTest {
                 """"phases":{"staging":1.500,"generate":0.120,"instrument":0.080,"baseline":2.005,""" +
                 """"toFirstMutant":2.400,"mutation":61.000,"killConfirmation":0.000,"reportWrite":0.009},""" +
                 """"executions":{"baseline":1,"mutants":42,"confirmations":3,""" +
-                """"mutantRunMillis":61000,"selectedTestMillis":12500,"runsWithKnownTestTime":40}}""" + "\n",
+                """"mutantRunMillis":61000,"selectedTestMillis":12500,"runsWithKnownTestTime":40,""" +
+                """"childStartMillis":1000,"loaderMillis":2,"discoveryMillis":30,"executeMillis":4000}}""" + "\n",
             json,
         )
     }

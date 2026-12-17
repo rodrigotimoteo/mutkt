@@ -131,5 +131,6 @@ private val TIMINGS_SHAPE =
     ).joinToString(",", """\{"schemaVersion":1,"mutkt":"[^"]+","wallSeconds":\d+\.\d{3},"phases":\{""", "\\},") {
         "\"$it\":\\d+\\.\\d{3}"
     }.plus(""""executions":\{"baseline":\d+,"mutants":\d+,"confirmations":\d+,""")
-        .plus(""""mutantRunMillis":\d+,"selectedTestMillis":\d+,"runsWithKnownTestTime":\d+\}\}\n""")
+        .plus(""""mutantRunMillis":\d+,"selectedTestMillis":\d+,"runsWithKnownTestTime":\d+,""")
+        .plus(""""childStartMillis":\d+,"loaderMillis":\d+,"discoveryMillis":\d+,"executeMillis":\d+\}\}\n""")
         .toRegex()

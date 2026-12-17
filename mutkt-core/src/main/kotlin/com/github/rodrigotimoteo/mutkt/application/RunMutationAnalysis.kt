@@ -8,6 +8,7 @@ import com.github.rodrigotimoteo.mutkt.application.port.Outcome
 import com.github.rodrigotimoteo.mutkt.application.port.ReportWriter
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutionStopped
 import com.github.rodrigotimoteo.mutkt.application.port.TestExecutor
+import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import com.github.rodrigotimoteo.mutkt.domain.DeadlineCap
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.domain.MutantResult
@@ -243,8 +244,8 @@ public class RunMutationAnalysis(
                 run()
             }
         }
-        val counted = { run: () -> Outcome -> inTime { confirmation.tally.mutantRun(selection.testTime, run) } }
-        val first = counted { executor.run(mutant, bytes, selection.deadline, selection.tests) }
+        val counted = { run: () -> TimedOutcome -> inTime { confirmation.tally.mutantRun(selection.testTime, run) } }
+        val first = counted { executor.runTimed(mutant, bytes, selection.deadline, selection.tests) }
         // Load or a tight deadline can stop a run that ends; only a TIMEOUT that holds on a rerun counts as detected.
         val rerun = { counted { timeouts.rerun(mutant, bytes, selection) } }
         val timed = if (first == Outcome.Timeout) rerun() else first

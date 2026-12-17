@@ -12,7 +12,6 @@ import com.github.rodrigotimoteo.mutkt.application.port.TestId
 import com.github.rodrigotimoteo.mutkt.application.port.TimedOutcome
 import com.github.rodrigotimoteo.mutkt.domain.Mutant
 import com.github.rodrigotimoteo.mutkt.junit.fork.EarlierLoaders
-import org.junit.platform.launcher.core.LauncherConfig
 import org.junit.platform.launcher.core.LauncherFactory
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
@@ -114,7 +113,7 @@ public class JUnitTestExecutor(
         if (mutant.className in testNameSet) return TimedOutcome(Outcome.NoTests, Duration.ZERO)
         val loaded = classes + (mutant.className to bytes)
         val request = Request(mutant.id.toString(), loaded, mutant.className, tests, onDriverFailed = onSkipped)
-        return launch(request, deadline, onExecuting).let { TimedOutcome(it.outcome, it.elapsed) }
+        return launch(request, deadline, onExecuting).let { TimedOutcome(it.outcome, it.elapsed, request.timer.steps) }
     }
 
     // [onSkipped] gets each launcher extension and JDBC driver that cannot load, and the classes left unselected.
@@ -145,8 +144,7 @@ public class JUnitTestExecutor(
     ): Baseline {
         require(deadline.isPositive()) { "Deadline must be positive, was $deadline" }
         check(!closed) { "JUnitTestExecutor is closed, cannot run ${request.label}" }
-        val loaded = request.loaded + drivers.forRun()
-        return projectLoader(classpath, JUnitTestExecutor::class.java.classLoader, loaded, codeSources).use { loader ->
+        return loaderFor(request).use { loader ->
             earlierLoaders.add(loader)
             val started = CountDownLatch(1)
             val task =
@@ -185,6 +183,12 @@ public class JUnitTestExecutor(
             }
         }
     }
+
+    private fun loaderFor(request: Request): MutantClassLoader =
+        request.timer.loader {
+            val parent = JUnitTestExecutor::class.java.classLoader
+            projectLoader(classpath, parent, request.loaded + drivers.forRun(), codeSources)
+        }
 
     override fun close() {
         closed = true
@@ -229,9 +233,13 @@ public class JUnitTestExecutor(
         loader: ClassLoader,
     ): Outcome {
         // A new launcher per run: nothing is cached between runs, and engines must be found via this loader.
-        val launcher = withContextLoader(loader) { LauncherFactory.create(launcherConfigOrDefault(request.onSkipped)) }
         // Discovery runs project code (display name generators, orderers): a stall there is not a detection.
-        val plans = types.map { discover(launcher, discoveryRequest(it, filters), it.type, loader) }
+        val (launcher, plans) =
+            request.timer.discovery {
+                val created =
+                    withContextLoader(loader) { LauncherFactory.create(launcherConfigOrDefault(request.onSkipped)) }
+                created to types.map { discover(created, discoveryRequest(it, filters), it.type, loader) }
+            }
         executing()
         var testsStarted = 0
         val failures = request.failures
@@ -245,6 +253,7 @@ public class JUnitTestExecutor(
             }
             coverage?.keepSelectable { unselectable(launcher, it, filters, loader) }
             testsStarted += listener.started
+            request.timer.execute(listener.testSpan)
             if (listener.aborted > 0) request.aborted[selected.type.name] = listener.aborted
             listener.killedBy?.let {
                 failures +=
@@ -273,6 +282,7 @@ public class JUnitTestExecutor(
         val failures: MutableList<Outcome.Killed> = CopyOnWriteArrayList(),
         val traces: MutableMap<String, String> = ConcurrentHashMap(),
         val aborted: MutableMap<String, Int> = ConcurrentHashMap(),
+        val timer: StepTimer = StepTimer(),
         val onSkipped: (String) -> Unit = {},
         val onDriverFailed: (String) -> Unit = {},
     )
@@ -287,13 +297,3 @@ public class JUnitTestExecutor(
         fun baseline(elapsed: Duration) = Baseline(outcome, elapsed, coverage, failures, traces, aborted)
     }
 }
-
-// A Platform before 1.8 lacks the extension API launcherConfig uses (NoClassDefFoundError, NoSuchMethodError): it
-// registers its extensions itself, failing on one that cannot load, as before. Kept out of LauncherExtensions.kt so
-// that its class failing to link is caught here.
-private fun launcherConfigOrDefault(onSkipped: (String) -> Unit): LauncherConfig =
-    try {
-        launcherConfig(Thread.currentThread().contextClassLoader, onSkipped)
-    } catch (_: LinkageError) {
-        LauncherConfig.builder().enableTestEngineAutoRegistration(true).build()
-    }
