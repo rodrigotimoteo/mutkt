@@ -243,10 +243,10 @@ public class RunMutationAnalysis(
                 run()
             }
         }
-        val tally = confirmation.tally
-        val first = inTime { tally.mutantRun { executor.run(mutant, bytes, selection.deadline, selection.tests) } }
+        val counted = { run: () -> Outcome -> inTime { confirmation.tally.mutantRun(selection.testTime, run) } }
+        val first = counted { executor.run(mutant, bytes, selection.deadline, selection.tests) }
         // Load or a tight deadline can stop a run that ends; only a TIMEOUT that holds on a rerun counts as detected.
-        val rerun = { inTime { tally.mutantRun { timeouts.rerun(mutant, bytes, selection) } } }
+        val rerun = { counted { timeouts.rerun(mutant, bytes, selection) } }
         val timed = if (first == Outcome.Timeout) rerun() else first
         val outcome = confirmation.unloaded(timed, mutant, bytes, selection)
         return confirmation

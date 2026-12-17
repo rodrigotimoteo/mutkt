@@ -130,5 +130,6 @@ private val TIMINGS_SHAPE =
         "reportWrite",
     ).joinToString(",", """\{"schemaVersion":1,"mutkt":"[^"]+","wallSeconds":\d+\.\d{3},"phases":\{""", "\\},") {
         "\"$it\":\\d+\\.\\d{3}"
-    }.plus(""""executions":\{"baseline":\d+,"mutants":\d+,"confirmations":\d+\}\}\n""")
+    }.plus(""""executions":\{"baseline":\d+,"mutants":\d+,"confirmations":\d+,""")
+        .plus(""""mutantRunMillis":\d+,"selectedTestMillis":\d+,"runsWithKnownTestTime":\d+\}\}\n""")
         .toRegex()

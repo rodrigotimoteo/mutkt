@@ -110,7 +110,8 @@ class RunMutationAnalysisTimingsTest {
     fun `counts the test executions`() {
         run(three)
         val counts = timings.single().executions
-        assertEquals(Executions(baseline = 1, mutants = 4, confirmations = 1), counts)
+        // Only the survivor is a counted run of the 1 s suite: the kill, the timeout and its rerun are not.
+        assertEquals(Executions(1, 4, 1, 1, 3.seconds, 1.seconds), counts)
         assertEquals(executor.baselines.size, counts.baseline)
         assertEquals(executor.received.size, counts.mutants + counts.confirmations)
     }

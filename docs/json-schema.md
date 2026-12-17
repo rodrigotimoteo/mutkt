@@ -83,20 +83,22 @@ A killed mutant's `killedBy` is the first test to fail in run order, possibly on
 `build/reports/mutkt/timings.json` is written next to the reports on every run that writes them, and is for performance work, not for reading results. It is one line of JSON:
 
 ```json
-{"schemaVersion":1,"mutkt":"0.8.0","wallSeconds":70.250,"phases":{"staging":1.500,"generate":0.120,"instrument":0.080,"baseline":2.005,"toFirstMutant":2.400,"mutation":61.000,"killConfirmation":0.000,"reportWrite":0.009},"executions":{"baseline":1,"mutants":42,"confirmations":3}}
+{"schemaVersion":1,"mutkt":"0.8.0","wallSeconds":70.250,"phases":{"staging":1.500,"generate":0.120,"instrument":0.080,"baseline":2.005,"toFirstMutant":2.400,"mutation":61.000,"killConfirmation":0.000,"reportWrite":0.009},"executions":{"baseline":1,"mutants":42,"confirmations":3,"mutantRunMillis":61000,"selectedTestMillis":12500,"runsWithKnownTestTime":40}}
 ```
 
 | Key | Content |
 |---|---|
-| `schemaVersion` | `1`; a later version may add keys, so read the ones you know and ignore the rest |
+| `schemaVersion` | `1`; keys are only ever added within a version, so read the ones you know and ignore the rest |
 | `mutkt` | The plugin version, as the `Run:` line names it |
 | `wallSeconds` | The task's time from the start of its action to after the report write |
 | `phases` | Seconds, a JSON number with millisecond precision, in the key order above |
-| `executions` | Test executions: the `baseline` runs, the `mutants` runs (a timeout rerun counts) and the `confirmations` (kill confirmations and reruns after a class was unloaded) |
+| `executions` | Test executions: the `baseline` runs, the `mutants` runs (a timeout rerun counts) and the `confirmations` (kill confirmations and reruns after a class was unloaded), and the overhead counters below, integers |
 
 - `staging` copies the class directories to the directories the test JVMs read; `generate`, `instrument`, `baseline` and `mutation` follow one another; `reportWrite` is rendering the reports plus writing their files, after the last of them.
 - `toFirstMutant` is the time from the start of the run to the first mutant result of any status, so it overlaps `baseline` and `mutation`; a mutant without coverage ends early, so it can be close to the end of `baseline`.
 - `killConfirmation` is the time the confirmation reruns ran alone and is left out of `mutation`; with more than one thread the wait for running mutants to finish before a confirmation starts is counted in `mutation`, so it understates what confirmations cost.
+- `mutantRunMillis`, `selectedTestMillis` and `runsWithKnownTestTime` cover only the mutant runs that survived, the one outcome where every selected test ran (a kill stops after the test class that failed, a timeout waits for its deadline): `mutantRunMillis` is their wall time, `selectedTestMillis` the baseline time of the tests each selected and `runsWithKnownTestTime` their number. `(mutantRunMillis - selectedTestMillis) / runsWithKnownTestTime` is the time a run takes beyond its tests (the call to the test JVM, the class swap, test discovery, class loading), in milliseconds; it is not stored, and it is the overhead of survivors, which can differ from that of kills.
+- The baseline time of the tests is from the baseline run on the probed classes, so it includes the probes' cost, and it leaves out test discovery and loading. For a mutant that coverage ties to tests it is the sum of those tests' own times plus the set-up of a class run in part; for one that runs the whole suite it is the baseline's total. A run on the suite without the test classes left out after failing on probed classes has no known time, and a run in parallel with others includes the slowdown they cause.
 - A module without test classes writes no `timings.json`, and neither does a run that fails before the reports.
 - `wallSeconds` minus the listed phases (`toFirstMutant` apart, which overlaps) is time in no phase: the start of the test JVMs, their shutdown and the history write.
 - Durations are truncated, not rounded, to the millisecond.
