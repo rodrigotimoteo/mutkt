@@ -50,6 +50,16 @@ class ForkedDirtyChildTest {
         assertEquals(1, pool.liveProcesses.size)
     }
 
+    // Only a soft reference holds the loader, as kotlin-reflect's class cache does: the child clears it first.
+    @Test
+    fun `a kill in a reused child whose earlier loader only a soft reference holds is not rerun`() {
+        val soft = "System.getProperties().put(\"soft\", java.lang.ref.SoftReference(javaClass.classLoader)); "
+        val test = "class CalcTest { @Test fun adds() { ${soft}assertEquals(5, Calc().add(2, 3)) } }"
+        val pool = pool(test, INTERPRETED)
+        repeat(3) { assertKilledBy("CalcTest.adds", pool.runMutant()) }
+        assertEquals(1, pool.startedChildren)
+    }
+
     @Test
     fun `a survivor in a dirty child is not rerun`() {
         val pool = pool("class CalcTest { @Test fun adds() { Calc().add(2, 3); $pins} }")
