@@ -5,7 +5,9 @@
 # For each repo, repeat n and mode, strictly one after the other (a clean timing needs an idle machine), through queue.sh:
 #   cold  the checkout's ignored files (build outputs and the project's .gradle cache) are deleted first, so the run
 #         compiles and configures from scratch; the Gradle user home (downloaded dependencies) stays.
-#   warm  the same checkout re-run straight after its cold run, with build outputs and caches present.
+#   warm  the same checkout re-run straight after its cold run, with build outputs and caches present but the
+#         MutKt result history (build/mutkt/history.json) deleted: with it every mutant is reused and the
+#         mutation phase measures nothing.
 # Both modes build with --no-daemon (queue.sh's rule), so no daemon state separates them. Unsampled, 60 minute budget.
 #
 # Writes <out>/<name>/<mode>-<n>.timings.json, .json (the report) and .txt (run.sh's output). A run that wrote no
@@ -51,6 +53,9 @@ while read -r name mode n <&3; do
   rm -rf "$work"
   # Ignored files only: queue.sh's checkout keeps them, so a warm run finds them.
   if [[ $mode == cold && -d $cache/repos/$name/.git ]]; then git -C "$cache/repos/$name" clean -qfdX; fi
+  if [[ $mode == warm && -d $cache/repos/$name ]]; then
+    find "$cache/repos/$name" -path '*/build/mutkt/history.json' -type f -delete
+  fi
   # The first run publishes MutKt (queue.sh's own step); the others reuse it.
   [[ -z $published ]] || export MUTKT_E2E_PUBLISH=skip
   "$e2e/queue.sh" "$corpus" "$work" "$name" >"$out/$name/$mode-$n.queue.txt" 2>&1
