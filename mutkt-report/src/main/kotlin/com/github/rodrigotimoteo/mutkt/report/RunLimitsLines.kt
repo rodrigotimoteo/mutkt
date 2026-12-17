@@ -38,15 +38,16 @@ internal fun ignoredLine(report: MutationReport): String? {
     val by = IgnoreSource.entries.mapNotNull { source -> counts[source]?.let { source.label() to it } }
     return when (by.size) {
         0 -> null
-        1 -> "Ignored by ${by.single().first}: ${by.single().second}"
-        else -> "Ignored: " + by.joinToString { (label, count) -> "$count by $label" }
+        1 -> "Ignored ${by.single().first}: ${by.single().second}"
+        else -> "Ignored: " + by.joinToString { (label, count) -> "$count $label" }
     }
 }
 
 private fun IgnoreSource.label() =
     when (this) {
-        IgnoreSource.COMMENT -> "comment"
-        IgnoreSource.EXCLUSION_FILE -> "exclusion file"
+        IgnoreSource.COMMENT -> "by comment"
+        IgnoreSource.EXCLUSION_FILE -> "by exclusion file"
+        IgnoreSource.GENERATED_SOURCE -> "as @Generated"
     }
 
 // What makes the score one of a part of the mutants.

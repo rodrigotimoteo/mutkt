@@ -44,6 +44,20 @@ class IgnoredReportTest : ConsoleReportTestBase() {
     }
 
     @Test
+    fun `generated sources are a third mechanism in the count and a reason in the JSON`() {
+        val mutant = result(MutantStatus.SURVIVED, line = 7).mutant
+        val generated = IgnoredMutant(mutant, "source marked @Generated", IgnoreSource.GENERATED_SOURCE)
+        val alone = MutationReport(listOf(kept), ignored = listOf(generated))
+        val all = MutationReport(listOf(kept), ignored = listOf(withReason, generated, generated))
+        val markdown = StringBuilder().also { MarkdownReportWriter(it, FakeSourceLookup()).write(all) }.toString()
+
+        assertTrue("\nIgnored as @Generated: 1\n" in render(alone), render(alone))
+        assertTrue("\nIgnored: 1 by comment, 2 as @Generated\n" in render(all), render(all))
+        assertTrue("\nIgnored: 1 by comment, 2 as @Generated\n" in markdown, markdown)
+        assertTrue(Regex(""""statusReason"\s*:\s*"source marked @Generated"""").containsMatchIn(json(alone)))
+    }
+
+    @Test
     fun `the JSON statusReason of an excluded mutant is the row's reason`() {
         val filed =
             IgnoredMutant(result(MutantStatus.SURVIVED, line = 7).mutant, "generated", IgnoreSource.EXCLUSION_FILE)

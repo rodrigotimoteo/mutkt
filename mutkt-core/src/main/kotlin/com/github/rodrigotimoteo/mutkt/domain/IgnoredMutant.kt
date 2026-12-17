@@ -1,9 +1,9 @@
 package com.github.rodrigotimoteo.mutkt.domain
 
 /** What left a mutant out of a run. */
-public enum class IgnoreSource { COMMENT, EXCLUSION_FILE }
+public enum class IgnoreSource { COMMENT, EXCLUSION_FILE, GENERATED_SOURCE }
 
-/** A mutant a `// mutkt:ignore` comment or the exclusion file left out: it was not run and is in no score. */
+/** A mutant left out by a `// mutkt:ignore` comment, the exclusion file or `@Generated`: not run, in no score. */
 public data class IgnoredMutant(
     val mutant: Mutant,
     val reason: String? = null,
