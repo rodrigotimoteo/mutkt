@@ -8,7 +8,7 @@ Mutation testing for Kotlin/JVM and Android. Add the Gradle plugin, run your exi
 
 ## What MutKt skips
 
-Kotlin compiles much more bytecode than you wrote, and a tool that sees only bytecode mutates all of it. MutKt recognises the generated shapes and leaves them out, so a survivor points at code you wrote. Your own branches and calls are never filtered, except code that only logs. Examples (the filter table is in [operators](docs/operators.md#noise-filters); entries marked 0.7.0 are in the next release, not in 0.6.1):
+Kotlin compiles much more bytecode than you wrote, and a tool that sees only bytecode mutates all of it. MutKt recognises the generated shapes and leaves them out, so a survivor points at code you wrote. Your own branches and calls are never filtered, except code that only logs. Examples (the filter table is in [operators](docs/operators.md#noise-filters); entries marked 0.7.0 are not in 0.6.1):
 
 - **Compose plumbing.** In a `@Composable`, the `Composer` calls, the `$changed` and `$default` bit tests and the `remember` cache; your conditions and calls stay.
 - **Inlined library code.** The bodies kotlinc copies into your methods from inline functions such as `map` and `filter`, and (0.7.0) from `@InlineOnly` functions such as `isEmpty` and `takeIf`; the lambdas you pass stay.
