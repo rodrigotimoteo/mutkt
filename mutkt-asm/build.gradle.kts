@@ -15,6 +15,8 @@ dependencies {
 }
 
 tasks.test {
+    // ClassFailureTest asserts the top frame of an ASM failure the JIT would otherwise drop after many throws.
+    jvmArgs("-XX:-OmitStackTraceInFastThrow")
     val parityDoc = rootProject.layout.projectDirectory.file("docs/parity.md")
     inputs.file(parityDoc)
     systemProperty("mutkt.parityDoc", parityDoc.asFile.absolutePath)
