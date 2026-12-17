@@ -10,6 +10,7 @@ import com.github.rodrigotimoteo.mutkt.asm.operators.DelayZeroOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.EmptyReturnsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.ExtremeOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.FalseReturnsOperator
+import com.github.rodrigotimoteo.mutkt.asm.operators.FlowOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.IncrementsOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.LogicalConnectivesOperator
 import com.github.rodrigotimoteo.mutkt.asm.operators.NegateConditionalsOperator
@@ -59,6 +60,7 @@ internal object Operators {
             PreconditionRemovalOperator,
             ConstantsOperator,
             DelayZeroOperator,
+            FlowOperator,
         )
 
     /** Every operator, in the order they are applied and reported. */
