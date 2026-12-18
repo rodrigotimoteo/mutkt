@@ -14,6 +14,7 @@ exclude_docs: |
   adr/
   agent-brief-template.md
   rc-checklist.md
+  invariants.md
   parity.md
   dogfood.md
   third-party.md
