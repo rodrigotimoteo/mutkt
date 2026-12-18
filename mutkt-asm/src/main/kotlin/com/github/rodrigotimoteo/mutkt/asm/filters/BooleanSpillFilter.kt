@@ -24,6 +24,7 @@ import org.objectweb.asm.Type
 import org.objectweb.asm.tree.AbstractInsnNode
 import org.objectweb.asm.tree.FieldInsnNode
 import org.objectweb.asm.tree.JumpInsnNode
+import org.objectweb.asm.tree.LabelNode
 import org.objectweb.asm.tree.LdcInsnNode
 import org.objectweb.asm.tree.LocalVariableNode
 import org.objectweb.asm.tree.MethodInsnNode
@@ -76,8 +77,26 @@ internal object BooleanSpillFilter : SiteFilter {
             zero?.opcode == ICONST_0 &&
             realAfter(jump.label) === zero &&
             realAfter(back.label) === consumer &&
+            isDiamond(load, jump, back, method) &&
             isSpilled(load, method, spilled) &&
             takesBoolean(consumer)
+    }
+
+    // Only the whole expression is the coercion: nothing else jumps to its two values, and no test of an `&&` or `||`
+    // before it falls into it (`sink(a && b)` shares the `ICONST_0` of `b` with `a`).
+    private fun isDiamond(
+        load: AbstractInsnNode,
+        jump: JumpInsnNode,
+        back: JumpInsnNode,
+        method: MethodNode,
+    ): Boolean {
+        fun sources(label: LabelNode) = method.instructions.count { label in it.jumpTargets() }
+        val between = generateSequence(jump.next) { it.next }.takeWhile { it.opcode < 0 }.filterIsInstance<LabelNode>()
+        val before = realBefore(load) as? JumpInsnNode
+        return sources(jump.label) == 1 &&
+            sources(back.label) == 1 &&
+            between.all { sources(it) == 0 } &&
+            (before == null || before.opcode == GOTO)
     }
 
     private fun isSpilled(

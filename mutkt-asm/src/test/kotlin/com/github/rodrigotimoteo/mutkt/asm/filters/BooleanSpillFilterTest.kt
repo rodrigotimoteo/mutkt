@@ -43,6 +43,11 @@ class BooleanSpillFilterTest {
             suspend fun resumed() { val ok = flag(); other(); sink(ok) }
             fun launched() = runBlocking { launch { val ok = flag(); other(); sink(ok) } }
 
+            suspend fun and(a: Boolean, b: Boolean) { other(); sink(a && b) }
+            suspend fun or(a: Boolean, b: Boolean) { other(); sink(a || b) }
+            suspend fun and3(a: Boolean, b: Boolean, c: Boolean) { other(); sink(a && b && c) }
+            suspend fun mixed(a: Boolean, b: Boolean, c: Boolean) { other(); sink(a && (b || c)) }
+            suspend fun same(b: Boolean) { other(); sink(if (b) true else false) }
             suspend fun branch(b: Boolean) { other(); if (b) sink(true) }
             suspend fun bit(b: Boolean): Int { other(); return if (b) 1 else 0 }
             suspend fun nonZero(n: Int) { other(); sink(n != 0) }
@@ -120,5 +125,19 @@ class BooleanSpillFilterTest {
         node.methods.forEach { it.localVariables = null }
 
         assertEquals(emptyList<String>(), noise("SourceKt", "param", classes + ("SourceKt" to node.toBytes())))
+    }
+
+    // `a && b` as a value compiles to jumps that share the `ICONST_0`; only the whole expression is a coercion.
+    @Test
+    fun `every operand of a connective on spilled Booleans stays`() {
+        assertEquals(2, negations("and").size)
+        assertEquals(2, negations("or").size)
+        assertEquals(3, negations("and3").size)
+        assertEquals(3, negations("mixed").size)
+    }
+
+    @Test
+    fun `an identity ternary on a spilled Boolean is the plain read`() {
+        assertEquals(listOf("IFEQ"), noise("SourceKt", "same"))
     }
 }

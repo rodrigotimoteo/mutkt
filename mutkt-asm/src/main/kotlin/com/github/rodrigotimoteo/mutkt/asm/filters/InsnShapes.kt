@@ -3,9 +3,13 @@ package com.github.rodrigotimoteo.mutkt.asm.filters
 import com.github.rodrigotimoteo.mutkt.asm.lineOf
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.AbstractInsnNode
+import org.objectweb.asm.tree.JumpInsnNode
+import org.objectweb.asm.tree.LabelNode
 import org.objectweb.asm.tree.LocalVariableNode
+import org.objectweb.asm.tree.LookupSwitchInsnNode
 import org.objectweb.asm.tree.MethodInsnNode
 import org.objectweb.asm.tree.MethodNode
+import org.objectweb.asm.tree.TableSwitchInsnNode
 import org.objectweb.asm.tree.VarInsnNode
 
 /** True when this is a call of [owner].[name]. */
@@ -13,6 +17,15 @@ internal fun AbstractInsnNode.isCall(
     owner: String,
     name: String,
 ) = this is MethodInsnNode && this.owner == owner && this.name == name
+
+/** The labels this instruction can jump to: a jump's target or a switch's cases and default. */
+internal fun AbstractInsnNode.jumpTargets(): List<LabelNode> =
+    when (this) {
+        is JumpInsnNode -> listOf(label)
+        is TableSwitchInsnNode -> labels + dflt
+        is LookupSwitchInsnNode -> labels + dflt
+        else -> emptyList()
+    }
 
 /** The next [count] real instructions after [from], or null when the method ends sooner. */
 internal fun reals(

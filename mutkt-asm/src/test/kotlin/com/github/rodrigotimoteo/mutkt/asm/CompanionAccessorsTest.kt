@@ -22,6 +22,8 @@ class CompanionAccessorsTest {
                     @JvmField val FIELD = 2
                     val next: Int get() = counter + 1
                     val label: String get() = "x"
+                    var doubled = 0
+                        set(v) { field = v * 2 }
                     val twice: Int get() = LIMIT
                     val computed: List<String> get() = NAMES.map { it + "!" }
                     lateinit var late: String
@@ -54,7 +56,10 @@ class CompanionAccessorsTest {
     fun `a getter with a body of its own and the accessors of a lateinit property keep their sites`() {
         val sites = sitesIn("Settings\$Companion")
 
-        assertEquals(setOf("getNext", "getLabel", "getTwice", "getComputed", "getLate", "setLate", "size"), sites)
+        assertEquals(
+            setOf("getNext", "getLabel", "getTwice", "getComputed", "getLate", "setLate", "size", "setDoubled"),
+            sites,
+        )
     }
 
     @Test
