@@ -81,7 +81,10 @@ internal object ComposeFilter : SiteFilter {
         val jumps =
             method.instructions
                 .filterIsInstance<JumpInsnNode>()
-                .filter { it.opcode != GOTO && (testsPluginCall(it) || testsBits(it, slots) || testsInvalid(it)) }
+                .filter {
+                    it.opcode != GOTO &&
+                        (testsPluginCall(it) || bitTerms(it, slots).isNotEmpty() || testsInvalid(it))
+                }
         // Trace and source information strings are the last argument of the plugin call they feed.
         val strings =
             method.instructions.filter {
@@ -110,42 +113,44 @@ internal object ComposeFilter : SiteFilter {
         return isPluginCall(if (top?.opcode == DUP) realBefore(top) else top)
     }
 
-    // The int parameters after the Composer (`$changed`, `$default`, `$changed1`...) and their copies (`$dirty`).
+    // The int parameters after the Composer (`$changed`, `$default`, `$changed1`...), their copies (`$dirty`) and the
+    // locals masked from them: an inlined lambda's `$changed = 14 & $dirty`.
     private fun bitSlots(method: MethodNode): Set<Int> {
         val types = Type.getArgumentTypes(method.desc)
         val first = if (method.access and ACC_STATIC != 0) 0 else 1
         val slots = types.runningFold(first) { slot, type -> slot + type.size }
         val params = slots.subList(composerIndex(method) + 1, types.size).toSet()
-        val copies =
-            method.instructions
-                .filterIsInstance<VarInsnNode>()
-                .filter { it.opcode == ISTORE && (realBefore(it) as? VarInsnNode)?.isLoadOf(params) == true }
-                .map { it.`var` }
-        return params + copies
+        return method.instructions
+            .filterIsInstance<VarInsnNode>()
+            .filter { it.opcode == ISTORE }
+            .fold(params) { known, store ->
+                if (operands(realBefore(store), 1, known).any { it is VarInsnNode }) known + store.`var` else known
+            }
     }
 
     // `ILOAD $dirty; BIPUSH 19; IAND; BIPUSH 18; IF_ICMPNE`: operands made of bit slots, int constants and bit ops.
-    private fun testsBits(
-        jump: JumpInsnNode,
-        slots: Set<Int>,
-    ) = bitTerms(jump, slots).isNotEmpty()
-
     private fun bitTerms(
         jump: JumpInsnNode,
         slots: Set<Int>,
+    ) = when (jump.opcode) {
+        in IFEQ..IFLE -> operands(realBefore(jump), 1, slots)
+        in IF_ICMPEQ..IF_ICMPLE -> operands(realBefore(jump), 2, slots)
+        else -> emptyList()
+    }
+
+    // The instructions that push exactly `need` values ending at `last`, if all are bit terms and one loads a slot.
+    private fun operands(
+        last: AbstractInsnNode?,
+        need: Int,
+        slots: Set<Int>,
     ): List<AbstractInsnNode> {
-        var need =
-            when (jump.opcode) {
-                in IFEQ..IFLE -> 1
-                in IF_ICMPEQ..IF_ICMPLE -> 2
-                else -> 0
-            }
-        val operands =
-            generateSequence(realBefore(jump), ::realBefore)
-                .takeWhile { need > 0 && isBitTerm(it, slots) }
-                .onEach { need += if (it.opcode in BIT_OPS) 1 else -1 }
+        var open = need
+        val found =
+            generateSequence(last, ::realBefore)
+                .takeWhile { open > 0 && isBitTerm(it, slots) }
+                .onEach { open += if (it.opcode in BIT_OPS) 1 else -1 }
                 .toList()
-        return if (need == 0 && operands.any { it is VarInsnNode }) operands else emptyList()
+        return if (open == 0 && found.any { it is VarInsnNode }) found else emptyList()
     }
 
     // The ints of the plugin's argument calls (the pushes right before them), and the `$changed` and
