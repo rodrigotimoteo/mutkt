@@ -182,6 +182,10 @@ Yes, with the Kotest engine on the test runtime classpath: `engines`, unset, sel
 - The `@AutoScan` scan stays on when a test class, class directory or dependency jar has an `@AutoScan` class.
 - Kotest's own jars are not searched. A value the `test` task sets for one of these properties is kept.
 
+## Do `suspend` tests work?
+
+Not on JUnit 6 yet. Jupiter 6 runs a `suspend fun` test in a plain `test` task, but in a MutKt child it finds no such test (the run reads `NoTests`), because the Platform lives in MutKt's loader and the project's Kotlin in the run's, so the two `kotlin.Unit` differ. A mutant only such a test would kill then survives or reads NO_COVERAGE. Jupiter 5 never ran `suspend` tests, so nothing changes there. Wrap the body in `runBlocking { }` or `runTest { }` in a normal `fun`; the cause is in [ADR 0008](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/adr/0008-forked-jvm-pool.md).
+
 ## JUnit 4: "Cannot create Launcher without at least one TestEngine"
 
 MutKt runs the tests through the JUnit Platform, and a JUnit 4 build (`useJUnit()`, AGP's default) has no Platform engine. On Android, unset `engines` then selects the vintage engine; elsewhere the task fails with `has JUnit 4: set engines = setOf("junit-vintage")`. Select the vintage engine:
