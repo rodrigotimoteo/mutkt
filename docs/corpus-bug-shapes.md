@@ -12,11 +12,11 @@ kotlinc output with user-looking branches or constants; each fix recognises one 
 
 | PR | Id | Symptom | Area | Gen | Guard |
 |---|---|---|---|---|---|
-| #290 | MUTKT-319 | `@JvmStatic` companion member: its static forwarder in the outer class got a mutant on the wrong line | asm filter | partly (companion, no `@JvmStatic`) | `StaticForwardersTest` |
-| #297 | MUTKT-340 | Field-only getters and setters and delegate accessors mutated as user code | asm filter | partly (`by lazy` in a class; no plain or local delegates) | `GeneratedAccessorsTest` |
+| #290 | MUTKT-319 | `@JvmStatic` companion member: its static forwarder in the outer class got a mutant on the wrong line | asm filter | yes | `StaticForwardersTest` |
+| #297 | MUTKT-340 | Field-only getters and setters and delegate accessors mutated as user code | asm filter | partly (`by lazy` in a class and in a function, `Delegates.observable` local; no plain delegate) | `GeneratedAccessorsTest` |
 | #297 | MUTKT-340 | `$annotationImpl$` serialization classes and classes from `build/generated-src` or without a source file mutated | asm filter | no | `ParcelizeSkipRulesTest` |
-| #297, #320 | MUTKT-340 | Line-less `DefaultImpls` forwarders (also under `-Xjvm-default=disable`) and `component1$module` internal data members mutated | asm filter | no (data class yes, no interface default, no `internal`) | `DefaultImplsForwardersTest`, `DataClassMembersTest` |
-| #308 | MUTKT-366 | A lambda that only writes a local delegated property was dropped as the extracted accessor | asm filter | no | `ComposeDelegateLambdasTest` |
+| #297, #320 | MUTKT-340 | Line-less `DefaultImpls` forwarders (also under `-Xjvm-default=disable`) and `component1$module` internal data members mutated | asm filter | partly (data class and interface default yes; no `internal`) | `DefaultImplsForwardersTest`, `DataClassMembersTest` |
+| #308 | MUTKT-366 | A lambda that only writes a local delegated property was dropped as the extracted accessor | asm filter | partly (local delegates yes; no lambda that only writes one) | `ComposeDelegateLambdasTest` |
 | #395 | MUTKT-495 | A companion accessor that forwards to the outer class's field mutated | asm filter | no | `CompanionAccessorsTest` |
 | #369 | MUTKT-495 | Null-safety removed `checkNotNull` and `checkNotNullExpressionValue`: 63 of 73 survivors, no kills | asm operator | partly (`!!`, `?.`, `?:`; no Java platform call, no reference parameters) | `NullSafetyOperatorTest` |
 | #292 | MUTKT-323 | `f$lambda$N` SAM wrapper: a `String.valueOf` call read as boxing | asm filter | no | `SamWrappersTest` |
@@ -42,20 +42,20 @@ kotlinc pastes the body at the call site, often at the caller's line and without
 
 | PR | Id | Symptom | Area | Gen | Guard |
 |---|---|---|---|---|---|
-| #296 | MUTKT-349, 330, 262 | Copied `@InlineOnly` idioms (`isNotEmpty`, `getOrNull`, `takeIf`, `ifBlank`, `runCatching`, `Char(Int)`) left survivors on lines with no logic | asm filter | partly (`let`, `also`, `run`; none of the idioms) | `InlineOnlyIdiomsTest`, `InlineOnlyIdiomsKeepTest`, `InlineOnlyLoopsTest` |
-| #394 | MUTKT-497 | Copied body of `Int.mod` and siblings (xor, or, shift fix-up) mutated | asm filter | no (`%` is an opcode, not `.mod()`) | `InlineOnlyModTest` |
-| #293 | MUTKT-328 | Project inline function: statements got no mutants in their callers, and coverage used a different class set | asm | no (`hof` is not inline) | `InlineFunctionSkipTest`, `InlineCoverageTest` |
-| #364 | MUTKT-382 | Each caller of a project inline function listed the same survivor | asm | no | `InlinedSiteTest`, `InlineSuppressionTest` |
+| #296 | MUTKT-349, 330, 262 | Copied `@InlineOnly` idioms (`isNotEmpty`, `getOrNull`, `takeIf`, `ifBlank`, `runCatching`, `Char(Int)`) left survivors on lines with no logic | asm filter | partly (`let`, `also`, `run`, `coerceIn`; not the others) | `InlineOnlyIdiomsTest`, `InlineOnlyIdiomsKeepTest`, `InlineOnlyLoopsTest` |
+| #394 | MUTKT-497 | Copied body of `Int.mod` and siblings (xor, or, shift fix-up) mutated | asm filter | yes (`.mod()`) | `InlineOnlyModTest` |
+| #293 | MUTKT-328 | Project inline function: statements got no mutants in their callers, and coverage used a different class set | asm | yes (project `inline fun` with a lambda, called from another method) | `InlineFunctionSkipTest`, `InlineCoverageTest` |
+| #364 | MUTKT-382 | Each caller of a project inline function listed the same survivor | asm | partly (one caller per generated program) | `InlinedSiteTest`, `InlineSuppressionTest` |
 | #301 | MUTKT-365 | kotlinc 2.1 to 2.4 write `-1` in the SMAP `KotlinDebug` section for an inlined call without a line; the run aborted | asm | no | `SourceMapTest` |
 | #308 | MUTKT-367 | A hand-written `isFailure` check lost its mutants to the `Result` idiom filter | asm filter | no | `InlineOnlyResultsKeepTest` |
-| #309 | MUTKT-358 | Returns inside `synchronized`, `withLock` and `use` pointed at the call line | asm | partly (`finally` yes; no return in an inline block) | `ReturnLinesTest`, `FoldedFinallyTest` |
+| #309 | MUTKT-358 | Returns inside `synchronized`, `withLock` and `use` pointed at the call line | asm | partly (`finally`, `return` inside `synchronized`; no `withLock` or `use`) | `ReturnLinesTest`, `FoldedFinallyTest` |
 
 ## Log calls and guards (5)
 
 | PR | Id | Symptom | Area | Gen | Guard |
 |---|---|---|---|---|---|
-| #287 | MUTKT-229, 302 | Message lambdas and `if (log.isDebugEnabled)` guards mutated: noise no test kills | asm filter | no | `LogOnlyFilterTest` |
-| #291 | MUTKT-321 | A logging facade method (only guarded logger calls) lost its level gate | asm filter | no | `LogOnlyFilterTest` |
+| #287 | MUTKT-229, 302 | Message lambdas and `if (log.isDebugEnabled)` guards mutated: noise no test kills | asm filter | yes (`isLoggable` guard, `fine` message lambda) | `LogOnlyFilterTest` |
+| #291 | MUTKT-321 | A logging facade method (only guarded logger calls) lost its level gate | asm filter | partly (guarded and plain `fine` calls; no facade method) | `LogOnlyFilterTest` |
 | #306 | MUTKT-352 | A getter read inside a log lambda is not a pure read; the limit is documented | asm filter | no | `LogOnlyGetterTest` |
 | #340 | MUTKT-429 | A guard on a private top-level logger goes through `access$get..$p`, not a field read | asm filter | no | `LogOnlyAccessorTest` |
 | #341 | MUTKT-448 | Discovery numbered sites without the log-only ones, apply and probes with them: probes sat on the wrong instruction | asm | no | `LogOnlyOrdinalsTest` |
@@ -115,29 +115,14 @@ A mutant that breaks discovery, memory, time or the tests it should run.
 
 ## Next generator templates
 
-The five program shapes (not test or child shapes, which need a test-side generator) with the most fixes that `ProgramGenerator` does not yet emit, most fixes first.
+The program shapes (not test or child shapes, which need a test-side generator) with the most fixes that `ProgramGenerator` does not yet emit, most fixes first. Compiler-generated members, inline function copies and log calls are emitted; what each still lacks is in the Gen column above.
 
-1. Compiler-generated members (8): an interface default, a `@JvmStatic` companion member and a local delegate.
-   ```kotlin
-   interface Greeter { fun hi(n: Int): Int = n + 1 }
-   class Impl { companion object { @JvmStatic fun k(x: Int) = x * 2 }; fun f(a: Int): Int { var c by Delegates.vetoable(0) { _, _, _ -> true }; val r = { c = a }; r(); return c } }
-   ```
-2. Inline function copies (7): a project `inline` function, a stdlib idiom and `.mod`, a return inside `synchronized`.
-   ```kotlin
-   inline fun <T> pick(c: Boolean, f: () -> T): T? = if (c) f() else null
-   fun m(a: Int, b: Int): Int = synchronized(this) { return listOf(a).getOrNull(b) ?: a.mod(3) }
-   ```
-3. Log calls and guards (5): a logger field, a guarded call, a message lambda.
-   ```kotlin
-   class Log { fun isDebug() = true; fun debug(f: () -> String) {} }
-   fun m(a: Int, b: Int): Int { if (log.isDebug()) log.debug { "a=$a" }; return a + b }
-   ```
-4. Suspend state machine (4): a suspension point with a spilled Boolean and a suspend lambda.
+1. Suspend state machine (4): a suspension point with a spilled Boolean and a suspend lambda.
    ```kotlin
    suspend fun step(x: Int): Boolean = x > 0
    suspend fun m(a: Int, b: Int): Int = if (step(a) && step(b)) a else b
    ```
-5. Very large method (3): hundreds of branches in one method, to reach ASM's frame-computation limit and the method-size limit.
+2. Very large method (3): hundreds of branches in one method, to reach ASM's frame-computation limit and the method-size limit.
    ```kotlin
    fun m(a: Int, b: Int): Int { var t = 0; /* repeat 2000x: */ if (a > 1) t += b; return t }
    ```
