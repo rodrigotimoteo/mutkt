@@ -15,6 +15,7 @@ exclude_docs: |
   agent-brief-template.md
   rc-checklist.md
   invariants.md
+  corpus-bug-shapes.md
   parity.md
   dogfood.md
   third-party.md
