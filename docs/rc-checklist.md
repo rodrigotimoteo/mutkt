@@ -16,6 +16,7 @@ Every item must be green before a release candidate tag is pushed. Run it on the
 | Parity: zero undocumented differences | `ParityTest` (every legacy-only or new-only site matches a deviation in `Deviations.kt`, and no deviation is unused) and `ParityDocTest` (the table in [parity.md](parity.md) matches it) in `mutkt-asm` |
 | Operator docs match the registry | `OperatorDocTest` in `mutkt-asm` (the tables and examples of [operators.md](operators.md)); `UserDocsTest` in `mutkt-gradle` (plugin ids and task names in the docs, the DSL table) |
 | End-to-end suite | `tools/e2e/run.sh` on the release commit (local only, see [tools/e2e/README.md](../tools/e2e/README.md)); every repo passes, or the expectation changes in the same PR with the reason |
+| Invariants: none `unchecked` that a change relied on | [invariants.md](invariants.md): every row a change touches names a test that fails when it breaks |
 | File size limits (main ≤ 300 lines, tests ≤ 400) | Script below |
 | No TODO/FIXME without an issue | `git grep -n -I -E "(//|/\*|^\s*\*|#)\s*(TODO|FIXME)\b" | grep -v -E "(ROD|MUTKT)-[0-9]+"` |
 | License | Apache 2.0 `LICENSE` at the root, the same license in every POM (`mutkt.publishing`), linked from the README. Source files carry no per-file header |
