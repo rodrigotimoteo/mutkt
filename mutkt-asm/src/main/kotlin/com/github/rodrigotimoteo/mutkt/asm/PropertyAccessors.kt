@@ -15,6 +15,7 @@ import org.objectweb.asm.Opcodes.GETSTATIC
 import org.objectweb.asm.Opcodes.ICONST_0
 import org.objectweb.asm.Opcodes.ILOAD
 import org.objectweb.asm.Opcodes.INVOKEINTERFACE
+import org.objectweb.asm.Opcodes.INVOKESTATIC
 import org.objectweb.asm.Opcodes.IRETURN
 import org.objectweb.asm.Opcodes.ISTORE
 import org.objectweb.asm.Opcodes.LLOAD
@@ -61,7 +62,23 @@ private val LOCAL_DELEGATE_OPS =
 // `$delegate` field), and the static `fn$lambda$N(delegate)` extracted for a local delegated property.
 // A getter that returns another field or computes anything is the user's.
 internal fun ClassNode.isPropertyAccessor(method: MethodNode): Boolean =
-    isBackingFieldAccessor(method) || readsDelegate(method) || isLocalDelegateAccessor(method)
+    isBackingFieldAccessor(method) ||
+        readsDelegate(method) ||
+        isLocalDelegateAccessor(method) ||
+        forwardsToOuterField(method)
+
+// The field of a companion property is private static in the outer class, so the companion's accessor is a single
+// call of the outer's synthetic `access$getX$cp` or `access$setX$cp` (the accessor's own name between the markers).
+private fun ClassNode.forwardsToOuterField(method: MethodNode): Boolean {
+    val code = withoutNullChecks(method.instructions.filter { it.opcode >= 0 })
+    val call = code.getOrNull(code.size - 2) as? MethodInsnNode ?: return false
+    return call.opcode == INVOKESTATIC &&
+        call.name == "access\$${method.name}\$cp" &&
+        call.desc == method.desc &&
+        name.startsWith("${call.owner}\$") &&
+        code.last().opcode == Type.getReturnType(method.desc).getOpcode(IRETURN) &&
+        code.dropLast(2).map(::loadOf) == parameterLoads(method.desc, firstSlot = 1)
+}
 
 private fun ClassNode.isBackingFieldAccessor(method: MethodNode): Boolean {
     val code = withoutNullChecks(method.instructions.filter { it.opcode >= 0 })

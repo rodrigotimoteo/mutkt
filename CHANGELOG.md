@@ -17,6 +17,9 @@ All notable changes to this project are documented here. Format: Keep a Changelo
 
 ### Changed
 
+- A `Boolean` that kotlinc re-reads after a suspension point no longer gets a `negate-conditionals` mutant for the `x != 0 ? 1 : 0` it adds when it passes the value on ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#site-filters)).
+- The `null-returns` mutant on the `Unit` or `null` a suspend lambda ends in (`x?.let { unitFun() }` as its last expression) is no longer generated ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#site-filters)).
+- The getters and setters of a `companion object` property are no longer mutated ([operators](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/operators.md#skip-rules)).
 - A test JVM whose only hold on an earlier run is a soft reference (kotlin-reflect's class cache) is no longer treated as dirty, so its kills are not run twice ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-counts-as-killed)).
 - After 5 runs in a row on a reused test JVM that still held an earlier run, and when those runs took longer than starting a JVM, MutKt stops reusing test JVMs and runs each mutant on a fresh one, so a kill is no longer run twice ([faq](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/faq.md#what-counts-as-killed)).
 - An ERROR for a test JVM that ended abnormally now ends with the last lines of that JVM's stderr, so the cause of an exit code 3 shows in the report ([errors](https://github.com/rodrigotimoteo/mutkt/blob/master/docs/errors.md#exit-codes)).
