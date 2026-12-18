@@ -67,9 +67,61 @@ private class ProgramGenerator(
         }
     }
 
+    // Shapes of kotlinc output with user-looking code (docs/corpus-bug-shapes.md): synthetic members.
+    private val compilerGeneratedMembers: List<(String) -> String> =
+        listOf(
+            { n ->
+                "interface Greeter_$n { fun hi(x: Int): Int = x + ${literal()} }\n\n" +
+                    "class Impl_$n : Greeter_$n\n\n" +
+                    "fun $n(a: Int, b: Int): Int = Impl_$n().hi(${int()}) + b"
+            },
+            { n ->
+                "class Box_$n {\n" +
+                    "    companion object { @JvmStatic fun k(x: Int) = x * ${nonZero()} + ${literal()} }\n}\n\n" +
+                    "fun $n(a: Int, b: Int): Int = Box_$n.k(${int()}) + b"
+            },
+            { n ->
+                "fun $n(a: Int, b: Int): Int {\n" +
+                    "    var c by kotlin.properties.Delegates.observable(${literal()}) { _, _, v -> check(v == v) }\n" +
+                    "    val w by lazy { ${int()} }\n" +
+                    "    c = a + b\n    return c + w\n}"
+            },
+        )
+
+    // Shapes where kotlinc copies a body into the caller.
+    private val inlineCopies: List<(String) -> String> =
+        listOf(
+            { n ->
+                "inline fun <T> pick_$n(c: Boolean, f: () -> T): T? = if (c) f() else null\n\n" +
+                    "fun $n(a: Int, b: Int): Int = pick_$n(${bool()}) { ${int()} } ?: b"
+            },
+            { n ->
+                "fun $n(a: Int, b: Int): Int =\n" +
+                    "    a.coerceIn(0, ${literal() + 1}).let { it + b }.let { v -> v.mod(${nonZero()}) } +\n" +
+                    "        ${int()}.mod(${nonZero()})"
+            },
+            { n ->
+                "private val lock_$n = Any()\n\n" +
+                    "fun $n(a: Int, b: Int): Int =\n" +
+                    "    synchronized(lock_$n) {\n        if (${bool()}) return ${int()}\n        ${int()}\n    }"
+            },
+        )
+
+    // Logger calls and the level guards around them.
+    private val logCalls: List<(String) -> String> =
+        listOf(
+            { n ->
+                "private val log_$n = java.util.logging.Logger.getLogger(\"gen.$n\")\n\n" +
+                    "fun $n(a: Int, b: Int): Int {\n" +
+                    "    log_$n.fine { \"a=\$a\" }\n" +
+                    "    if (log_$n.isLoggable(java.util.logging.Level.FINE)) { log_$n.fine(\"b=\$b\") }\n" +
+                    "    return ${int()}\n}"
+            },
+        )
+
     // Each template is a method (and what it needs) named by its argument; every one takes (a: Int, b: Int) first.
     val templates: List<(String) -> String> =
-        listOf(
+        listOf<(String) -> String>(
             { n -> "fun $n(a: Int, b: Int): Int = ${int()}" },
             { n -> "fun $n(a: Int, b: Int): Boolean = ${bool()}" },
             { n ->
@@ -122,5 +174,5 @@ private class ProgramGenerator(
                     "catch (e: ArithmeticException) { ${int()} } finally { check(a == a) }"
             },
             { n -> "suspend fun $n(a: Int, b: Int): Int = ${int()}" },
-        )
+        ) + compilerGeneratedMembers + inlineCopies + logCalls
 }

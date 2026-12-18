@@ -13,7 +13,7 @@ import java.io.PrintWriter
 import java.io.StringWriter
 
 // Seeds that produced a counterexample are kept out of this list and recorded in the issue that found them.
-private val SEEDS = (1L..25L)
+private val SEEDS = (1L..40L)
 
 // Properties of discovery over generated programs (MUTKT-462); INV-06, INV-07 and INV-09 in docs/invariants.md.
 class GeneratedProgramsPropertyTest {

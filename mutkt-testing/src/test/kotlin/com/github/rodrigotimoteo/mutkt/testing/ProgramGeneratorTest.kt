@@ -5,12 +5,15 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ProgramGeneratorTest {
-    private val seeds = (1L..40L)
+    private val seeds = (1L..60L)
+
+    // The seeds GeneratedProgramsPropertyTest in mutkt-asm runs: every construct must occur in them.
+    private val propertySeeds = (1L..40L)
 
     @Test
     fun `the same seed gives the same program and another seed another`() {
         assertEquals(generateProgram(7), generateProgram(7))
-        assertTrue(seeds.map(::generateProgram).toSet().size > 30)
+        assertTrue(seeds.map(::generateProgram).toSet().size > 45)
     }
 
     @Test
@@ -24,7 +27,7 @@ class ProgramGeneratorTest {
 
     @Test
     fun `programs have one to four methods and together use every construct of the grammar`() {
-        val programs = seeds.map(::generateProgram)
+        val programs = propertySeeds.map(::generateProgram)
 
         programs.forEach { assertTrue(Regex("""fun m\d""").findAll(it).count() in 1..4, it) }
         listOf(
@@ -61,6 +64,26 @@ class ProgramGeneratorTest {
             "try {",
             "catch",
             "suspend fun",
+        ).forEach { construct -> assertTrue(programs.any { construct in it }, "no program uses $construct") }
+    }
+
+    // One entry per template of docs/corpus-bug-shapes.md that the generator emits.
+    @Test
+    fun `programs use every corpus bug shape`() {
+        val programs = propertySeeds.map(::generateProgram)
+
+        listOf(
+            "interface Greeter_",
+            "@JvmStatic",
+            "Delegates.observable",
+            "val w by lazy",
+            "inline fun <T> pick_",
+            ".coerceIn(",
+            ".mod(",
+            "synchronized(lock_",
+            "Logger.getLogger",
+            ".isLoggable(",
+            ".fine {",
         ).forEach { construct -> assertTrue(programs.any { construct in it }, "no program uses $construct") }
     }
 }
