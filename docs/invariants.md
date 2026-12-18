@@ -2,6 +2,8 @@
 
 What MutKt relies on to give a correct score, each with where it is enforced; add a row when a change relies on a new one, and move `unchecked` to `test` or `code` when a check lands. Kinds: `code` (types, constructors, `require`), `test` (a named test fails when it breaks), `unchecked` (nothing fails).
 
+Bugs found on real repos, by the code shape that triggered them: [corpus-bug-shapes.md](corpus-bug-shapes.md).
+
 | Id | Invariant | Where enforced | Kind |
 |---|---|---|---|
 | INV-01 | Score = (KILLED + TIMEOUT) / (all - ERROR), null when nothing is scorable; the covered score also leaves out NO_COVERAGE. | `MutationReport.score`; `MutationReportTest`: `errors are excluded from the denominator`, `report of only errors has no score`, `covered score leaves out NO_COVERAGE and ERROR from the denominator` | test |
